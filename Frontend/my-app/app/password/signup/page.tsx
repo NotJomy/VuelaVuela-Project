@@ -28,8 +28,8 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import LockIcon from "@mui/icons-material/Lock";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import AuthLayout from "../components/AuthLayout";
 
 // Lista de países
 const countryList: string[] = [
@@ -65,21 +65,6 @@ const formSchema = z.object({
 type FormSchema = z.infer<typeof formSchema>;
 
 // Styled components for better visual appeal
-const GradientBackground = styled(Box)({
-  background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
-  position: "relative",
-  "&::before": {
-    content: '""',
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: "url('data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><defs><pattern id=\"grain\" width=\"100\" height=\"100\" patternUnits=\"userSpaceOnUse\"><circle cx=\"50\" cy=\"50\" r=\"0.5\" fill=\"%23ffffff\" opacity=\"0.1\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(%23grain)\"/></svg>') repeat",
-    pointerEvents: "none",
-  },
-});
-
 const StyledPaper = styled(Paper)(({ theme }) => ({
   padding: theme.spacing(4),
   background: "rgba(255, 255, 255, 0.95)",
@@ -190,120 +175,7 @@ export default function SignupForm() {
   ].every((v) => v?.trim().length > 0);
 
   return (
-    <GradientBackground
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        position: "relative",
-        py: 4,
-      }}
-    >
-      {/* Floating elements for visual interest */}
-      <Box
-        sx={{
-          position: "absolute",
-          top: "8%",
-          left: "8%",
-          opacity: 0.1,
-          animation: "float 6s ease-in-out infinite",
-        }}
-      >
-        <FlightTakeoffIcon sx={{ fontSize: 60, color: "white" }} />
-      </Box>
-      <Box
-        sx={{
-          position: "absolute",
-          top: "75%",
-          right: "10%",
-          opacity: 0.1,
-          animation: "float 8s ease-in-out infinite reverse",
-        }}
-      >
-        <PersonAddIcon sx={{ fontSize: 50, color: "white" }} />
-      </Box>
-
-      {/* Enhanced Header */}
-      <Box
-        sx={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          background: "linear-gradient(135deg, rgba(30, 58, 138, 0.95) 0%, rgba(30, 64, 175, 0.95) 100%)",
-          backdropFilter: "blur(10px)",
-          py: 2.5,
-          px: 4,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
-        }}
-      >
-        <Fade in timeout={1000}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                backgroundColor: "#fbbf24",
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 4px 12px rgba(251, 191, 36, 0.3)",
-              }}
-            >
-              <FlightTakeoffIcon sx={{ color: "#1e3a8a", fontSize: 24 }} />
-            </Box>
-            <Typography
-              variant="h5"
-              sx={{
-                color: "white",
-                fontWeight: "bold",
-                letterSpacing: "0.05em",
-                textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)",
-              }}
-            >
-              VUELAVUELA
-            </Typography>
-          </Box>
-        </Fade>
-        <Fade in timeout={1200}>
-          <Box sx={{ display: "flex", gap: 3 }}>
-            <Typography
-              sx={{
-                color: "rgba(255, 255, 255, 0.8)",
-                fontSize: "1.125rem",
-                cursor: "pointer",
-                transition: "all 0.3s ease",
-                "&:hover": {
-                  color: "white",
-                  textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)",
-                },
-              }}
-            >
-              Iniciar Sesión
-            </Typography>
-            <Typography
-              sx={{
-                color: "#fbbf24",
-                fontSize: "1.125rem",
-                fontWeight: "600",
-                cursor: "pointer",
-                transition: "all 0.3s ease",
-                "&:hover": {
-                  textShadow: "0 0 8px rgba(251, 191, 36, 0.8)",
-                },
-              }}
-            >
-              Registrarse
-            </Typography>
-          </Box>
-        </Fade>
-      </Box>
+    <AuthLayout currentPage="signup">
       {/* Main Content */}
       <Container maxWidth="lg" sx={{ mt: 8, zIndex: 1 }}>
         <Fade in timeout={1500}>
@@ -592,7 +464,7 @@ export default function SignupForm() {
                 </Grid>
 
                 {/* Botón de envío */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
+                <Grid size={{ xs: 12 }} component="div">
                   <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
                     <AnimatedButton
                       type="submit"
@@ -628,23 +500,7 @@ export default function SignupForm() {
           </StyledPaper>
         </Fade>
       </Container>
-
-      {/* CSS Animations */}
-      <style jsx global>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-20px); }
-        }
-        @keyframes pulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.05); }
-        }
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      `}</style>
-    </GradientBackground>
+    </AuthLayout>
   );
 }
 
