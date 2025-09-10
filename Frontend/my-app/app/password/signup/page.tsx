@@ -29,6 +29,8 @@ import LockIcon from "@mui/icons-material/Lock";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
+import Avatar from "@mui/material/Avatar";
 import AuthLayout from "../components/AuthLayout";
 
 // Lista de países
@@ -41,6 +43,7 @@ const maxDate = today.toISOString().split('T')[0];
 const minDate = new Date(today.getFullYear() - 100, today.getMonth(), today.getDate()).toISOString().split('T')[0];
 
 const formSchema = z.object({
+  profileImage: z.string().optional(),
   firstName: z.string().min(2, "Ingrese sus nombres"),
   lastName: z.string().min(2, "Ingrese sus apellidos"),
   idNumber: z.string().min(6, "Ingrese su número de cédula"),
@@ -131,10 +134,12 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
 export default function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [profileImage, setProfileImage] = useState<string | null>(null);
 
   const form = useForm<FormSchema>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      profileImage: "",
       firstName: "",
       lastName: "",
       idNumber: "",
@@ -149,6 +154,29 @@ export default function SignupForm() {
     mode: "onChange",
     reValidateMode: "onBlur"
   });
+
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        alert("La imagen debe ser menor a 5MB");
+        return;
+      }
+      
+      if (!file.type.startsWith('image/')) {
+        alert("Por favor seleccione un archivo de imagen válido");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result as string;
+        setProfileImage(result);
+        form.setValue("profileImage", result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   async function onSubmit(values: FormSchema) {
     setIsLoading(true);
@@ -229,6 +257,89 @@ export default function SignupForm() {
                 }}
               >
                 Crea tu cuenta y comienza a volar
+              </Typography>
+            </Box>
+
+            {/* Profile Image Upload */}
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                mb: 4,
+                gap: 2,
+              }}
+            >
+              <Typography
+                variant="h6"
+                sx={{
+                  color: "#374151",
+                  fontWeight: "600",
+                  mb: 1,
+                }}
+              >
+                Foto de Perfil
+              </Typography>
+              <Box
+                sx={{
+                  position: "relative",
+                  display: "inline-block",
+                }}
+              >
+                <Avatar
+                  src={profileImage || undefined}
+                  sx={{
+                    width: 120,
+                    height: 120,
+                    border: "4px solid #e5e7eb",
+                    boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
+                    transition: "all 0.3s ease",
+                    "&:hover": {
+                      boxShadow: "0 6px 20px rgba(5, 142, 208, 0.25)",
+                      borderColor: "#058ED0",
+                    },
+                  }}
+                >
+                  <PhotoCameraIcon sx={{ fontSize: 40, color: "#9ca3af" }} />
+                </Avatar>
+                <input
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  id="profile-image-upload"
+                  type="file"
+                  onChange={handleImageUpload}
+                />
+                <label htmlFor="profile-image-upload">
+                  <IconButton
+                    component="span"
+                    sx={{
+                      position: "absolute",
+                      bottom: -5,
+                      right: -5,
+                      backgroundColor: "#058ED0",
+                      color: "white",
+                      width: 40,
+                      height: 40,
+                      boxShadow: "0 2px 8px rgba(5, 142, 208, 0.4)",
+                      "&:hover": {
+                        backgroundColor: "#0369a1",
+                        transform: "scale(1.1)",
+                      },
+                    }}
+                  >
+                    <PhotoCameraIcon sx={{ fontSize: 20 }} />
+                  </IconButton>
+                </label>
+              </Box>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "#64748b",
+                  textAlign: "center",
+                  fontSize: "0.9rem",
+                }}
+              >
+                Haz clic en el ícono para subir una foto (máx. 5MB)
               </Typography>
             </Box>
 

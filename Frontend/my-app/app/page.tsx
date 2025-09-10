@@ -1,103 +1,788 @@
-import Image from "next/image";
+"use client";
+
+import React, { useState } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import Container from "@mui/material/Container";
+import TextField from "@mui/material/TextField";
+import Button from "@mui/material/Button";
+import Grid from "@mui/material/Grid";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import AppBar from "@mui/material/AppBar";
+import Toolbar from "@mui/material/Toolbar";
+import InputAdornment from "@mui/material/InputAdornment";
+import Autocomplete from "@mui/material/Autocomplete";
+import { styled } from "@mui/material/styles";
+import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
+import FlightLandIcon from "@mui/icons-material/FlightLand";
+import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
+import PersonIcon from "@mui/icons-material/Person";
+import SearchIcon from "@mui/icons-material/Search";
+import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import InfoIcon from "@mui/icons-material/Info";
+import PlaceIcon from "@mui/icons-material/Place";
+import MenuIcon from "@mui/icons-material/Menu";
+import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+
+// Lista de ciudades
+const cities = [
+  "Bogotá", "Medellín", "Cali", "Barranquilla", "Cartagena", "Bucaramanga",
+  "Pereira", "Santa Marta", "Manizales", "Pasto", "Cúcuta", "Ibagué",
+  "Madrid", "Barcelona", "París", "Londres", "Nueva York", "Los Ángeles",
+  "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
+];
+
+// Styled components
+const GradientAppBar = styled(AppBar)({
+  background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
+  boxShadow: "0 4px 20px rgba(5, 142, 208, 0.3)",
+});
+
+const SearchSection = styled(Box)({
+  backgroundColor: "#f8fafc",
+  padding: "40px 20px",
+  marginTop: "0px",
+  borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
+});
+
+const StyledCard = styled(Card)(({ theme }) => ({
+  borderRadius: "16px",
+  overflow: "hidden",
+  transition: "all 0.3s ease",
+  "&:hover": {
+    transform: "translateY(-8px)",
+    boxShadow: "0 12px 40px rgba(0, 0, 0, 0.15)",
+  },
+}));
+
+const StyledTextField = styled(TextField)({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "white",
+    borderRadius: "12px",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+    "& fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.23)",
+      borderWidth: "1px",
+    },
+    "&:hover fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.5)",
+      borderWidth: "1px",
+    },
+    "&.Mui-focused fieldset": {
+      borderColor: "#058ED0",
+      borderWidth: "2px",
+    },
+    "& input": {
+      color: "#1f2937",
+      fontSize: "0.95rem",
+    },
+    "& .MuiInputBase-input": {
+      color: "#1f2937",
+      fontSize: "0.95rem",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: "#374151",
+    fontSize: "0.9rem",
+    fontWeight: "500",
+    "&.Mui-focused": {
+      color: "#058ED0",
+    },
+    "&.MuiInputLabel-shrink": {
+      color: "#374151",
+    },
+  },
+  "& .MuiAutocomplete-inputRoot": {
+    color: "#1f2937",
+  },
+});
+
+const SearchButton = styled(Button)({
+  borderRadius: "12px",
+  padding: "14px 28px",
+  background: "#fbbf24",
+  color: "#1e40af",
+  fontWeight: "bold",
+  fontSize: "1rem",
+  textTransform: "none",
+  boxShadow: "0 4px 15px rgba(251, 191, 36, 0.3)",
+  "&:hover": {
+    background: "#f59e0b",
+    transform: "translateY(-2px)",
+    boxShadow: "0 8px 25px rgba(251, 191, 36, 0.5)",
+  },
+});
+
+// Datos de destinos populares
+const popularDestinations = [
+  {
+    city: "Medellín",
+    price: "$200",
+    image: "/api/placeholder/300/200",
+    description: "Ciudad de la eterna primavera",
+    gradient: "linear-gradient(45deg, #ff6b6b, #4ecdc4)"
+  },
+  {
+    city: "París",
+    price: "$800",
+    image: "/api/placeholder/300/200", 
+    description: "La ciudad del amor",
+    gradient: "linear-gradient(45deg, #a8e6cf, #dcedc1)"
+  },
+  {
+    city: "Londres",
+    price: "$650",
+    image: "/api/placeholder/300/200",
+    description: "Historia y modernidad",
+    gradient: "linear-gradient(45deg, #ffd93d, #6bcf7f)"
+  },
+  {
+    city: "Colombia",
+    price: "$400",
+    image: "/api/placeholder/300/200",
+    description: "Tierra de diversidad",
+    gradient: "linear-gradient(45deg, #74b9ff, #0984e3)"
+  }
+];
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [searchData, setSearchData] = useState({
+    origin: "",
+    destination: "",
+    departureDate: "",
+    returnDate: "",
+    passengers: "1"
+  });
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
+  const handleSearch = () => {
+    console.log("Buscando vuelos:", searchData);
+  };
+
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+  };
+
+  return (
+    <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      {/* Header */}
+      <GradientAppBar position="static">
+        <Toolbar sx={{ py: 1, px: { xs: 2, sm: 3 } }}>
+          {/* Logo Section */}
+          <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
+            <Box
+              sx={{
+                width: { xs: 35, sm: 40 },
+                height: { xs: 35, sm: 40 },
+                backgroundColor: "#fbbf24",
+                borderRadius: "50%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                mr: { xs: 1.5, sm: 2 },
+                boxShadow: "0 4px 12px rgba(251, 191, 36, 0.3)",
+              }}
+            >
+              <FlightTakeoffIcon sx={{ 
+                color: "#1e3a8a", 
+                fontSize: { xs: 20, sm: 24 } 
+              }} />
+            </Box>
+            <Typography
+              variant="h5"
+              sx={{
+                color: "white",
+                fontWeight: "bold",
+                letterSpacing: "0.05em",
+                fontSize: { xs: "1.2rem", sm: "1.5rem" },
+                display: { xs: "block", sm: "block" }
+              }}
+            >
+              VUELAVUELA
+            </Typography>
+          </Box>
+
+          {/* Desktop Menu */}
+          <Box sx={{ 
+            display: { xs: "none", md: "flex" }, 
+            gap: 2, 
+            alignItems: "center" 
+          }}>
+            <Button
+              color="inherit"
+              sx={{
+                color: "white",
+                fontSize: "0.9rem",
+                fontWeight: "500",
+                textTransform: "none",
+                px: 2,
+                py: 1,
+                borderRadius: "6px",
+                "&:hover": { 
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  transform: "translateY(-1px)"
+                }
+              }}
+            >
+              CHECK IN
+            </Button>
+            <Button
+              color="inherit"
+              sx={{
+                color: "white",
+                fontSize: "0.9rem",
+                fontWeight: "500",
+                textTransform: "none",
+                px: 2,
+                py: 1,
+                borderRadius: "6px",
+                "&:hover": { 
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  transform: "translateY(-1px)"
+                }
+              }}
+            >
+              NOTICIAS
+            </Button>
+            <Button
+              color="inherit"
+              sx={{
+                color: "white",
+                fontSize: "0.9rem",
+                fontWeight: "500",
+                textTransform: "none",
+                px: 2,
+                py: 1,
+                borderRadius: "6px",
+                "&:hover": { 
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  transform: "translateY(-1px)"
+                }
+              }}
+            >
+              RESERVAR
+            </Button>
+            <Button
+              href="/password/login"
+              variant="contained"
+              sx={{
+                backgroundColor: "#1e40af",
+                color: "white",
+                fontSize: "0.9rem",
+                fontWeight: "600",
+                textTransform: "none",
+                px: 3,
+                py: 1,
+                borderRadius: "8px",
+                boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
+                "&:hover": { 
+                  backgroundColor: "#1e3a8a",
+                  transform: "translateY(-1px)",
+                  boxShadow: "0 4px 12px rgba(30, 58, 138, 0.4)"
+                }
+              }}
+            >
+              INICIAR SESIÓN
+            </Button>
+            <Button
+              sx={{
+                color: "white",
+                minWidth: "48px",
+                width: "48px",
+                height: "48px",
+                borderRadius: "8px",
+                "&:hover": { 
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  transform: "translateY(-1px)"
+                }
+              }}
+            >
+              <ShoppingCartIcon sx={{ fontSize: 24 }} />
+            </Button>
+          </Box>
+
+          {/* Mobile Menu */}
+          <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center" }}>
+            <Button
+              href="/password/login"
+              variant="contained"
+              size="small"
+              sx={{
+                backgroundColor: "#1e40af",
+                color: "white",
+                fontSize: "0.8rem",
+                fontWeight: "600",
+                textTransform: "none",
+                px: 2,
+                py: 0.5,
+                borderRadius: "6px",
+                mr: 1,
+                minWidth: "auto",
+                boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
+                "&:hover": { 
+                  backgroundColor: "#1e3a8a",
+                }
+              }}
+            >
+              LOGIN
+            </Button>
+            <IconButton
+              edge="end"
+              color="inherit"
+              aria-label="menu"
+              onClick={handleMenuOpen}
+              sx={{
+                color: "white",
+                "&:hover": {
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                }
+              }}
+            >
+              <MenuIcon />
+            </IconButton>
+          </Box>
+        </Toolbar>
+
+        {/* Mobile Menu Dropdown */}
+        <Menu
+          anchorEl={anchorEl}
+          open={Boolean(anchorEl)}
+          onClose={handleMenuClose}
+          sx={{
+            display: { xs: "block", md: "none" },
+            "& .MuiPaper-root": {
+              backgroundColor: "#1e40af",
+              color: "white",
+              minWidth: 200,
+            }
+          }}
+        >
+          <MenuItem 
+            onClick={handleMenuClose}
+            sx={{
+              "&:hover": {
+                backgroundColor: "rgba(255, 255, 255, 0.15)",
+              }
+            }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <CheckCircleIcon sx={{ mr: 1 }} /> CHECK IN
+          </MenuItem>
+          <MenuItem 
+            onClick={handleMenuClose}
+            sx={{
+              "&:hover": {
+                backgroundColor: "rgba(255, 255, 255, 0.15)",
+              }
+            }}
           >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+            <InfoIcon sx={{ mr: 1 }} /> NOTICIAS
+          </MenuItem>
+          <MenuItem 
+            onClick={handleMenuClose}
+            sx={{
+              "&:hover": {
+                backgroundColor: "rgba(255, 255, 255, 0.15)",
+              }
+            }}
+          >
+            <FlightTakeoffIcon sx={{ mr: 1 }} /> RESERVAR
+          </MenuItem>
+          <MenuItem 
+            onClick={handleMenuClose}
+            sx={{
+              "&:hover": {
+                backgroundColor: "rgba(255, 255, 255, 0.15)",
+              }
+            }}
+          >
+            <ShoppingCartIcon sx={{ mr: 1 }} /> CARRITO
+          </MenuItem>
+        </Menu>
+      </GradientAppBar>
+
+      {/* Search Section */}
+      <SearchSection>
+        <Container maxWidth="lg">
+          <Grid container spacing={2} alignItems="center">
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <Autocomplete
+                options={cities}
+                value={searchData.origin}
+                onChange={(_, value) => setSearchData({...searchData, origin: value || ""})}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  }
+                }}
+                renderInput={(params) => (
+                  <StyledTextField
+                    {...params}
+                    label="Origen"
+                    color="primary"
+                    placeholder="Seleccionar ciudad"
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <FlightTakeoffIcon sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <Autocomplete
+                options={cities}
+                value={searchData.destination}
+                onChange={(_, value) => setSearchData({...searchData, destination: value || ""})}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  },
+                  "& .MuiAutocomplete-clearIndicator": {
+                    color: "#64748b",
+                  },
+                }}
+                renderInput={(params) => (
+                  <StyledTextField
+                    {...params}
+                    label="Destino"
+                    placeholder="Seleccionar ciudad"
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <FlightLandIcon sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <StyledTextField
+                fullWidth
+                label="Fecha Ida"
+                type="date"
+                value={searchData.departureDate}
+                onChange={(e) => setSearchData({...searchData, departureDate: e.target.value})}
+                InputLabelProps={{ shrink: true }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <CalendarTodayIcon sx={{ color: "#64748b" }} />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <StyledTextField
+                fullWidth
+                label="Fecha Regreso"
+                type="date"
+                value={searchData.returnDate}
+                onChange={(e) => setSearchData({...searchData, returnDate: e.target.value})}
+                InputLabelProps={{ shrink: true }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <CalendarTodayIcon sx={{ color: "#64748b" }} />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <Autocomplete
+                options={[
+                  { value: "1", label: "1 pasajero" },
+                  { value: "2", label: "2 pasajeros" },
+                  { value: "3", label: "3 pasajeros" },
+                  { value: "4", label: "4 pasajeros" },
+                  { value: "5", label: "5 pasajeros" }
+                ]}
+                value={
+                  [
+                    { value: "1", label: "1 pasajero" },
+                    { value: "2", label: "2 pasajeros" },
+                    { value: "3", label: "3 pasajeros" },
+                    { value: "4", label: "4 pasajeros" },
+                    { value: "5", label: "5 pasajeros" }
+                  ].find(option => option.value === searchData.passengers) || null
+                }
+                onChange={(_, value) => setSearchData({...searchData, passengers: value?.value || "1"})}
+                getOptionLabel={(option) => option.label}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  },
+                  "& .MuiAutocomplete-clearIndicator": {
+                    color: "#64748b",
+                  },
+                }}
+                renderInput={(params) => (
+                  <StyledTextField
+                    {...params}
+                    label="Pasajeros"
+                    placeholder="Seleccionar pasajeros"
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <PersonIcon sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <SearchButton
+                fullWidth
+                variant="contained"
+                startIcon={<SearchIcon />}
+                onClick={handleSearch}
+                sx={{ height: "56px" }}
+              >
+                BUSCAR
+              </SearchButton>
+            </Grid>
+          </Grid>
+        </Container>
+      </SearchSection>
+
+      {/* Main Content */}
+      <Box sx={{ flexGrow: 1, py: 6, backgroundColor: "#f8fafc" }}>
+        <Container maxWidth="lg">
+          {/* Destinos Populares */}
+          <Typography
+            variant="h4"
+            sx={{
+              textAlign: "center",
+              mb: 4,
+              fontWeight: "bold",
+              color: "#1f2937",
+            }}
+          >
+            Destinos Populares
+          </Typography>
+
+          <Grid container spacing={3} sx={{ mb: 6 }}>
+            {popularDestinations.map((destination, index) => (
+              <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
+                <StyledCard>
+                  <Box
+                    sx={{
+                      height: 200,
+                      background: destination.gradient,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      position: "relative",
+                    }}
+                  >
+                    <PlaceIcon sx={{ fontSize: 60, color: "white", opacity: 0.8 }} />
+                  </Box>
+                  <CardContent>
+                    <Typography variant="h6" sx={{ fontWeight: "bold", mb: 1 }}>
+                      {destination.city}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      {destination.description}
+                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography variant="h6" sx={{ color: "#058ED0", fontWeight: "bold" }}>
+                        {destination.price}
+                      </Typography>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        sx={{
+                          borderColor: "#058ED0",
+                          color: "#058ED0",
+                          fontSize: "0.8rem",
+                          fontWeight: "600",
+                          textTransform: "none",
+                          borderRadius: "8px",
+                          px: 2,
+                          py: 0.5,
+                          transition: "all 0.3s ease",
+                          "&:hover": {
+                            backgroundColor: "#058ED0",
+                            color: "white",
+                            transform: "translateY(-1px)",
+                            boxShadow: "0 4px 12px rgba(5, 142, 208, 0.3)",
+                          }
+                        }}
+                      >
+                        Ver Más
+                      </Button>
+                    </Box>
+                  </CardContent>
+                </StyledCard>
+              </Grid>
+            ))}
+          </Grid>
+        </Container>
+      </Box>
+
+      {/* Footer */}
+      <Box
+        component="footer"
+        sx={{
+          background: "linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%)",
+          color: "white",
+          py: 4,
+          mt: "auto",
+        }}
+      >
+        <Container maxWidth="lg">
+          <Grid container spacing={4}>
+            <Grid size={{ xs: 12, sm: 2 }}>
+              <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
+                <Box
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    backgroundColor: "#fbbf24",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    mr: 2,
+                  }}
+                >
+                  <FlightTakeoffIcon sx={{ color: "#1e3a8a", fontSize: 24 }} />
+                </Box>
+                <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                  VUELAVUELA
+                </Typography>
+              </Box>
+              <Typography variant="body2" sx={{ opacity: 0.8, lineHeight: 1.6 }}>
+                Tu aerolínea de confianza para volar a cualquier destino. 
+                Conectamos personas y culturas alrededor del mundo con 
+                seguridad y comodidad.
+              </Typography>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+                EMPRESA
+              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Acerca de nosotros
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Nuestra flota
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Carreras
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Noticias
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+                SERVICIOS
+              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Reservar vuelos
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Check-in online
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Estado del vuelo
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Equipaje
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+                DESTINOS
+              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Nacionales
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Internacionales
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Ofertas especiales
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Paquetes turísticos
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 2 }}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+                SOPORTE
+              </Typography>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Centro de ayuda
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Contacto
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Política de privacidad
+                </Typography>
+                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                  Términos de uso
+                </Typography>
+              </Box>
+            </Grid>
+          </Grid>
+
+          <Box
+            sx={{
+              borderTop: "1px solid rgba(255, 255, 255, 0.2)",
+              mt: 4,
+              pt: 3,
+              textAlign: "center",
+            }}
+          >
+            <Typography variant="body2" sx={{ opacity: 0.7 }}>
+              © 2025 VuelaVuela. Todos los derechos reservados.
+            </Typography>
+          </Box>
+        </Container>
+      </Box>
+    </Box>
   );
 }

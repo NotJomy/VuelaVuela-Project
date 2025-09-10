@@ -119,15 +119,16 @@ export default function AuthLayout({ children, currentPage }: AuthLayoutProps) {
         <Fade in timeout={1200}>
           <Box sx={{ display: "flex", gap: 3 }}>
             <Typography
-              component="a"
-              href="/password/login"
+              component={currentPage === "login" ? "span" : "a"}
+              href={currentPage === "login" ? undefined : "/password/login"}
               sx={{
                 color: currentPage === "login" ? "#fbbf24" : "rgba(255, 255, 255, 0.8)",
                 fontSize: "1.125rem",
                 fontWeight: currentPage === "login" ? "600" : "400",
-                cursor: "pointer",
+                cursor: currentPage === "login" ? "default" : "pointer",
                 textDecoration: "none",
                 transition: "all 0.3s ease",
+                opacity: currentPage === "login" ? 0.9 : 1,
                 "&:hover": {
                   color: currentPage === "login" ? "#fbbf24" : "white",
                   textShadow: currentPage === "login" 
@@ -135,19 +136,21 @@ export default function AuthLayout({ children, currentPage }: AuthLayoutProps) {
                     : "0 2px 4px rgba(0, 0, 0, 0.3)",
                 },
               }}
+              onClick={currentPage === "login" ? (e: React.MouseEvent) => e.preventDefault() : undefined}
             >
               Iniciar Sesión
             </Typography>
             <Typography
-              component="a"
-              href="/password/signup"
+              component={currentPage === "signup" ? "span" : "a"}
+              href={currentPage === "signup" ? undefined : "/password/signup"}
               sx={{
                 color: currentPage === "signup" ? "#fbbf24" : "rgba(255, 255, 255, 0.8)",
                 fontSize: "1.125rem",
                 fontWeight: currentPage === "signup" ? "600" : "400",
-                cursor: "pointer",
+                cursor: currentPage === "signup" ? "default" : "pointer",
                 textDecoration: "none",
                 transition: "all 0.3s ease",
+                opacity: currentPage === "signup" ? 0.9 : 1,
                 "&:hover": {
                   color: currentPage === "signup" ? "#fbbf24" : "white",
                   textShadow: currentPage === "signup" 
@@ -155,6 +158,7 @@ export default function AuthLayout({ children, currentPage }: AuthLayoutProps) {
                     : "0 2px 4px rgba(0, 0, 0, 0.3)",
                 },
               }}
+              onClick={currentPage === "signup" ? (e: React.MouseEvent) => e.preventDefault() : undefined}
             >
               Registrarse
             </Typography>
