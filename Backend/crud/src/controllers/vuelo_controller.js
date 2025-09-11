@@ -1,77 +1,50 @@
-import pool from "../database.js";
+import * as VueloModel from "../models/vueloModel.js";
 
-// Obtener todos los vuelos
 export const getVuelos = async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM Vuelo");
-    res.json(result.rows);
+    const vuelos = await VueloModel.getAllVuelos();
+    res.json(vuelos);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Obtener vuelo por id
-export const getVueloById = async (req, res) => {
+export const getVuelo = async (req, res) => {
   try {
-    const { id } = req.params;
-    const result = await pool.query("SELECT * FROM Vuelo WHERE idVuelo = $1", [id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: "Vuelo no encontrado" });
-    }
-    res.json(result.rows[0]);
+    const vuelo = await VueloModel.getVueloById(req.params.id);
+    if (!vuelo) return res.status(404).json({ message: "Vuelo no encontrado" });
+    res.json(vuelo);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Crear vuelo
-export const createVuelo = async (req, res) => {
+export const addVuelo = async (req, res) => {
+  const { codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea } = req.body;
   try {
-    const { codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, asientosTotales, asientosDisponibles, aerolinea } = req.body;
-
-    const result = await pool.query(
-      `INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, asientosTotales, asientosDisponibles, aerolinea)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, asientosTotales, asientosDisponibles, aerolinea]
-    );
-
-    res.status(201).json(result.rows[0]);
+    const nuevo = await VueloModel.createVuelo(codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea);
+    res.status(201).json(nuevo);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Actualizar vuelo
-export const updateVuelo = async (req, res) => {
+export const editVuelo = async (req, res) => {
+  const { origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, aerolinea } = req.body;
   try {
-    const { id } = req.params;
-    const { destino, estado } = req.body;
-
-    const result = await pool.query(
-      `UPDATE Vuelo SET destino=$1, estado=$2 WHERE idVuelo=$3 RETURNING *`,
-      [destino, estado, id]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: "Vuelo no encontrado" });
-    }
-    res.json(result.rows[0]);
+    const actualizado = await VueloModel.updateVuelo(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, aerolinea);
+    if (!actualizado) return res.status(404).json({ message: "Vuelo no encontrado" });
+    res.json(actualizado);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Eliminar vuelo
-export const deleteVuelo = async (req, res) => {
+export const removeVuelo = async (req, res) => {
   try {
-    const { id } = req.params;
-    const result = await pool.query("DELETE FROM Vuelo WHERE idVuelo=$1 RETURNING *", [id]);
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: "Vuelo no encontrado" });
-    }
-    res.json({ message: "Vuelo eliminado correctamente" });
+    const eliminado = await VueloModel.deleteVuelo(req.params.id);
+    if (!eliminado) return res.status(404).json({ message: "Vuelo no encontrado" });
+    res.json(eliminado);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

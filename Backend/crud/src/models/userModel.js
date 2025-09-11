@@ -1,50 +1,59 @@
-const pool = require('../config/database');
+import { pool } from "../config/database.js";
 
-const User = {
-  // CREATE - Crear usuario
-  async create(userData) {
-    const { name, email, age } = userData;
-    const query = `
-      INSERT INTO users (name, email, age) 
-      VALUES ($1, $2, $3) 
-      RETURNING *
-    `;
-    const values = [name, email, age];
-    const result = await pool.query(query, values);
-    return result.rows[0];
-  },
-
-  // READ ALL - Obtener todos los usuarios
-  async getAll() {
-    const result = await pool.query('SELECT * FROM users ORDER BY id ASC');
-    return result.rows;
-  },
-
-  // READ ONE - Obtener usuario por ID
-  async getById(id) {
-    const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
-    return result.rows[0];
-  },
-
-  // UPDATE - Actualizar usuario
-  async update(id, userData) {
-    const { name, email, age } = userData;
-    const query = `
-      UPDATE users 
-      SET name = $1, email = $2, age = $3, updated_at = NOW()
-      WHERE id = $4 
-      RETURNING *
-    `;
-    const values = [name, email, age, id];
-    const result = await pool.query(query, values);
-    return result.rows[0];
-  },
-
-  // DELETE - Eliminar usuario
-  async delete(id) {
-    const result = await pool.query('DELETE FROM users WHERE id = $1 RETURNING *', [id]);
-    return result.rows[0];
-  }
+// Obtener todos los usuarios
+export const getAllUsuarios = async () => {
+  const result = await pool.query("SELECT * FROM Usuario");
+  return result.rows;
 };
 
-module.exports = User;
+// Obtener todos los clientes
+export const getClientes = async () => {
+  const result = await pool.query("SELECT * FROM Usuario WHERE tipoUsuario='cliente'");
+  return result.rows;
+};
+
+// Obtener todos los administradores
+export const getAdmins = async () => {
+  const result = await pool.query("SELECT * FROM Usuario WHERE tipoUsuario='admin'");
+  return result.rows;
+};
+
+// Obtener todos los Roots
+export const getRoots = async () => {
+  const result = await pool.query("SELECT * FROM Usuario WHERE tipoUsuario='root'");
+  return result.rows;
+};
+
+// Obtener usuario por ID
+export const getUsuarioById = async (id) => {
+  const result = await pool.query("SELECT * FROM Usuario WHERE idUsuario=$1", [id]);
+  return result.rows[0];
+};
+
+// Crear usuario
+export const createUsuario = async (nombre, apellido, correo, contraseña, fechaNacimiento, genero, tipoUsuario = "cliente") => {
+  const result = await pool.query(
+    `INSERT INTO Usuario (nombre, apellido, correo, contraseña, fechaNacimiento, genero, tipoUsuario) 
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [nombre, apellido, correo, contraseña, fechaNacimiento, genero, tipoUsuario]
+  );
+  return result.rows[0];
+};
+
+// Actualizar usuario
+export const updateUsuario = async (id, nombre, apellido, correo, genero, tipoUsuario, activo) => {
+  const result = await pool.query(
+    `UPDATE Usuario 
+     SET nombre=$1, apellido=$2, correo=$3, genero=$4, tipoUsuario=$5, activo=$6
+     WHERE idUsuario=$7 RETURNING *`,
+    [nombre, apellido, correo, genero, tipoUsuario, activo, id]
+  );
+  return result.rows[0];
+};
+
+// Eliminar usuario
+export const deleteUsuario = async (id) => {
+  const result = await pool.query("DELETE FROM Usuario WHERE idUsuario=$1 RETURNING *", [id]);
+  return result.rows[0];
+};
+

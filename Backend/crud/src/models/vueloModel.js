@@ -1,50 +1,35 @@
-const pool = require('../config/database');
+import { pool } from "../config/database.js";
 
-const Vuelo = {
-  // CREATE - Crear usuario
-  async create(userData) {
-    const { name, email, age } = userData;
-    const query = `
-      INSERT INTO users (name, email, age) 
-      VALUES ($1, $2, $3) 
-      RETURNING *
-    `;
-    const values = [name, email, age];
-    const result = await pool.query(query, values);
-    return result.rows[0];
-  },
-
-  // READ ALL - Obtener todos los usuarios
-  async getAll() {
-    const result = await pool.query('SELECT * FROM users ORDER BY id ASC');
-    return result.rows;
-  },
-
-  // READ ONE - Obtener usuario por ID
-  async getById(id) {
-    const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
-    return result.rows[0];
-  },
-
-  // UPDATE - Actualizar usuario
-  async update(id, userData) {
-    const { name, email, age } = userData;
-    const query = `
-      UPDATE users 
-      SET name = $1, email = $2, age = $3, updated_at = NOW()
-      WHERE id = $4 
-      RETURNING *
-    `;
-    const values = [name, email, age, id];
-    const result = await pool.query(query, values);
-    return result.rows[0];
-  },
-
-  // DELETE - Eliminar usuario
-  async delete(id) {
-    const result = await pool.query('DELETE FROM users WHERE id = $1 RETURNING *', [id]);
-    return result.rows[0];
-  }
+export const getAllVuelos = async () => {
+  const result = await pool.query("SELECT * FROM Vuelo");
+  return result.rows;
 };
 
-module.exports = User;
+export const getVueloById = async (id) => {
+  const result = await pool.query("SELECT * FROM Vuelo WHERE idVuelo=$1", [id]);
+  return result.rows[0];
+};
+
+export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea) => {
+  const result = await pool.query(
+    `INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea) 
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+    [codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea]
+  );
+  return result.rows[0];
+};
+
+export const updateVuelo = async (id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, aerolinea) => {
+  const result = await pool.query(
+    `UPDATE Vuelo 
+     SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, tipo=$9, estado=$10, asientosTotales=$11, asientosDisponibles=$12, aerolinea=$13
+     WHERE idVuelo=$14 RETURNING *`,
+    [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, aerolinea, id]
+  );
+  return result.rows[0];
+};
+
+export const deleteVuelo = async (id) => {
+  const result = await pool.query("DELETE FROM Vuelo WHERE idVuelo=$1 RETURNING *", [id]);
+  return result.rows[0];
+};
