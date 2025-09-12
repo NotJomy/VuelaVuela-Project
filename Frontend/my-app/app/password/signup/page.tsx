@@ -49,7 +49,7 @@ const formSchema = z.object({
   profileImage: z.string().optional(),
   firstName: z.string().min(2, "Ingrese sus nombres"),
   lastName: z.string().min(2, "Ingrese sus apellidos"),
-  idNumber: z.string().min(6, "Ingrese su número de cédula"),
+  cedula: z.string().min(6, "Ingrese su número de cédula"),
   birthDate: z.string().refine(
     (val) => {
       if (!val) return false;
@@ -152,7 +152,7 @@ export default function SignupForm() {
       profileImage: "",
       firstName: "",
       lastName: "",
-      idNumber: "",
+      cedula: "",
       birthDate: "",
       birthCountry: "",
       gender: "",
@@ -202,8 +202,12 @@ export default function SignupForm() {
     setSuccessMessage("");
     
     try {
+      console.log("🔄 Iniciando registro con valores:", values);
+      
       // Prepare registration data
       const registrationData: RegistrationData = {
+        cedula: parseInt(values.cedula, 10),
+        username: values.username,
         firstName: values.firstName,
         lastName: values.lastName,
         email: values.email,
@@ -218,11 +222,16 @@ export default function SignupForm() {
         profileImage: values.profileImage
       };
 
-      // Call the API to register user and client
+      console.log("📤 Datos preparados para envío:", registrationData);
+      console.log("🖼️ Archivo de imagen:", profileImageFile);
+
+      // Call the API to register client
       const result = await apiService.registerClient(
         registrationData, 
         profileImageFile || undefined
       );
+
+      console.log("✅ Respuesta del servidor:", result);
 
       if (result.success) {
         setSuccessMessage("¡Registro completado exitosamente! Tu cuenta ha sido creada.");
@@ -240,7 +249,7 @@ export default function SignupForm() {
       }
       
     } catch (error) {
-      console.error('Registration error:', error);
+      console.error('❌ Error de registro:', error);
       setErrorMessage(
         error instanceof Error 
           ? error.message 
@@ -255,7 +264,7 @@ export default function SignupForm() {
   const isFormFilled = [
     form.watch("firstName"),
     form.watch("lastName"),
-    form.watch("idNumber"),
+    form.watch("cedula"),
     form.watch("birthDate"),
     form.watch("birthCountry"),
     form.watch("gender"), 
@@ -266,7 +275,7 @@ export default function SignupForm() {
     form.watch("email"),
     form.watch("username"),
     form.watch("password")
-  ].every((v) => v?.trim().length > 0);
+  ].every((v) => v?.trim && v.trim().length > 0);
 
   return (
     <AuthLayout currentPage="signup">
@@ -426,9 +435,9 @@ export default function SignupForm() {
                     fullWidth
                     label="Cédula"
                     variant="outlined"
-                    {...form.register("idNumber")}
-                    error={!!form.formState.errors.idNumber}
-                    helperText={form.formState.errors.idNumber?.message}
+                    {...form.register("cedula")}
+                    error={!!form.formState.errors.cedula}
+                    helperText={form.formState.errors.cedula?.message}
                     InputProps={{
                       startAdornment: (
                         <InputAdornment position="start">
