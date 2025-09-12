@@ -118,18 +118,25 @@ class ApiService {
       method: 'POST',
       body: formData,
       // Don't set Content-Type for FormData, let browser set it
-      headers: {},
+      //headers: {},
     };
 
     const url = `${API_BASE_URL}/clientes`;
-    const response = await fetch(url, config);
     
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || `HTTP error! status: ${response.status}`);
+    try {
+      const response = await fetch(url, config);
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || `HTTP error! status: ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error('API request failed in createClient:', error);
+      throw error;
     }
     
-    return await response.json();
   }
 
   // Complete registration (user + client)

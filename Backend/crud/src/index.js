@@ -8,7 +8,7 @@ const app = express();
 
 // CORS configuration - debe ir antes de otras configuraciones
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+  origin: ['http://localhost:3000', 'http://192.168.56.1:3000'], // Ajusta según tus necesidades
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true

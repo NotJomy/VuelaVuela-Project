@@ -9,6 +9,10 @@ import rootRoutes from "./root_routes.js";
 
 const router = express.Router();
 
+router.get("/", (req, res) => {
+  res.json({message: "API de Gestión de Vuelos"});
+});
+
 router.use("/usuarios", usuarioRoutes);
 router.use("/clientes", clienteRoutes);
 router.use("/admins", adminRoutes);
