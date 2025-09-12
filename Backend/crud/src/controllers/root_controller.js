@@ -1,4 +1,4 @@
-import * as UsuarioModel from "../models/userModel.js";
+/*import * as UsuarioModel from "../models/userModel.js";
 
 export const getRoots = async (req, res) => {
   try {
@@ -8,3 +8,4 @@ export const getRoots = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+*/

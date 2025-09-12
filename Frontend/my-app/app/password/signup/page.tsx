@@ -219,7 +219,7 @@ export default function SignupForm() {
       };
 
       // Call the API to register user and client
-      const result = await apiService.registerUserAndClient(
+      const result = await apiService.registerClient(
         registrationData, 
         profileImageFile || undefined
       );

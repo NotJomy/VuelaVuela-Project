@@ -1,18 +1,16 @@
 // API service for VuelaVuela backend
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
-export interface CreateUserData {
+// Datos para crear cliente
+export interface CreateClientData {
+  cedula: number;                 // nuevo campo
+  usuario: string;                // nuevo campo
   nombre: string;
   apellido: string;
   correo: string;
   contraseña: string;
   fechaNacimiento: string;
   genero: string;
-  tipoUsuario?: string;
-}
-
-export interface CreateClientData {
-  idUsuario: number;
   direccionFacturacion: string;
   telefono: string;
   pais: string;
@@ -21,29 +19,27 @@ export interface CreateClientData {
   imagen?: string | null;
 }
 
-export interface User {
-  idusuario: number;
+// Cliente desde backend
+export interface Client {
+  idcliente: number;
+  cedula: number;
+  usuario: string;
   nombre: string;
   apellido: string;
   correo: string;
-  fechanacimiento: string;
+  fechaNacimiento: string;
   genero: string;
-  tipousuario: string;
-  activo: boolean;
-}
-
-export interface Client {
-  idusuario: number;
-  direccionfacturacion: string;
+  direccionFacturacion: string;
   telefono: string;
   pais: string;
   ciudad: string;
-  codigopostal: string;
+  codigoPostal: string;
   imagen?: Buffer | null;
+  activo: boolean;
 }
 
+// Datos del registro (frontend form)
 export interface RegistrationData {
-  // User data
   firstName: string;
   lastName: string;
   email: string;
@@ -51,8 +47,12 @@ export interface RegistrationData {
   birthDate: string;
   gender: string;
   birthCountry: string;
-  
-  // Client data
+
+  // Datos extra
+  cedula: number;    // nuevo
+  username: string;  // nuevo
+
+  // Client-specific
   address: string;
   phone: string;
   city: string;
@@ -62,11 +62,11 @@ export interface RegistrationData {
 
 class ApiService {
   private async request<T>(
-    endpoint: string, 
+    endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
-    
+
     const config: RequestInit = {
       headers: {
         'Content-Type': 'application/json',
@@ -77,12 +77,12 @@ class ApiService {
 
     try {
       const response = await fetch(url, config);
-      
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || `HTTP error! status: ${response.status}`);
       }
-      
+
       return await response.json();
     } catch (error) {
       console.error('API request failed:', error);
@@ -90,74 +90,54 @@ class ApiService {
     }
   }
 
-  // Create a new user
-  async createUser(userData: CreateUserData): Promise<User> {
-    return this.request<User>('/usuarios', {
-      method: 'POST',
-      body: JSON.stringify(userData),
-    });
-  }
-
-  // Create a new client
+  // Crear cliente
   async createClient(clientData: CreateClientData, imageFile?: File): Promise<Client> {
     const formData = new FormData();
-    
-    // Add all client data to FormData
+
+    // Agregar datos del cliente
     Object.entries(clientData).forEach(([key, value]) => {
       if (value !== null && value !== undefined) {
         formData.append(key, value.toString());
       }
     });
 
-    // Add image if provided
+    // Agregar imagen si existe
     if (imageFile) {
       formData.append('imagen', imageFile);
     }
 
-    const config: RequestInit = {
-      method: 'POST',
-      body: formData,
-      // Don't set Content-Type for FormData, let browser set it
-      //headers: {},
-    };
-
     const url = `${API_BASE_URL}/clientes`;
-    
+
     try {
-      const response = await fetch(url, config);
-      
+      const response = await fetch(url, {
+        method: 'POST',
+        body: formData,
+      });
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || `HTTP error! status: ${response.status}`);
       }
-      
+
       return await response.json();
     } catch (error) {
       console.error('API request failed in createClient:', error);
       throw error;
     }
-    
   }
 
-  // Complete registration (user + client)
-  async registerUserAndClient(registrationData: RegistrationData, imageFile?: File) {
+  // Registro de cliente (antes era user+client, ahora solo cliente)
+  async registerClient(registrationData: RegistrationData, imageFile?: File) {
     try {
-      // Step 1: Create user
-      const userData: CreateUserData = {
+      const clientData: CreateClientData = {
+        cedula: registrationData.cedula,
+        usuario: registrationData.username,
         nombre: registrationData.firstName,
         apellido: registrationData.lastName,
         correo: registrationData.email,
         contraseña: registrationData.password,
         fechaNacimiento: registrationData.birthDate,
         genero: registrationData.gender,
-        tipoUsuario: 'cliente'
-      };
-
-      const user = await this.createUser(userData);
-
-      // Step 2: Create client with the user ID
-      const clientData: CreateClientData = {
-        idUsuario: user.idusuario, // Assuming the backend returns idusuario
         direccionFacturacion: registrationData.address,
         telefono: registrationData.phone,
         pais: registrationData.birthCountry,
@@ -168,12 +148,10 @@ class ApiService {
       const client = await this.createClient(clientData, imageFile);
 
       return {
-        user,
         client,
         success: true,
-        message: 'Registro completado exitosamente'
+        message: 'Registro completado exitosamente',
       };
-
     } catch (error) {
       console.error('Registration failed:', error);
       throw error;

@@ -1,4 +1,4 @@
-import * as UsuarioModel from "../models/userModel.js";
+/*import * as UsuarioModel from "../models/userModel.js";
 
 export const getAdmins = async (req, res) => {
   try {
@@ -7,4 +7,4 @@ export const getAdmins = async (req, res) => {
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
-};
+};*/
