@@ -16,6 +16,8 @@ import IconButton from "@mui/material/IconButton";
 import Fade from "@mui/material/Fade";
 import Grid from "@mui/material/Grid";
 import MenuItem from "@mui/material/MenuItem";
+import Alert from "@mui/material/Alert";
+import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
 import PersonIcon from "@mui/icons-material/Person";
 import BadgeIcon from "@mui/icons-material/Badge";
@@ -32,6 +34,7 @@ import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import Avatar from "@mui/material/Avatar";
 import AuthLayout from "../components/AuthLayout";
+import { apiService, type RegistrationData } from "../../../src/services/api";
 
 // Lista de países
 const countryList: string[] = [
@@ -60,6 +63,9 @@ const formSchema = z.object({
   birthCountry: z.string().min(2, "Seleccione su país de nacimiento"),
   gender: z.string().min(1, "Seleccione su género"),
   address: z.string().min(2, "Ingrese su dirección de facturación"),
+  phone: z.string().min(10, "Ingrese un número de teléfono válido"),
+  city: z.string().min(2, "Ingrese su ciudad"),
+  postalCode: z.string().min(3, "Ingrese su código postal"),
   email: z.string().email("Ingrese un email válido"),
   username: z.string().min(2, "Ingrese un nombre de usuario"),
   password: z.string().min(6, "Ingrese una contraseña de al menos 6 caracteres"),
@@ -135,6 +141,10 @@ export default function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string>("");
+  const [showAlert, setShowAlert] = useState(false);
 
   const form = useForm<FormSchema>({
     resolver: zodResolver(formSchema),
@@ -147,6 +157,9 @@ export default function SignupForm() {
       birthCountry: "",
       gender: "",
       address: "",
+      phone: "",
+      city: "",
+      postalCode: "",
       email: "",
       username: "",
       password: "",
@@ -159,14 +172,19 @@ export default function SignupForm() {
     const file = event.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) { // 5MB limit
-        alert("La imagen debe ser menor a 5MB");
+        setErrorMessage("La imagen debe ser menor a 5MB");
+        setShowAlert(true);
         return;
       }
       
       if (!file.type.startsWith('image/')) {
-        alert("Por favor seleccione un archivo de imagen válido");
+        setErrorMessage("Por favor seleccione un archivo de imagen válido");
+        setShowAlert(true);
         return;
       }
+
+      // Store the file for upload
+      setProfileImageFile(file);
 
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -180,13 +198,58 @@ export default function SignupForm() {
 
   async function onSubmit(values: FormSchema) {
     setIsLoading(true);
-    console.log(values);
+    setErrorMessage("");
+    setSuccessMessage("");
     
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    setIsLoading(false);
-    
-    // aquí puedes manejar el envío real
+    try {
+      // Prepare registration data
+      const registrationData: RegistrationData = {
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        password: values.password,
+        birthDate: values.birthDate,
+        gender: values.gender,
+        birthCountry: values.birthCountry,
+        address: values.address,
+        phone: values.phone,
+        city: values.city,
+        postalCode: values.postalCode,
+        profileImage: values.profileImage
+      };
+
+      // Call the API to register user and client
+      const result = await apiService.registerUserAndClient(
+        registrationData, 
+        profileImageFile || undefined
+      );
+
+      if (result.success) {
+        setSuccessMessage("¡Registro completado exitosamente! Tu cuenta ha sido creada.");
+        setShowAlert(true);
+        
+        // Reset form after successful registration
+        form.reset();
+        setProfileImage(null);
+        setProfileImageFile(null);
+        
+        // Optionally redirect to login page after a delay
+        setTimeout(() => {
+          window.location.href = "/password/login";
+        }, 3000);
+      }
+      
+    } catch (error) {
+      console.error('Registration error:', error);
+      setErrorMessage(
+        error instanceof Error 
+          ? error.message 
+          : "Ocurrió un error durante el registro. Por favor, inténtelo de nuevo."
+      );
+      setShowAlert(true);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   const isFormFilled = [
@@ -197,6 +260,9 @@ export default function SignupForm() {
     form.watch("birthCountry"),
     form.watch("gender"), 
     form.watch("address"),
+    form.watch("phone"),
+    form.watch("city"),
+    form.watch("postalCode"),
     form.watch("email"),
     form.watch("username"),
     form.watch("password")
@@ -505,7 +571,62 @@ export default function SignupForm() {
                   />
                 </Grid>
 
+                <Grid size={{ xs: 12, sm: 6 }} component="div">
+                  <StyledTextField
+                    fullWidth
+                    label="Teléfono"
+                    variant="outlined"
+                    {...form.register("phone")}
+                    error={!!form.formState.errors.phone}
+                    helperText={form.formState.errors.phone?.message}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <span style={{ color: "#64748b" }}>📱</span>
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </Grid>
+
                 {/* Quinta fila */}
+                <Grid size={{ xs: 12, sm: 6 }} component="div">
+                  <StyledTextField
+                    fullWidth
+                    label="Ciudad"
+                    variant="outlined"
+                    {...form.register("city")}
+                    error={!!form.formState.errors.city}
+                    helperText={form.formState.errors.city?.message}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <span style={{ color: "#64748b" }}>🏙️</span>
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </Grid>
+
+                <Grid size={{ xs: 12, sm: 6 }} component="div">
+                  <StyledTextField
+                    fullWidth
+                    label="Código Postal"
+                    variant="outlined"
+                    {...form.register("postalCode")}
+                    error={!!form.formState.errors.postalCode}
+                    helperText={form.formState.errors.postalCode?.message}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <span style={{ color: "#64748b" }}>📮</span>
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </Grid>
+
+                {/* Sexta fila */}
                 <Grid size={{ xs: 12, sm: 6 }} component="div">
                   <StyledTextField
                     fullWidth
@@ -525,7 +646,9 @@ export default function SignupForm() {
                   />
                 </Grid>
 
-                {/* Sexta fila */}
+                {/* Sexta fila - Second email field removed */}
+
+                {/* Séptima fila */}
                 <Grid size={{ xs: 12, sm: 6 }} component="div">
                   <StyledTextField
                     fullWidth
@@ -611,6 +734,22 @@ export default function SignupForm() {
           </StyledPaper>
         </Fade>
       </Container>
+
+      {/* Success/Error Snackbar */}
+      <Snackbar
+        open={showAlert}
+        autoHideDuration={6000}
+        onClose={() => setShowAlert(false)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setShowAlert(false)}
+          severity={successMessage ? 'success' : 'error'}
+          sx={{ width: '100%' }}
+        >
+          {successMessage || errorMessage}
+        </Alert>
+      </Snackbar>
     </AuthLayout>
   );
 }
