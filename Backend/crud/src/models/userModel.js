@@ -1,4 +1,4 @@
-import { pool } from "../config/database.js";
+import pool from "../database.js";
 
 // Obtener todos los usuarios
 export const getAllUsuarios = async () => {

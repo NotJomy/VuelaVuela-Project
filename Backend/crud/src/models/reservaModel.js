@@ -1,4 +1,4 @@
-import { pool } from "../config/database.js";
+import pool from "../database.js";
 
 // Crear una nueva reserva
 export const createReserva = async (reserva) => {

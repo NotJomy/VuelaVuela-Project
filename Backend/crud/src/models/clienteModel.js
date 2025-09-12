@@ -1,4 +1,4 @@
-import { pool } from "../config/database.js";
+import pool from "../database.js";
 
 // Crear un nuevo cliente
 export const createCliente = async (cliente) => {
