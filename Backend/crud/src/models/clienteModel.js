@@ -2,6 +2,9 @@ import pool from "../database.js";
 
 // Crear cliente
 export const createCliente = async (cliente) => {
+  console.log("🏗️ === MODELO: createCliente iniciado ===");
+  console.log("📦 Objeto cliente recibido en modelo:", cliente);
+  
   const {
     cedula,
     usuario,
@@ -19,31 +22,51 @@ export const createCliente = async (cliente) => {
     imagen,
   } = cliente;
 
-  const result = await pool.query(
-    `INSERT INTO Cliente (
-      cedula, usuario, nombre, apellido, correo, contraseña, fechaNacimiento, genero,
-      direccionFacturacion, telefono, pais, ciudad, codigoPostal, imagen
-    )
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-     RETURNING *`,
-    [
-      cedula,
-      usuario,
-      nombre,
-      apellido,
-      correo,
-      contraseña,
-      fechaNacimiento,
-      genero,
-      direccionFacturacion,
-      telefono,
-      pais,
-      ciudad,
-      codigoPostal,
-      imagen,
-    ]
-  );
+  // Log de cada campo destructurado
+  console.log("🔍 Campos destructurados:");
+  console.log("  cedula:", cedula);
+  console.log("  usuario:", usuario);
+  console.log("  nombre:", nombre);
+  console.log("  apellido:", apellido);
+  console.log("  correo:", correo);
+  console.log("  contraseña:", contraseña, "(tipo:", typeof contraseña, ")");
+  console.log("  fechaNacimiento:", fechaNacimiento);
+  console.log("  genero:", genero);
 
+  // Array de parámetros que se enviará a la DB
+  const parametros = [
+    cedula,
+    usuario,
+    nombre,
+    apellido,
+    correo,
+    contraseña,
+    fechaNacimiento,
+    genero,
+    direccionFacturacion,
+    telefono,
+    pais,
+    ciudad,
+    codigoPostal,
+    imagen,
+  ];
+
+  console.log("📋 Array de parámetros para la query:");
+  parametros.forEach((param, index) => {
+    console.log(`  $${index + 1}: "${param}" (${typeof param})`);
+  });
+
+  const query = `INSERT INTO Cliente (
+    cedula, usuario, nombre, apellido, correo, contraseña, fechaNacimiento, genero,
+    direccionFacturacion, telefono, pais, ciudad, codigoPostal, imagen
+  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`;
+
+  console.log("🗃️ Query SQL:", query);
+  console.log("🚀 Ejecutando query...");
+
+  const result = await pool.query(query, parametros);
+
+  console.log("✅ Cliente creado exitosamente:", result.rows[0]);
   return result.rows[0];
 };
 

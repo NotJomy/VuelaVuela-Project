@@ -36,6 +36,20 @@ import Avatar from "@mui/material/Avatar";
 import AuthLayout from "../components/AuthLayout";
 import { apiService, type RegistrationData } from "../../../src/services/api";
 
+// Test de conectividad - puedes ejecutar esto en la consola
+if (typeof window !== 'undefined') {
+  (window as any).testConnection = async () => {
+    try {
+      const response = await fetch('http://localhost:4000/api');
+      console.log('✅ Backend conectado:', response.status);
+      const data = await response.json();
+      console.log('📋 Respuesta:', data);
+    } catch (error) {
+      console.error('❌ Backend no conectado:', error);
+    }
+  };
+}
+
 // Lista de países
 const countryList: string[] = [
   "Argentina", "Bolivia", "Brasil", "Chile", "Colombia", "Costa Rica", "Cuba", "Ecuador", "El Salvador", "España", "Estados Unidos", "Guatemala", "Honduras", "México", "Nicaragua", "Panamá", "Paraguay", "Perú", "Portugal", "Puerto Rico", "República Dominicana", "Uruguay", "Venezuela"

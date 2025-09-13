@@ -3,6 +3,26 @@ import * as ClienteModel from "../models/clienteModel.js";
 // Crear cliente
 export const createCliente = async (req, res) => {
   try {
+    console.log("📥 === CONTROLADOR: createCliente iniciado ===");
+    console.log("📥 req.body completo:", JSON.stringify(req.body, null, 2));
+    
+    // Verificar TODOS los campos uno por uno
+    console.log("🔍 === VERIFICACIÓN CAMPO POR CAMPO ===");
+    Object.keys(req.body).forEach(key => {
+      console.log(`  ${key}: "${req.body[key]}" (tipo: ${typeof req.body[key]})`);
+    });
+    
+    // Verificación específica de contraseña con diferentes nombres posibles
+    console.log("🔐 === VERIFICACIÓN DE CONTRASEÑA ===");
+    console.log("  req.body.contraseña:", req.body.contraseña);
+    console.log("  req.body.password:", req.body.password);
+    console.log("  req.body.contrasena:", req.body.contrasena);
+    console.log("  req.body['contraseÃ±a']:", req.body['contraseÃ±a']); // Codificación incorrecta
+    
+    // Obtener la contraseña independientemente de la codificación
+    const password = req.body.contraseña || req.body['contraseÃ±a'] || req.body.password || req.body.contrasena;
+    console.log("🔑 Contraseña encontrada:", password);
+    
     let imagen = null;
 
     if (req.file) {
@@ -12,10 +32,26 @@ export const createCliente = async (req, res) => {
       imagen = req.file.buffer;
     }
 
-    const nuevoCliente = await ClienteModel.createCliente({
+    // Validar que la contraseña no sea null o undefined
+    if (!password || password.trim() === '') {
+      console.error("❌ Error: contraseña vacía o null");
+      return res.status(400).json({ error: "La contraseña es requerida" });
+    }
+
+    // Crear objeto con la contraseña corregida
+    const clienteData = {
       ...req.body,
+      contraseña: password, // Asegurar que siempre sea 'contraseña' con ñ normal para la DB
       imagen: imagen || null,
-    });
+    };
+
+    // Limpiar los campos mal codificados si existen
+    delete clienteData['contraseÃ±a'];
+    delete clienteData.password; // Limpiar también el campo 'password' ya que lo convertimos a 'contraseña'
+
+    console.log("📦 Datos finales para crear cliente:", JSON.stringify(clienteData, null, 2));
+
+    const nuevoCliente = await ClienteModel.createCliente(clienteData);
 
     res.status(201).json(nuevoCliente);
   } catch (error) {
