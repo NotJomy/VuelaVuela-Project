@@ -14,13 +14,13 @@ export const createCliente = async (req, res) => {
     
     // Verificación específica de contraseña con diferentes nombres posibles
     console.log("🔐 === VERIFICACIÓN DE CONTRASEÑA ===");
+    console.log("  req.body.contrasena:", req.body.contrasena);
     console.log("  req.body.contraseña:", req.body.contraseña);
     console.log("  req.body.password:", req.body.password);
-    console.log("  req.body.contrasena:", req.body.contrasena);
     console.log("  req.body['contraseÃ±a']:", req.body['contraseÃ±a']); // Codificación incorrecta
     
     // Obtener la contraseña independientemente de la codificación
-    const password = req.body.contraseña || req.body['contraseÃ±a'] || req.body.password || req.body.contrasena;
+    const password = req.body.contrasena || req.body.contraseña || req.body['contraseÃ±a'] || req.body.password;
     console.log("🔑 Contraseña encontrada:", password);
     
     let imagen = null;
@@ -38,16 +38,20 @@ export const createCliente = async (req, res) => {
       return res.status(400).json({ error: "La contraseña es requerida" });
     }
 
-    // Crear objeto con la contraseña corregida
+    // Crear objeto con los campos que coinciden con la nueva tabla Cliente
     const clienteData = {
-      ...req.body,
-      contraseña: password, // Asegurar que siempre sea 'contraseña' con ñ normal para la DB
+      cedula: req.body.cedula,
+      usuario: req.body.usuario,
+      nombre: req.body.nombre,
+      apellido: req.body.apellido,
+      correo: req.body.correo,
+      contrasena: password, // Usar 'contrasena' sin ñ para evitar problemas de codificación
+      fechaNacimiento: req.body.fechaNacimiento,
+      genero: req.body.genero,
+      direccionFacturacion: req.body.direccionFacturacion,
+      pais: req.body.pais,
       imagen: imagen || null,
     };
-
-    // Limpiar los campos mal codificados si existen
-    delete clienteData['contraseÃ±a'];
-    delete clienteData.password; // Limpiar también el campo 'password' ya que lo convertimos a 'contraseña'
 
     console.log("📦 Datos finales para crear cliente:", JSON.stringify(clienteData, null, 2));
 

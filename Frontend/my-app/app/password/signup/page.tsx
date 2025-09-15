@@ -77,9 +77,6 @@ const formSchema = z.object({
   birthCountry: z.string().min(2, "Seleccione su país de nacimiento"),
   gender: z.string().min(1, "Seleccione su género"),
   address: z.string().min(2, "Ingrese su dirección de facturación"),
-  phone: z.string().min(10, "Ingrese un número de teléfono válido"),
-  city: z.string().min(2, "Ingrese su ciudad"),
-  postalCode: z.string().min(3, "Ingrese su código postal"),
   email: z.string().email("Ingrese un email válido"),
   username: z.string().min(2, "Ingrese un nombre de usuario"),
   password: z.string().min(6, "Ingrese una contraseña de al menos 6 caracteres"),
@@ -171,9 +168,6 @@ export default function SignupForm() {
       birthCountry: "",
       gender: "",
       address: "",
-      phone: "",
-      city: "",
-      postalCode: "",
       email: "",
       username: "",
       password: "",
@@ -230,9 +224,6 @@ export default function SignupForm() {
         gender: values.gender,
         birthCountry: values.birthCountry,
         address: values.address,
-        phone: values.phone,
-        city: values.city,
-        postalCode: values.postalCode,
         profileImage: values.profileImage
       };
 
@@ -283,9 +274,6 @@ export default function SignupForm() {
     form.watch("birthCountry"),
     form.watch("gender"), 
     form.watch("address"),
-    form.watch("phone"),
-    form.watch("city"),
-    form.watch("postalCode"),
     form.watch("email"),
     form.watch("username"),
     form.watch("password")
@@ -576,7 +564,7 @@ export default function SignupForm() {
                 </Grid>
 
                 {/* Cuarta fila */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
+                <Grid size={{ xs: 12 }} component="div">
                   <StyledTextField
                     fullWidth
                     label="Dirección de Facturación"
@@ -594,62 +582,7 @@ export default function SignupForm() {
                   />
                 </Grid>
 
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Teléfono"
-                    variant="outlined"
-                    {...form.register("phone")}
-                    error={!!form.formState.errors.phone}
-                    helperText={form.formState.errors.phone?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <span style={{ color: "#64748b" }}>📱</span>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-
                 {/* Quinta fila */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Ciudad"
-                    variant="outlined"
-                    {...form.register("city")}
-                    error={!!form.formState.errors.city}
-                    helperText={form.formState.errors.city?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <span style={{ color: "#64748b" }}>🏙️</span>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Código Postal"
-                    variant="outlined"
-                    {...form.register("postalCode")}
-                    error={!!form.formState.errors.postalCode}
-                    helperText={form.formState.errors.postalCode?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <span style={{ color: "#64748b" }}>📮</span>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-
-                {/* Sexta fila */}
                 <Grid size={{ xs: 12, sm: 6 }} component="div">
                   <StyledTextField
                     fullWidth
@@ -669,9 +602,7 @@ export default function SignupForm() {
                   />
                 </Grid>
 
-                {/* Sexta fila - Second email field removed */}
-
-                {/* Séptima fila */}
+                {/* Sexta fila */}
                 <Grid size={{ xs: 12, sm: 6 }} component="div">
                   <StyledTextField
                     fullWidth

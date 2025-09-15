@@ -11,14 +11,11 @@ export const createCliente = async (cliente) => {
     nombre,
     apellido,
     correo,
-    contraseña,
+    contrasena,
     fechaNacimiento,
     genero,
     direccionFacturacion,
-    telefono,
     pais,
-    ciudad,
-    codigoPostal,
     imagen,
   } = cliente;
 
@@ -29,9 +26,11 @@ export const createCliente = async (cliente) => {
   console.log("  nombre:", nombre);
   console.log("  apellido:", apellido);
   console.log("  correo:", correo);
-  console.log("  contraseña:", contraseña, "(tipo:", typeof contraseña, ")");
+  console.log("  contrasena:", contrasena, "(tipo:", typeof contrasena, ")");
   console.log("  fechaNacimiento:", fechaNacimiento);
   console.log("  genero:", genero);
+  console.log("  direccionFacturacion:", direccionFacturacion);
+  console.log("  pais:", pais);
 
   // Array de parámetros que se enviará a la DB
   const parametros = [
@@ -40,14 +39,11 @@ export const createCliente = async (cliente) => {
     nombre,
     apellido,
     correo,
-    contraseña,
+    contrasena,
     fechaNacimiento,
     genero,
     direccionFacturacion,
-    telefono,
     pais,
-    ciudad,
-    codigoPostal,
     imagen,
   ];
 
@@ -57,9 +53,9 @@ export const createCliente = async (cliente) => {
   });
 
   const query = `INSERT INTO Cliente (
-    cedula, usuario, nombre, apellido, correo, contraseña, fechaNacimiento, genero,
-    direccionFacturacion, telefono, pais, ciudad, codigoPostal, imagen
-  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`;
+    cedula, usuario, nombre, apellido, correo, contrasena, fechaNacimiento, genero,
+    direccionFacturacion, pais, imagen
+  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`;
 
   console.log("🗃️ Query SQL:", query);
   console.log("🚀 Ejecutando query...");
@@ -93,18 +89,15 @@ export const updateCliente = async (id, cliente) => {
     fechaNacimiento,
     genero,
     direccionFacturacion,
-    telefono,
     pais,
-    ciudad,
-    codigoPostal,
     imagen,
   } = cliente;
 
   const result = await pool.query(
     `UPDATE Cliente
      SET cedula=$1, usuario=$2, nombre=$3, apellido=$4, correo=$5, fechaNacimiento=$6, genero=$7,
-         direccionFacturacion=$8, telefono=$9, pais=$10, ciudad=$11, codigoPostal=$12, imagen=$13
-     WHERE idCliente=$14 RETURNING *`,
+         direccionFacturacion=$8, pais=$9, imagen=$10
+     WHERE idCliente=$11 RETURNING *`,
     [
       cedula,
       usuario,
@@ -114,10 +107,7 @@ export const updateCliente = async (id, cliente) => {
       fechaNacimiento,
       genero,
       direccionFacturacion,
-      telefono,
       pais,
-      ciudad,
-      codigoPostal,
       imagen,
       id,
     ]

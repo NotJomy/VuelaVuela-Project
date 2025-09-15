@@ -3,19 +3,16 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/a
 
 // Datos para crear cliente
 export interface CreateClientData {
-  cedula: number;                 // nuevo campo
-  usuario: string;                // nuevo campo
+  cedula: number;
+  usuario: string;
   nombre: string;
   apellido: string;
   correo: string;
-  password: string;              // Cambiar de contraseña a password
+  contrasena: string;            // Cambiar de password a contrasena para coincidir con DB
   fechaNacimiento: string;
   genero: string;
   direccionFacturacion: string;
-  telefono: string;
   pais: string;
-  ciudad: string;
-  codigoPostal: string;
   imagen?: string | null;
 }
 
@@ -30,10 +27,7 @@ export interface Client {
   fechaNacimiento: string;
   genero: string;
   direccionFacturacion: string;
-  telefono: string;
   pais: string;
-  ciudad: string;
-  codigoPostal: string;
   imagen?: Buffer | null;
   activo: boolean;
 }
@@ -49,14 +43,11 @@ export interface RegistrationData {
   birthCountry: string;
 
   // Datos extra
-  cedula: number;    // nuevo
-  username: string;  // nuevo
+  cedula: number;
+  username: string;
 
   // Client-specific
   address: string;
-  phone: string;
-  city: string;
-  postalCode: string;
   profileImage?: string;
 }
 
@@ -112,7 +103,7 @@ class ApiService {
     console.log('🔍 Verificación de campos críticos:');
     console.log('  - cedula:', formData.get('cedula'));
     console.log('  - usuario:', formData.get('usuario'));
-    console.log('  - contraseña:', formData.get('contraseña'));
+    console.log('  - contrasena:', formData.get('contrasena'));
     console.log('  - correo:', formData.get('correo'));
 
     // Agregar imagen si existe
@@ -192,14 +183,11 @@ class ApiService {
         nombre: registrationData.firstName,
         apellido: registrationData.lastName,
         correo: registrationData.email,
-        password: registrationData.password,  // Cambiar de contraseña a password
+        contrasena: registrationData.password,
         fechaNacimiento: registrationData.birthDate,
         genero: registrationData.gender,
         direccionFacturacion: registrationData.address,
-        telefono: registrationData.phone,
         pais: registrationData.birthCountry,
-        ciudad: registrationData.city,
-        codigoPostal: registrationData.postalCode,
       };
 
       const client = await this.createClient(clientData, imageFile);
