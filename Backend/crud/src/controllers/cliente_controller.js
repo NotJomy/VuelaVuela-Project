@@ -118,6 +118,8 @@ export const createCliente = async (req, res) => {
       genero: req.body.genero,
       direccionFacturacion: req.body.direccionFacturacion,
       pais: req.body.pais,
+      estado: req.body.estado || null,
+      ciudad: req.body.ciudad || null,
       imagen: imagen || null,
     };
 

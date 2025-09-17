@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { object, string, type infer as zodInfer } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
@@ -21,17 +21,17 @@ import LockIcon from "@mui/icons-material/Lock";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
-import AuthLayout from "../components/AuthLayout";
+import { AuthLayout } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 
-const loginSchema = z.object({
-  username: z.string().min(1, "El usuario es requerido"),
-  password: z.string().min(1, "La contraseña es requerida"),
+const loginSchema = object({
+  username: string().min(1, "El usuario es requerido"),
+  password: string().min(1, "La contraseña es requerida"),
 });
 
-type LoginFormData = z.infer<typeof loginSchema>;
+type LoginFormData = zodInfer<typeof loginSchema>;
 
 // Styled components for better visual appeal
 const StyledPaper = styled(Paper)(({ theme }) => ({

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Country, State, City } from "country-state-city";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
@@ -23,6 +23,8 @@ import PersonIcon from "@mui/icons-material/Person";
 import BadgeIcon from "@mui/icons-material/Badge";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import PublicIcon from "@mui/icons-material/Public";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
+import LocationCityIcon from "@mui/icons-material/LocationCity";
 import WcIcon from "@mui/icons-material/Wc";
 import HomeIcon from "@mui/icons-material/Home";
 import EmailIcon from "@mui/icons-material/Email";
@@ -33,8 +35,9 @@ import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import Avatar from "@mui/material/Avatar";
-import AuthLayout from "../components/AuthLayout";
+import { AuthLayout } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
+import { email, object, string, type infer as zodInfer } from "zod";
 
 // Lista de países
 const countryList: string[] = [
@@ -45,15 +48,15 @@ const today = new Date();
 const maxDate = today.toISOString().split('T')[0];
 const minDate = new Date(today.getFullYear() - 100, today.getMonth(), today.getDate()).toISOString().split('T')[0];
 
-const formSchema = z.object({
-  profileImage: z.string().optional(),
-  firstName: z.string().min(2, "Ingrese sus nombres"),
-  lastName: z.string().min(2, "Ingrese sus apellidos"),
-  cedula: z.string()
+const formSchema = object({
+  profileImage: string().optional(),
+  firstName: string().min(2, "Ingrese sus nombres"),
+  lastName: string().min(2, "Ingrese sus apellidos"),
+  cedula: string()
     .min(6, "La cédula debe tener al menos 6 dígitos")
     .regex(/^\d+$/, "La cédula solo puede contener números"),
-  birthDate: z.string().refine(
-    (val) => {
+  birthDate: string().refine(
+    (val: string) => {
       if (!val) return false;
       const date = new Date(val);
       return date <= today && date >= new Date(minDate);
@@ -62,15 +65,17 @@ const formSchema = z.object({
       message: `Ingrese una fecha de nacimiento válida`
     }
   ),
-  birthCountry: z.string().min(2, "Seleccione su país de nacimiento"),
-  gender: z.string().min(1, "Seleccione su género"),
-  address: z.string().min(2, "Ingrese su dirección de facturación"),
-  email: z.string().email("Ingrese un email válido"),
-  username: z.string().min(2, "Ingrese un nombre de usuario"),
-  password: z.string().min(6, "Ingrese una contraseña de al menos 6 caracteres"),
+  birthCountry: string().min(2, "Seleccione su país de nacimiento"),
+  birthState: string().optional(),
+  birthCity: string().optional(),
+  gender: string().min(1, "Seleccione su género"),
+  address: string().min(2, "Ingrese su dirección de facturación"),
+  email: email("Ingrese un email válido"),
+  username: string().min(2, "Ingrese un nombre de usuario"),
+  password: string().min(6, "Ingrese una contraseña de al menos 6 caracteres"),
 });
 
-type FormSchema = z.infer<typeof formSchema>;
+type FormSchema = zodInfer<typeof formSchema>;
 
 // Styled components for better visual appeal
 const StyledPaper = styled(Paper)(({ theme }) => ({
@@ -162,6 +167,8 @@ export default function AdminSignupForm() {
       cedula: "",
       birthDate: "",
       birthCountry: "",
+      birthState: "",
+      birthCity: "",
       gender: "",
       address: "",
       email: "",
@@ -219,6 +226,8 @@ export default function AdminSignupForm() {
         birthDate: values.birthDate,
         gender: values.gender,
         birthCountry: values.birthCountry,
+        birthState: values.birthState,
+        birthCity: values.birthCity,
         address: values.address,
         profileImage: values.profileImage
       };

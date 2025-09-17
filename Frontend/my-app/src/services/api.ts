@@ -26,6 +26,8 @@ export interface CreateAdminData {
   genero: string;
   direccionFacturacion: string;
   pais: string;
+  estado?: string;
+  ciudad?: string;
   imagen?: string | null;
 }
 
@@ -57,6 +59,8 @@ export interface CreateClientData {
   genero: string;
   direccionFacturacion: string;
   pais: string;
+  estado?: string;
+  ciudad?: string;
   imagen?: string | null;
 }
 
@@ -85,6 +89,8 @@ export interface RegistrationData {
   birthDate: string;
   gender: string;
   birthCountry: string;
+  birthState?: string;
+  birthCity?: string;
 
   // Datos extra
   cedula: number;
@@ -280,6 +286,8 @@ class ApiService {
         genero: registrationData.gender,
         direccionFacturacion: registrationData.address,
         pais: registrationData.birthCountry,
+        estado: registrationData.birthState,
+        ciudad: registrationData.birthCity,
       };
 
       const admin = await this.createAdmin(adminData, imageFile);
@@ -402,6 +410,8 @@ class ApiService {
         genero: registrationData.gender,
         direccionFacturacion: registrationData.address,
         pais: registrationData.birthCountry,
+        estado: registrationData.birthState,
+        ciudad: registrationData.birthCity,
       };
 
       const client = await this.createClient(clientData, imageFile);
