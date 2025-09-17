@@ -1,10 +1,104 @@
-/*import * as UsuarioModel from "../models/userModel.js";
+import * as AdminModel from "../models/adminModel.js";
 
+// Crear administrador
+export const createAdmin = async (req, res) => {
+  try {
+    console.log("📥 === CONTROLADOR: createAdmin iniciado ===");
+    console.log("📥 req.body:", JSON.stringify(req.body, null, 2));
+
+    const password =
+      req.body.contrasena ||
+      req.body.contraseña ||
+      req.body['contraseÃ±a'] ||
+      req.body.password;
+
+    if (!password || password.trim() === '') {
+      return res.status(400).json({ error: "La contraseña es requerida" });
+    }
+
+    let imagen = null;
+    if (req.file) {
+      if (req.file.size > 5 * 1024 * 1024) {
+        return res.status(400).json({ error: "La imagen no puede superar los 5MB" });
+      }
+      imagen = req.file.buffer;
+    }
+
+    const adminData = {
+      cedula: req.body.cedula,
+      usuario: req.body.usuario,
+      nombre: req.body.nombre,
+      apellido: req.body.apellido,
+      correo: req.body.correo,
+      contrasena: password,
+      fechaNacimiento: req.body.fechaNacimiento,
+      genero: req.body.genero,
+      direccionFacturacion: req.body.direccionFacturacion,
+      pais: req.body.pais,
+      imagen: imagen || null,
+    };
+
+    console.log("📦 Datos finales para crear admin:", JSON.stringify(adminData, null, 2));
+
+    const nuevoAdmin = await AdminModel.createAdmin(adminData);
+    res.status(201).json(nuevoAdmin);
+  } catch (error) {
+    console.error("Error en createAdmin:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Obtener todos
 export const getAdmins = async (req, res) => {
   try {
-    const admins = await UsuarioModel.getAdmins();
+    const admins = await AdminModel.getAllAdmins();
     res.json(admins);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
-};*/
+};
+
+// Obtener uno
+export const getAdminById = async (req, res) => {
+  try {
+    const admin = await AdminModel.getAdminById(req.params.id);
+    if (!admin) return res.status(404).json({ message: "Admin no encontrado" });
+    res.json(admin);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Actualizar
+export const updateAdmin = async (req, res) => {
+  try {
+    let imagen = null;
+    if (req.file) {
+      if (req.file.size > 5 * 1024 * 1024) {
+        return res.status(400).json({ error: "La imagen no puede superar los 5MB" });
+      }
+      imagen = req.file.buffer;
+    }
+
+    const admin = await AdminModel.updateAdmin(req.params.id, {
+      ...req.body,
+      imagen: imagen ?? null,
+    });
+
+    if (!admin) return res.status(404).json({ message: "Admin no encontrado" });
+    res.json(admin);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Eliminar
+export const deleteAdmin = async (req, res) => {
+  try {
+    const eliminado = await AdminModel.deleteAdmin(req.params.id);
+    if (!eliminado) return res.status(404).json({ message: "Admin no encontrado" });
+    res.json(eliminado);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
