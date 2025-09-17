@@ -6,10 +6,14 @@ import {
   getClienteById,
   updateCliente,
   deleteCliente,
+  loginCliente,
 } from "../controllers/cliente_controller.js";
 
 const router = express.Router();
 const upload = multer(); // Manejo de imágenes en memoria
+
+// Login de cliente (POST)
+router.post("/login", loginCliente);
 
 // Crear cliente (POST)
 router.post("/", upload.single("imagen"), createCliente);

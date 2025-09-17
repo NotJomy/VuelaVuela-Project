@@ -1,5 +1,73 @@
 import * as ClienteModel from "../models/clienteModel.js";
 
+// Login de cliente
+export const loginCliente = async (req, res) => {
+  try {
+    console.log("🔐 === CONTROLADOR: loginCliente iniciado ===");
+    console.log("📥 req.body:", JSON.stringify(req.body, null, 2));
+
+    const { usuario, contrasena, password } = req.body;
+    const loginPassword = contrasena || password;
+
+    if (!usuario || !loginPassword) {
+      return res.status(400).json({ 
+        error: "Usuario y contraseña son requeridos" 
+      });
+    }
+
+    console.log("🔍 Buscando cliente con usuario:", usuario);
+    
+    // Buscar cliente por usuario
+    const cliente = await ClienteModel.getClienteByUsuario(usuario);
+    
+    if (!cliente) {
+      console.log("❌ Cliente no encontrado");
+      return res.status(404).json({ 
+        error: "Usuario no registrado",
+        message: "Este usuario no existe en nuestro sistema"
+      });
+    }
+
+    console.log("👤 Cliente encontrado:", {
+      id: cliente.idcliente,
+      usuario: cliente.usuario,
+      nombre: cliente.nombre,
+      activo: cliente.activo
+    });
+
+    // Verificar si el cliente está activo
+    if (!cliente.activo) {
+      return res.status(401).json({ 
+        error: "Cuenta desactivada" 
+      });
+    }
+
+    // Verificar contraseña (en un caso real, deberías usar bcrypt)
+    if (cliente.contrasena !== loginPassword) {
+      console.log("❌ Contraseña incorrecta");
+      return res.status(401).json({ 
+        error: "Contraseña incorrecta",
+        message: "La contraseña ingresada no es correcta"
+      });
+    }
+
+    console.log("✅ Login exitoso");
+    
+    // Remover la contraseña del objeto de respuesta
+    const { contrasena: _, ...clienteResponse } = cliente;
+    
+    res.json({
+      success: true,
+      message: "Login exitoso",
+      cliente: clienteResponse
+    });
+
+  } catch (error) {
+    console.error("Error en loginCliente:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
 // Crear cliente
 export const createCliente = async (req, res) => {
   try {

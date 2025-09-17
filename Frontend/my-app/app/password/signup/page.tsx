@@ -63,7 +63,9 @@ const formSchema = z.object({
   profileImage: z.string().optional(),
   firstName: z.string().min(2, "Ingrese sus nombres"),
   lastName: z.string().min(2, "Ingrese sus apellidos"),
-  cedula: z.string().min(6, "Ingrese su número de cédula"),
+  cedula: z.string()
+    .min(6, "La cédula debe tener al menos 6 dígitos")
+    .regex(/^\d+$/, "La cédula solo puede contener números"),
   birthDate: z.string().refine(
     (val) => {
       if (!val) return false;
@@ -156,6 +158,14 @@ export default function SignupForm() {
   const [successMessage, setSuccessMessage] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [showAlert, setShowAlert] = useState(false);
+
+  // Función para permitir solo números en el campo de cédula
+  const handleCedulaChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    // Solo permitir números
+    const numericValue = value.replace(/\D/g, '');
+    form.setValue("cedula", numericValue);
+  };
 
   const form = useForm<FormSchema>({
     resolver: zodResolver(formSchema),
@@ -437,9 +447,15 @@ export default function SignupForm() {
                     fullWidth
                     label="Cédula"
                     variant="outlined"
-                    {...form.register("cedula")}
+                    value={form.watch("cedula") || ""}
+                    onChange={handleCedulaChange}
                     error={!!form.formState.errors.cedula}
                     helperText={form.formState.errors.cedula?.message}
+                    placeholder="Solo números"
+                    inputProps={{
+                      inputMode: 'numeric',
+                      pattern: '[0-9]*'
+                    }}
                     InputProps={{
                       startAdornment: (
                         <InputAdornment position="start">
@@ -563,26 +579,7 @@ export default function SignupForm() {
                   </StyledTextField>
                 </Grid>
 
-                {/* Cuarta fila */}
-                <Grid size={{ xs: 12 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Dirección de Facturación"
-                    variant="outlined"
-                    {...form.register("address")}
-                    error={!!form.formState.errors.address}
-                    helperText={form.formState.errors.address?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <HomeIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-
-                {/* Quinta fila */}
+                {/* Cuarta fila - Correo y Dirección de Facturación */}
                 <Grid size={{ xs: 12, sm: 6 }} component="div">
                   <StyledTextField
                     fullWidth
@@ -602,7 +599,25 @@ export default function SignupForm() {
                   />
                 </Grid>
 
-                {/* Sexta fila */}
+                <Grid size={{ xs: 12, sm: 6 }} component="div">
+                  <StyledTextField
+                    fullWidth
+                    label="Dirección de Facturación"
+                    variant="outlined"
+                    {...form.register("address")}
+                    error={!!form.formState.errors.address}
+                    helperText={form.formState.errors.address?.message}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <HomeIcon sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </Grid>
+
+                {/* Quinta fila - Usuario y Contraseña */}
                 <Grid size={{ xs: 12, sm: 6 }} component="div">
                   <StyledTextField
                     fullWidth

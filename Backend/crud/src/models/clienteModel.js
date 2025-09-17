@@ -66,6 +66,14 @@ export const createCliente = async (cliente) => {
   return result.rows[0];
 };
 
+// Obtener cliente por usuario (para login)
+export const getClienteByUsuario = async (usuario) => {
+  console.log("🔍 Buscando cliente por usuario:", usuario);
+  const result = await pool.query("SELECT * FROM Cliente WHERE usuario = $1", [usuario]);
+  console.log("📊 Resultado de búsqueda:", result.rows.length > 0 ? "Cliente encontrado" : "Cliente no encontrado");
+  return result.rows[0];
+};
+
 // Obtener todos los clientes
 export const getAllClientes = async () => {
   const result = await pool.query("SELECT * FROM Cliente");

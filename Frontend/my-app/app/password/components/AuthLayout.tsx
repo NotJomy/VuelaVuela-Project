@@ -10,7 +10,7 @@ import PersonAddIcon from "@mui/icons-material/PersonAdd";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
-  currentPage: "login" | "signup";
+  currentPage: "login" | "signup" | "admin-signup";
 }
 
 // Styled component for gradient background
@@ -63,7 +63,7 @@ export default function AuthLayout({ children, currentPage }: AuthLayoutProps) {
           animation: "float 8s ease-in-out infinite reverse",
         }}
       >
-        {currentPage === "signup" ? (
+        {currentPage === "signup" || currentPage === "admin-signup" ? (
           <PersonAddIcon sx={{ fontSize: 50, color: "white" }} />
         ) : (
           <FlightTakeoffIcon sx={{ fontSize: 40, color: "white" }} />
@@ -161,6 +161,28 @@ export default function AuthLayout({ children, currentPage }: AuthLayoutProps) {
               onClick={currentPage === "signup" ? (e: React.MouseEvent) => e.preventDefault() : undefined}
             >
               Registrarse
+            </Typography>
+            <Typography
+              component={currentPage === "admin-signup" ? "span" : "a"}
+              href={currentPage === "admin-signup" ? undefined : "/password/admin-signup"}
+              sx={{
+                color: currentPage === "admin-signup" ? "#dc2626" : "rgba(255, 255, 255, 0.8)",
+                fontSize: "1.125rem",
+                fontWeight: currentPage === "admin-signup" ? "600" : "400",
+                cursor: currentPage === "admin-signup" ? "default" : "pointer",
+                textDecoration: "none",
+                transition: "all 0.3s ease",
+                opacity: currentPage === "admin-signup" ? 0.9 : 1,
+                "&:hover": {
+                  color: currentPage === "admin-signup" ? "#dc2626" : "white",
+                  textShadow: currentPage === "admin-signup" 
+                    ? "0 0 8px rgba(220, 38, 38, 0.8)" 
+                    : "0 2px 4px rgba(0, 0, 0, 0.3)",
+                },
+              }}
+              onClick={currentPage === "admin-signup" ? (e: React.MouseEvent) => e.preventDefault() : undefined}
+            >
+              Admin
             </Typography>
           </Box>
         </Fade>

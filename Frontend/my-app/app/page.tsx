@@ -13,6 +13,9 @@ import AppBar from "@mui/material/AppBar";
 import Toolbar from "@mui/material/Toolbar";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
+import Avatar from "@mui/material/Avatar";
+import Chip from "@mui/material/Chip";
+import Divider from "@mui/material/Divider";
 import { styled } from "@mui/material/styles";
 import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
 import FlightLandIcon from "@mui/icons-material/FlightLand";
@@ -24,11 +27,16 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import InfoIcon from "@mui/icons-material/Info";
 import PlaceIcon from "@mui/icons-material/Place";
 import MenuIcon from "@mui/icons-material/Menu";
+import LogoutIcon from "@mui/icons-material/Logout";
+import AccountCircleIcon from "@mui/icons-material/AccountCircle";
+import EmailIcon from "@mui/icons-material/Email";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
+import { useAuth } from "../src/contexts/AuthContext";
 
 // Lista de ciudades
 const cities = [
@@ -161,8 +169,10 @@ export default function Home() {
   });
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const { user, isAuthenticated, logout } = useAuth();
 
   const handleSearch = () => {
     console.log("Buscando vuelos:", searchData);
@@ -174,6 +184,19 @@ export default function Home() {
 
   const handleMenuClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleProfileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setProfileMenuAnchor(event.currentTarget);
+  };
+
+  const handleProfileMenuClose = () => {
+    setProfileMenuAnchor(null);
+  };
+
+  const handleLogout = () => {
+    logout();
+    handleProfileMenuClose();
   };
 
   return (
@@ -275,28 +298,59 @@ export default function Home() {
             >
               RESERVAR
             </Button>
-            <Button
-              href="/password/login"
-              variant="contained"
-              sx={{
-                backgroundColor: "#1e40af",
-                color: "white",
-                fontSize: "0.9rem",
-                fontWeight: "600",
-                textTransform: "none",
-                px: 3,
-                py: 1,
-                borderRadius: "8px",
-                boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
-                "&:hover": { 
-                  backgroundColor: "#1e3a8a",
-                  transform: "translateY(-1px)",
-                  boxShadow: "0 4px 12px rgba(30, 58, 138, 0.4)"
-                }
-              }}
-            >
-              INICIAR SESIÓN
-            </Button>
+            
+            {/* Perfil del usuario o botón de login */}
+            {isAuthenticated && user ? (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Chip
+                  avatar={
+                    <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a" }}>
+                      {user.nombre.charAt(0).toUpperCase()}
+                    </Avatar>
+                  }
+                  label={`${user.nombre} ${user.apellido}`}
+                  variant="outlined"
+                  sx={{
+                    color: "white",
+                    borderColor: "rgba(255, 255, 255, 0.3)",
+                    backgroundColor: "rgba(255, 255, 255, 0.1)",
+                    "& .MuiChip-label": {
+                      color: "white",
+                      fontWeight: "500",
+                    },
+                    "&:hover": {
+                      backgroundColor: "rgba(255, 255, 255, 0.2)",
+                    }
+                  }}
+                  onClick={handleProfileMenuOpen}
+                  clickable
+                />
+              </Box>
+            ) : (
+              <Button
+                href="/password/login"
+                variant="contained"
+                sx={{
+                  backgroundColor: "#1e40af",
+                  color: "white",
+                  fontSize: "0.9rem",
+                  fontWeight: "600",
+                  textTransform: "none",
+                  px: 3,
+                  py: 1,
+                  borderRadius: "8px",
+                  boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
+                  "&:hover": { 
+                    backgroundColor: "#1e3a8a",
+                    transform: "translateY(-1px)",
+                    boxShadow: "0 4px 12px rgba(30, 58, 138, 0.4)"
+                  }
+                }}
+              >
+                INICIAR SESIÓN
+              </Button>
+            )}
+            
             <Button
               sx={{
                 color: "white",
@@ -316,29 +370,58 @@ export default function Home() {
 
           {/* Mobile Menu */}
           <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center" }}>
-            <Button
-              href="/password/login"
-              variant="contained"
-              size="small"
-              sx={{
-                backgroundColor: "#1e40af",
-                color: "white",
-                fontSize: "0.8rem",
-                fontWeight: "600",
-                textTransform: "none",
-                px: 2,
-                py: 0.5,
-                borderRadius: "6px",
-                mr: 1,
-                minWidth: "auto",
-                boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
-                "&:hover": { 
-                  backgroundColor: "#1e3a8a",
+            {isAuthenticated && user ? (
+              <Chip
+                avatar={
+                  <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a", width: 24, height: 24, fontSize: "0.8rem" }}>
+                    {user.nombre.charAt(0).toUpperCase()}
+                  </Avatar>
                 }
-              }}
-            >
-              LOGIN
-            </Button>
+                label={user.nombre}
+                variant="outlined"
+                size="small"
+                sx={{
+                  color: "white",
+                  borderColor: "rgba(255, 255, 255, 0.3)",
+                  backgroundColor: "rgba(255, 255, 255, 0.1)",
+                  mr: 1,
+                  "& .MuiChip-label": {
+                    color: "white",
+                    fontWeight: "500",
+                    fontSize: "0.75rem",
+                  },
+                  "&:hover": {
+                    backgroundColor: "rgba(255, 255, 255, 0.2)",
+                  }
+                }}
+                onClick={handleProfileMenuOpen}
+                clickable
+              />
+            ) : (
+              <Button
+                href="/password/login"
+                variant="contained"
+                size="small"
+                sx={{
+                  backgroundColor: "#1e40af",
+                  color: "white",
+                  fontSize: "0.8rem",
+                  fontWeight: "600",
+                  textTransform: "none",
+                  px: 2,
+                  py: 0.5,
+                  borderRadius: "6px",
+                  mr: 1,
+                  minWidth: "auto",
+                  boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
+                  "&:hover": { 
+                    backgroundColor: "#1e3a8a",
+                  }
+                }}
+              >
+                LOGIN
+              </Button>
+            )}
             <IconButton
               edge="end"
               color="inherit"
@@ -410,6 +493,100 @@ export default function Home() {
           >
             <ShoppingCartIcon sx={{ mr: 1 }} /> CARRITO
           </MenuItem>
+        </Menu>
+
+        {/* Profile Menu Dropdown */}
+        <Menu
+          anchorEl={profileMenuAnchor}
+          open={Boolean(profileMenuAnchor)}
+          onClose={handleProfileMenuClose}
+          sx={{
+            "& .MuiPaper-root": {
+              backgroundColor: "white",
+              color: "#1f2937",
+              minWidth: 280,
+              borderRadius: "12px",
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.15)",
+              border: "1px solid rgba(0, 0, 0, 0.08)",
+            }
+          }}
+          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+        >
+          {isAuthenticated && user && (
+            <>
+              {/* User Info Header */}
+              <Box sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                  <Avatar 
+                    sx={{ 
+                      bgcolor: "#058ED0", 
+                      width: 48, 
+                      height: 48,
+                      fontSize: "1.2rem",
+                      fontWeight: "bold"
+                    }}
+                  >
+                    {user.nombre.charAt(0).toUpperCase()}{user.apellido.charAt(0).toUpperCase()}
+                  </Avatar>
+                  <Box>
+                    <Typography variant="h6" sx={{ fontWeight: "bold", fontSize: "1rem" }}>
+                      {user.nombre} {user.apellido}
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.85rem" }}>
+                      @{user.usuario}
+                    </Typography>
+                  </Box>
+                </Box>
+                
+                {/* User Details */}
+                <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <EmailIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                    <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
+                      {user.correo}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <LocationOnIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                    <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
+                      {user.pais}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Box>
+
+              {/* Menu Items */}
+              <MenuItem 
+                onClick={handleProfileMenuClose}
+                sx={{
+                  py: 1.5,
+                  "&:hover": {
+                    backgroundColor: "rgba(5, 142, 208, 0.05)",
+                  }
+                }}
+              >
+                <AccountCircleIcon sx={{ mr: 2, color: "#058ED0" }} /> 
+                Mi Perfil
+              </MenuItem>
+              
+              <Divider />
+              
+              <MenuItem 
+                onClick={handleLogout}
+                sx={{
+                  py: 1.5,
+                  color: "#dc2626",
+                  "&:hover": {
+                    backgroundColor: "rgba(220, 38, 38, 0.05)",
+                  }
+                }}
+              >
+                <LogoutIcon sx={{ mr: 2, color: "#dc2626" }} /> 
+                Cerrar Sesión
+              </MenuItem>
+            </>
+          )}
         </Menu>
       </GradientAppBar>
 
@@ -577,6 +754,92 @@ export default function Home() {
       {/* Main Content */}
       <Box sx={{ flexGrow: 1, py: 6, backgroundColor: "#f8fafc" }}>
         <Container maxWidth="lg">
+          {/* Sección de bienvenida para usuarios autenticados */}
+          {isAuthenticated && user && (
+            <Card 
+              sx={{ 
+                mb: 6, 
+                background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
+                color: "white",
+                borderRadius: "16px",
+                overflow: "hidden"
+              }}
+            >
+              <CardContent sx={{ p: 4 }}>
+                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 3 }}>
+                  {/* User Info */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
+                    <Avatar 
+                      sx={{ 
+                        bgcolor: "#fbbf24", 
+                        color: "#1e3a8a",
+                        width: 80, 
+                        height: 80,
+                        fontSize: "2rem",
+                        fontWeight: "bold",
+                        boxShadow: "0 8px 24px rgba(251, 191, 36, 0.3)"
+                      }}
+                    >
+                      {user.nombre.charAt(0).toUpperCase()}{user.apellido.charAt(0).toUpperCase()}
+                    </Avatar>
+                    <Box>
+                      <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
+                        ¡Bienvenido, {user.nombre}!
+                      </Typography>
+                      <Typography variant="h6" sx={{ opacity: 0.9, mb: 1 }}>
+                        @{user.usuario}
+                      </Typography>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <LocationOnIcon sx={{ fontSize: 18 }} />
+                        <Typography variant="body1" sx={{ opacity: 0.8 }}>
+                          {user.pais}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Box>
+
+                  {/* Quick Actions */}
+                  <Box sx={{ display: "flex", flexDirection: "column", gap: 2, alignItems: { xs: "center", md: "flex-end" } }}>
+                    <Typography variant="h6" sx={{ fontWeight: "500", textAlign: { xs: "center", md: "right" } }}>
+                      ¿Listo para tu próxima aventura?
+                    </Typography>
+                    <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-end" } }}>
+                      <Button
+                        variant="contained"
+                        startIcon={<FlightTakeoffIcon />}
+                        sx={{
+                          backgroundColor: "#fbbf24",
+                          color: "#1e3a8a",
+                          fontWeight: "bold",
+                          "&:hover": {
+                            backgroundColor: "#f59e0b",
+                            transform: "translateY(-2px)"
+                          }
+                        }}
+                      >
+                        Buscar Vuelos
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        startIcon={<AccountCircleIcon />}
+                        sx={{
+                          borderColor: "white",
+                          color: "white",
+                          "&:hover": {
+                            borderColor: "white",
+                            backgroundColor: "rgba(255, 255, 255, 0.1)"
+                          }
+                        }}
+                      >
+                        Mi Perfil
+                      </Button>
+                    </Box>
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Destinos Populares */}
           <Typography
             variant="h4"

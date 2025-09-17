@@ -13,6 +13,8 @@ import Paper from "@mui/material/Paper";
 import InputAdornment from "@mui/material/InputAdornment";
 import IconButton from "@mui/material/IconButton";
 import Fade from "@mui/material/Fade";
+import Alert from "@mui/material/Alert";
+import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
 import PersonIcon from "@mui/icons-material/Person";
 import LockIcon from "@mui/icons-material/Lock";
@@ -20,6 +22,9 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
 import AuthLayout from "../components/AuthLayout";
+import { apiService } from "../../../src/services/api";
+import { useAuth } from "../../../src/contexts/AuthContext";
+import { useRouter } from "next/navigation";
 
 const loginSchema = z.object({
   username: z.string().min(1, "El usuario es requerido"),
@@ -95,6 +100,12 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>("");
+  const [successMessage, setSuccessMessage] = useState<string>("");
+  const [showAlert, setShowAlert] = useState(false);
+  
+  const { login } = useAuth();
+  const router = useRouter();
 
   const {
     register,
@@ -109,13 +120,63 @@ export default function LoginPage() {
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
-    console.log("Login data:", data);
+    setErrorMessage("");
+    setSuccessMessage("");
     
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    setIsLoading(false);
-    
-    // Aquí puedes manejar el login real
+    try {
+      console.log("🔐 Intentando login con:", data);
+      
+      const loginData = {
+        usuario: data.username,
+        contrasena: data.password,
+      };
+
+      const response = await apiService.loginCliente(loginData);
+      
+      if (response.success) {
+        console.log("✅ Login exitoso:", response);
+        
+        // Guardar usuario en el contexto
+        login(response.cliente);
+        
+        setSuccessMessage("¡Login exitoso! Redirigiendo...");
+        setShowAlert(true);
+        
+        // Redirigir al home después de un breve delay
+        setTimeout(() => {
+          router.push('/');
+        }, 1500);
+      }
+      
+    } catch (error) {
+      console.error('❌ Error de login:', error);
+      
+      let errorMsg = "Error al iniciar sesión. Intenta de nuevo.";
+      
+      if (error instanceof Error) {
+        // Manejar mensajes específicos de error
+        if (error.message.includes('Usuario o contraseña incorrectos')) {
+          errorMsg = "Usuario o contraseña incorrectos. Verifica tus datos.";
+        } else if (error.message.includes('no está registrado') || error.message.includes('no registrado')) {
+          errorMsg = "Este usuario no está registrado. ¿Necesitas crear una cuenta?";
+        } else if (error.message.includes('desactivada')) {
+          errorMsg = "Tu cuenta ha sido desactivada. Contacta a soporte.";
+        } else if (error.message.includes('Contraseña incorrecta')) {
+          errorMsg = "La contraseña es incorrecta. Inténtalo de nuevo.";
+        } else if (error.message.includes('conexión') || error.message.includes('fetch') || error.message.includes('NetworkError')) {
+          errorMsg = "Error de conexión. Verifica tu internet e intenta de nuevo.";
+        } else if (error.message.includes('servidor')) {
+          errorMsg = "Error del servidor. Intenta de nuevo en unos momentos.";
+        } else {
+          errorMsg = error.message;
+        }
+      }
+      
+      setErrorMessage(errorMsg);
+      setShowAlert(true);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const username = watch("username");
@@ -273,6 +334,7 @@ export default function LoginPage() {
                   color: "#64748b",
                   cursor: "pointer",
                   transition: "color 0.3s ease",
+                  mb: 2,
                   "&:hover": {
                     color: "#058ED0",
                   },
@@ -280,10 +342,48 @@ export default function LoginPage() {
               >
                 ¿Olvidaste tu contraseña?
               </Typography>
+
+              <Box sx={{ textAlign: "center" }}>
+                <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
+                  ¿No tienes cuenta?
+                </Typography>
+                <Button
+                  href="/password/signup"
+                  variant="text"
+                  sx={{
+                    color: "#058ED0",
+                    textTransform: "none",
+                    fontWeight: "600",
+                    fontSize: "0.9rem",
+                    "&:hover": {
+                      backgroundColor: "rgba(5, 142, 208, 0.05)",
+                      textDecoration: "underline",
+                    },
+                  }}
+                >
+                  Crear cuenta nueva
+                </Button>
+              </Box>
             </Box>
           </StyledPaper>
         </Fade>
       </Container>
+
+      {/* Success/Error Snackbar */}
+      <Snackbar
+        open={showAlert}
+        autoHideDuration={6000}
+        onClose={() => setShowAlert(false)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setShowAlert(false)}
+          severity={successMessage ? 'success' : 'error'}
+          sx={{ width: '100%' }}
+        >
+          {successMessage || errorMessage}
+        </Alert>
+      </Snackbar>
     </AuthLayout>
   );
 }

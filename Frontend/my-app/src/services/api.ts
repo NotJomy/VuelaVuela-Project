@@ -1,6 +1,50 @@
 // API service for VuelaVuela backend
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+// Datos de login
+export interface LoginData {
+  usuario: string;
+  contrasena: string;
+}
+
+// Respuesta de login
+export interface LoginResponse {
+  success: boolean;
+  message: string;
+  cliente: Client;
+}
+
+// Datos para crear admin
+export interface CreateAdminData {
+  cedula: number;
+  usuario: string;
+  nombre: string;
+  apellido: string;
+  correo: string;
+  contrasena: string;
+  fechaNacimiento: string;
+  genero: string;
+  direccionFacturacion: string;
+  pais: string;
+  imagen?: string | null;
+}
+
+// Admin desde backend
+export interface Admin {
+  idadmin: number;
+  cedula: number;
+  usuario: string;
+  nombre: string;
+  apellido: string;
+  correo: string;
+  fechaNacimiento: string;
+  genero: string;
+  direccionFacturacion: string;
+  pais: string;
+  imagen?: Buffer | null;
+  activo: boolean;
+}
+
 // Datos para crear cliente
 export interface CreateClientData {
   cedula: number;
@@ -70,13 +114,183 @@ class ApiService {
       const response = await fetch(url, config);
 
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || `HTTP error! status: ${response.status}`);
+        let errorData;
+        try {
+          errorData = await response.json();
+        } catch (parseError) {
+          throw new Error(`Error de conexión: HTTP ${response.status}`);
+        }
+
+        // Manejar errores específicos de autenticación
+        if (response.status === 401) {
+          throw new Error(errorData.error || 'Credenciales incorrectas');
+        } else if (response.status === 404) {
+          throw new Error('Usuario no registrado');
+        } else if (response.status === 500) {
+          throw new Error('Error del servidor. Intenta de nuevo.');
+        }
+
+        throw new Error(errorData.error || errorData.message || `Error ${response.status}`);
       }
 
       return await response.json();
     } catch (error) {
       console.error('API request failed:', error);
+      throw error;
+    }
+  }
+
+  // Login de cliente
+  async loginCliente(loginData: LoginData): Promise<LoginResponse> {
+    console.log('🔐 === INICIANDO LOGIN DE CLIENTE ===');
+    console.log('📦 Datos de login:', loginData);
+
+    try {
+      const response = await this.request<LoginResponse>('/clientes/login', {
+        method: 'POST',
+        body: JSON.stringify(loginData),
+      });
+
+      console.log('✅ Login exitoso:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error en login:', error);
+      
+      // Mejorar mensajes de error para casos específicos
+      if (error instanceof Error) {
+        if (error.message.includes('Credenciales inválidas')) {
+          throw new Error('Usuario o contraseña incorrectos');
+        } else if (error.message.includes('no registrado') || error.message.includes('not found')) {
+          throw new Error('Este usuario no está registrado');
+        } else if (error.message.includes('Cuenta desactivada')) {
+          throw new Error('Tu cuenta ha sido desactivada. Contacta soporte.');
+        } else if (error.message.includes('conexión') || error.message.includes('fetch')) {
+          throw new Error('Error de conexión. Verifica tu internet e intenta de nuevo.');
+        }
+      }
+      
+      throw error;
+    }
+  }
+
+  // Crear administrador
+  async createAdmin(adminData: CreateAdminData, imageFile?: File): Promise<Admin> {
+    console.log('🚀 === INICIANDO CREACIÓN DE ADMINISTRADOR ===');
+    console.log('📦 Datos del admin recibidos:', adminData);
+    console.log('🖼️ Archivo de imagen:', imageFile ? `${imageFile.name} (${imageFile.size} bytes)` : 'No hay imagen');
+    
+    const formData = new FormData();
+
+    // Agregar datos del admin con logs detallados
+    Object.entries(adminData).forEach(([key, value]) => {
+      if (value !== null && value !== undefined) {
+        console.log(`✅ Agregando ${key}: "${value}" (tipo: ${typeof value})`);
+        formData.append(key, value.toString());
+      } else {
+        console.warn(`⚠️ Campo ${key} es null/undefined:`, value);
+      }
+    });
+
+    // Verificación específica de campos críticos
+    console.log('🔍 Verificación de campos críticos:');
+    console.log('  - cedula:', formData.get('cedula'));
+    console.log('  - usuario:', formData.get('usuario'));
+    console.log('  - contrasena:', formData.get('contrasena'));
+    console.log('  - correo:', formData.get('correo'));
+
+    // Agregar imagen si existe
+    if (imageFile) {
+      formData.append('imagen', imageFile);
+      console.log('🖼️ Imagen agregada al FormData');
+    }
+
+    // Mostrar TODOS los datos que se van a enviar
+    console.log('📋 === CONTENIDO COMPLETO DEL FORMDATA ===');
+    for (let [key, value] of formData.entries()) {
+      if (value instanceof File) {
+        console.log(`  ${key}: [FILE] ${value.name} (${value.size} bytes)`);
+      } else {
+        console.log(`  ${key}: "${value}"`);
+      }
+    }
+
+    const url = `${API_BASE_URL}/admins`;
+    console.log('🌐 URL de destino:', url);
+
+    try {
+      console.log('📡 Enviando petición POST...');
+      
+      const response = await fetch(url, {
+        method: 'POST',
+        body: formData,
+        // No agregar headers de Content-Type para FormData
+      });
+
+      console.log('📡 Respuesta recibida:');
+      console.log('  - Status:', response.status);
+      console.log('  - StatusText:', response.statusText);
+      console.log('  - Headers:', Object.fromEntries(response.headers.entries()));
+
+      // Leer el cuerpo de la respuesta sin importar si es error o éxito
+      const responseText = await response.text();
+      console.log('📄 Cuerpo de respuesta (texto):', responseText);
+
+      if (!response.ok) {
+        let errorData;
+        try {
+          errorData = JSON.parse(responseText);
+          console.log('❌ Error parseado como JSON:', errorData);
+        } catch (parseError) {
+          console.log('❌ No se pudo parsear como JSON, usando texto plano');
+          errorData = { message: responseText || `HTTP ${response.status}: ${response.statusText}` };
+        }
+        
+        throw new Error(errorData.message || errorData.error || `Error ${response.status}`);
+      }
+
+      // Parsear respuesta exitosa
+      let successData;
+      try {
+        successData = JSON.parse(responseText);
+        console.log('✅ Respuesta exitosa parseada:', successData);
+      } catch (parseError) {
+        console.error('❌ Error al parsear respuesta exitosa:', parseError);
+        throw new Error('Respuesta del servidor no es JSON válido');
+      }
+
+      return successData;
+      
+    } catch (error) {
+      console.error('💥 Error en createAdmin:', error);
+      throw error;
+    }
+  }
+
+  // Registro de administrador
+  async registerAdmin(registrationData: RegistrationData, imageFile?: File) {
+    try {
+      const adminData: CreateAdminData = {
+        cedula: registrationData.cedula,
+        usuario: registrationData.username,
+        nombre: registrationData.firstName,
+        apellido: registrationData.lastName,
+        correo: registrationData.email,
+        contrasena: registrationData.password,
+        fechaNacimiento: registrationData.birthDate,
+        genero: registrationData.gender,
+        direccionFacturacion: registrationData.address,
+        pais: registrationData.birthCountry,
+      };
+
+      const admin = await this.createAdmin(adminData, imageFile);
+
+      return {
+        admin,
+        success: true,
+        message: 'Administrador registrado exitosamente',
+      };
+    } catch (error) {
+      console.error('Registration failed:', error);
       throw error;
     }
   }
