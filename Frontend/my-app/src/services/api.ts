@@ -303,6 +303,36 @@ class ApiService {
     }
   }
 
+  //Obtener lista de administradores
+  async getAdmins(): Promise<Admin[]> {
+    console.log('📋 === OBTENIENDO LISTA DE ADMINISTRADORES ===');
+    
+    try {
+      const response = await this.request<Admin[]>('/admins', {
+        method: 'GET'
+      });
+
+      console.log('✅ Lista de administradores obtenida:', response);
+      return response;
+      
+    } catch (error) {
+      console.error('❌ Error al obtener administradores:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al obtener la lista de administradores'
+      );
+    }
+  }
+
+
+  //Borrar admin
+  async deleteAdmin(id:number):Promise<void> {
+    await this.request(`/admin/${id}`,{
+      method: 'DELETE',
+    });
+  }
+
   // Crear cliente
   async createClient(clientData: CreateClientData, imageFile?: File): Promise<Client> {
     console.log('🚀 === INICIANDO CREACIÓN DE CLIENTE ===');
@@ -426,6 +456,10 @@ class ApiService {
       throw error;
     }
   }
+
+  
+
+
 }
 
 export const apiService = new ApiService();
