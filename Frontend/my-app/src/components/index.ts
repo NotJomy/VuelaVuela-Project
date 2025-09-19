@@ -5,5 +5,14 @@ export { default as GradientBackground } from './GradientBackground';
 export { default as FloatingElements } from './FloatingElements';
 export { default as GlobalStyles } from './GlobalStyles';
 
+// Logo Components
+export { 
+  VuelaVuelaLogo, 
+  VuelaVuelaLogoHeader, 
+  VuelaVuelaLogoFooter, 
+  VuelaVuelaLogoAuth, 
+  VuelaVuelaLogoSmall 
+} from './VuelaVuelaLogo';
+
 // Other Components
 export { default as AuthForm } from './AuthForm';

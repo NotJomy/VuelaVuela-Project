@@ -328,7 +328,7 @@ class ApiService {
 
   //Borrar admin
   async deleteAdmin(id:number):Promise<void> {
-    await this.request(`/admin/${id}`,{
+    await this.request(`/admins/${id}`,{
       method: 'DELETE',
     });
   }

@@ -21,7 +21,7 @@ import LockIcon from "@mui/icons-material/Lock";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
-import { AuthLayout } from "../../../src/components";
+import { AuthLayout, VuelaVuelaLogoAuth } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { useRouter } from "next/navigation";
@@ -199,36 +199,6 @@ export default function LoginPage() {
                 gap: 2,
               }}
             >
-              <Box
-                sx={{
-                  width: 80,
-                  height: 80,
-                  background: "linear-gradient(135deg, #058ED0 0%, #0369a1 100%)",
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  boxShadow: "0 8px 25px rgba(5, 142, 208, 0.3)",
-                  animation: "pulse 2s ease-in-out infinite",
-                }}
-              >
-                <FlightTakeoffIcon sx={{ fontSize: 40, color: "white" }} />
-              </Box>
-              <Typography
-                variant="h4"
-                sx={{
-                  color: "#1f2937",
-                  fontWeight: "bold",
-                  letterSpacing: "0.05em",
-                  textAlign: "center",
-                  background: "linear-gradient(135deg, #1f2937 0%, #374151 100%)",
-                  backgroundClip: "text",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                }}
-              >
-                VUELAVUELA
-              </Typography>
               <Typography
                 variant="body1"
                 sx={{
@@ -363,47 +333,6 @@ export default function LoginPage() {
                 >
                   Crear cuenta nueva
                 </Button>
-              </Box>
-
-              {/* Admin Panel Access */}
-              <Box sx={{ textAlign: "center", mt: 3, pt: 2, borderTop: "1px solid rgba(100, 116, 139, 0.2)" }}>
-                <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
-                  Panel de Administración
-                </Typography>
-                <Box sx={{ display: "flex", gap: 1, justifyContent: "center", flexWrap: "wrap" }}>
-                  <Button
-                    href="/password/admin-signup"
-                    variant="text"
-                    sx={{
-                      color: "#16a34a",
-                      textTransform: "none",
-                      fontWeight: "500",
-                      fontSize: "0.85rem",
-                      "&:hover": {
-                        backgroundColor: "rgba(22, 163, 74, 0.05)",
-                        textDecoration: "underline",
-                      },
-                    }}
-                  >
-                    Crear Admin
-                  </Button>
-                  <Button
-                    href="/password/admin-delete"
-                    variant="text"
-                    sx={{
-                      color: "#dc2626",
-                      textTransform: "none",
-                      fontWeight: "500",
-                      fontSize: "0.85rem",
-                      "&:hover": {
-                        backgroundColor: "rgba(220, 38, 38, 0.05)",
-                        textDecoration: "underline",
-                      },
-                    }}
-                  >
-                    Eliminar Admin
-                  </Button>
-                </Box>
               </Box>
             </Box>
           </StyledPaper>

@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Fade from "@mui/material/Fade";
 import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
+import { VuelaVuelaLogo } from "./VuelaVuelaLogo";
 
 interface AuthHeaderProps {
   currentPage: "login" | "signup" | "admin-signup" | "admin-delete";
@@ -31,31 +32,7 @@ export default function AuthHeader({ currentPage }: AuthHeaderProps) {
       {/* Logo Section */}
       <Fade in timeout={1000}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-          <Box
-            sx={{
-              width: 40,
-              height: 40,
-              backgroundColor: "#fbbf24",
-              borderRadius: "50%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 4px 12px rgba(251, 191, 36, 0.3)",
-            }}
-          >
-            <FlightTakeoffIcon sx={{ color: "#1e3a8a", fontSize: 24 }} />
-          </Box>
-          <Typography
-            variant="h5"
-            sx={{
-              color: "white",
-              fontWeight: "bold",
-              letterSpacing: "0.05em",
-              textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)",
-            }}
-          >
-            VUELAVUELA
-          </Typography>
+          <VuelaVuelaLogo />
         </Box>
       </Fade>
 

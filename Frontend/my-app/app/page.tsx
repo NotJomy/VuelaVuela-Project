@@ -32,6 +32,7 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import EmailIcon from "@mui/icons-material/Email";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import IconButton from "@mui/material/IconButton";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoFooter } from "../src/components";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -206,36 +207,7 @@ export default function Home() {
         <Toolbar sx={{ py: 1, px: { xs: 2, sm: 3 } }}>
           {/* Logo Section */}
           <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
-            <Box
-              sx={{
-                width: { xs: 35, sm: 40 },
-                height: { xs: 35, sm: 40 },
-                backgroundColor: "#fbbf24",
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                mr: { xs: 1.5, sm: 2 },
-                boxShadow: "0 4px 12px rgba(251, 191, 36, 0.3)",
-              }}
-            >
-              <FlightTakeoffIcon sx={{ 
-                color: "#1e3a8a", 
-                fontSize: { xs: 20, sm: 24 } 
-              }} />
-            </Box>
-            <Typography
-              variant="h5"
-              sx={{
-                color: "white",
-                fontWeight: "bold",
-                letterSpacing: "0.05em",
-                fontSize: { xs: "1.2rem", sm: "1.5rem" },
-                display: { xs: "block", sm: "block" }
-              }}
-            >
-              VUELAVUELA
-            </Typography>
+            <VuelaVuelaLogoHeader />
           </Box>
 
           {/* Desktop Menu */}
@@ -926,23 +898,7 @@ export default function Home() {
           <Grid container spacing={4}>
             <Grid size={{ xs: 12, sm: 2 }}>
               <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-                <Box
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    backgroundColor: "#fbbf24",
-                    borderRadius: "50%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    mr: 2,
-                  }}
-                >
-                  <FlightTakeoffIcon sx={{ color: "#1e3a8a", fontSize: 24 }} />
-                </Box>
-                <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-                  VUELAVUELA
-                </Typography>
+                <VuelaVuelaLogoFooter />
               </Box>
               <Typography variant="body2" sx={{ opacity: 0.8, lineHeight: 1.6 }}>
                 Tu aerolínea de confianza para volar a cualquier destino. 
