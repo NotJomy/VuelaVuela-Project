@@ -364,6 +364,47 @@ export default function LoginPage() {
                   Crear cuenta nueva
                 </Button>
               </Box>
+
+              {/* Admin Panel Access */}
+              <Box sx={{ textAlign: "center", mt: 3, pt: 2, borderTop: "1px solid rgba(100, 116, 139, 0.2)" }}>
+                <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
+                  Panel de Administración
+                </Typography>
+                <Box sx={{ display: "flex", gap: 1, justifyContent: "center", flexWrap: "wrap" }}>
+                  <Button
+                    href="/password/admin-signup"
+                    variant="text"
+                    sx={{
+                      color: "#16a34a",
+                      textTransform: "none",
+                      fontWeight: "500",
+                      fontSize: "0.85rem",
+                      "&:hover": {
+                        backgroundColor: "rgba(22, 163, 74, 0.05)",
+                        textDecoration: "underline",
+                      },
+                    }}
+                  >
+                    Crear Admin
+                  </Button>
+                  <Button
+                    href="/password/admin-delete"
+                    variant="text"
+                    sx={{
+                      color: "#dc2626",
+                      textTransform: "none",
+                      fontWeight: "500",
+                      fontSize: "0.85rem",
+                      "&:hover": {
+                        backgroundColor: "rgba(220, 38, 38, 0.05)",
+                        textDecoration: "underline",
+                      },
+                    }}
+                  >
+                    Eliminar Admin
+                  </Button>
+                </Box>
+              </Box>
             </Box>
           </StyledPaper>
         </Fade>

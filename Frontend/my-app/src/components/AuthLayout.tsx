@@ -8,7 +8,7 @@ import GlobalStyles from "./GlobalStyles";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
-  currentPage: "login" | "signup" | "admin-signup";
+  currentPage: "login" | "signup" | "admin-signup" | "admin-delete";
 }
 
 export default function AuthLayout({ children, currentPage }: AuthLayoutProps) {
