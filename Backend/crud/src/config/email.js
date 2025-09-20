@@ -3,22 +3,49 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-// Configuración del transporter de nodemailer
-const transporter = nodemailer.createTransporter({
-  service: 'gmail', // Puedes cambiar a otro servicio como outlook, yahoo, etc.
-  auth: {
-    user: process.env.EMAIL_USER, // Tu email
-    pass: process.env.EMAIL_PASSWORD // Tu contraseña de aplicación de Gmail
-  },
-  // Para desarrollo local, descomenta estas líneas si tienes problemas con SSL
-  // tls: {
-  //   rejectUnauthorized: false
-  // }
-});
+// Modo desarrollo: detectar si las credenciales están correctamente configuradas
+const isDevelopment = !process.env.EMAIL_PASSWORD || process.env.EMAIL_PASSWORD.length < 10;
+
+let transporter;
+
+if (isDevelopment) {
+  console.log('🔧 === MODO DESARROLLO: Los códigos se mostrarán en consola ===');
+  // Configuración que no falla para desarrollo
+  transporter = {
+    sendMail: async (mailOptions) => {
+      console.log('📧 === EMAIL SIMULADO ===');
+      console.log('Para:', mailOptions.to);
+      console.log('Asunto:', mailOptions.subject);
+      
+      // Extraer código del HTML
+      const codigoMatch = mailOptions.html.match(/font-size: 32px[^>]*>([^<]+)<\/p>/);
+      const codigo = codigoMatch ? codigoMatch[1].trim() : 'N/A';
+      
+      console.log('🔑 CÓDIGO DE RECUPERACIÓN:', codigo);
+      console.log('⏰ Válido por: 15 minutos');
+      console.log('=============================');
+      
+      return { messageId: 'dev-' + Date.now() };
+    }
+  };
+} else {
+  console.log('📧 === MODO PRODUCCIÓN: Enviando emails reales ===');
+  transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASSWORD
+    }
+  });
+}
 
 // Verificar la configuración del transporter
 export const verifyEmailConfig = async () => {
   try {
+    if (isDevelopment) {
+      console.log('✅ Configuración de email (modo desarrollo) lista');
+      return true;
+    }
     await transporter.verify();
     console.log('✅ Configuración de email verificada correctamente');
     return true;

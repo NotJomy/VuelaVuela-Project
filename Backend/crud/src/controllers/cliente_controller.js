@@ -1,4 +1,5 @@
 import * as ClienteModel from "../models/clienteModel.js";
+import bcrypt from 'bcryptjs';
 
 // Login de cliente
 export const loginCliente = async (req, res) => {
@@ -42,8 +43,11 @@ export const loginCliente = async (req, res) => {
       });
     }
 
-    // Verificar contraseña (en un caso real, deberías usar bcrypt)
-    if (cliente.contrasena !== loginPassword) {
+    // Verificar contraseña usando bcrypt
+    console.log("🔐 Verificando contraseña con bcrypt...");
+    const isPasswordValid = await bcrypt.compare(loginPassword, cliente.contrasena);
+    
+    if (!isPasswordValid) {
       console.log("❌ Contraseña incorrecta");
       return res.status(401).json({ 
         error: "Contraseña incorrecta",
@@ -106,6 +110,12 @@ export const createCliente = async (req, res) => {
       return res.status(400).json({ error: "La contraseña es requerida" });
     }
 
+    // Encriptar la contraseña antes de guardarla
+    console.log("🔐 Encriptando contraseña...");
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    console.log("✅ Contraseña encriptada correctamente");
+
     // Crear objeto con los campos que coinciden con la nueva tabla Cliente
     const clienteData = {
       cedula: req.body.cedula,
@@ -113,7 +123,7 @@ export const createCliente = async (req, res) => {
       nombre: req.body.nombre,
       apellido: req.body.apellido,
       correo: req.body.correo,
-      contrasena: password, // Usar 'contrasena' sin ñ para evitar problemas de codificación
+      contrasena: hashedPassword, // Usar contraseña encriptada
       fechaNacimiento: req.body.fechaNacimiento,
       genero: req.body.genero,
       direccionFacturacion: req.body.direccionFacturacion,

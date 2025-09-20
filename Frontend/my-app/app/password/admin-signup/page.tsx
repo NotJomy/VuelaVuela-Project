@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
+import { object, string, type infer as zodInfer } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Country, State, City } from "country-state-city";
 import TextField from "@mui/material/TextField";
@@ -37,12 +38,20 @@ import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import Avatar from "@mui/material/Avatar";
 import { AuthLayout } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
-import { email, object, string, type infer as zodInfer } from "zod";
 
-// Lista de países
-const countryList: string[] = [
-  "Argentina", "Bolivia", "Brasil", "Chile", "Colombia", "Costa Rica", "Cuba", "Ecuador", "El Salvador", "España", "Estados Unidos", "Guatemala", "Honduras", "México", "Nicaragua", "Panamá", "Paraguay", "Perú", "Portugal", "Puerto Rico", "República Dominicana", "Uruguay", "Venezuela"
-];
+// Test de conectividad - solo para desarrollo
+if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
+  (window as any).testConnection = async () => {
+    try {
+      const response = await fetch('http://localhost:4000/api');
+      console.log('✅ Backend conectado:', response.status);
+      const data = await response.json();
+      console.log('📋 Respuesta:', data);
+    } catch (error) {
+      console.error('❌ Backend no conectado:', error);
+    }
+  };
+}
 
 const today = new Date();
 const maxDate = today.toISOString().split('T')[0];
@@ -66,11 +75,11 @@ const formSchema = object({
     }
   ),
   birthCountry: string().min(2, "Seleccione su país de nacimiento"),
-  birthState: string().optional(),
-  birthCity: string().optional(),
+  birthState: string().min(1, "Seleccione su estado de nacimiento"),
+  birthCity: string().min(1, "Seleccione su ciudad de nacimiento"),
   gender: string().min(1, "Seleccione su género"),
   address: string().min(2, "Ingrese su dirección de facturación"),
-  email: email("Ingrese un email válido"),
+  email: string().email("Ingrese un email válido"),
   username: string().min(2, "Ingrese un nombre de usuario"),
   password: string().min(6, "Ingrese una contraseña de al menos 6 caracteres"),
 });
@@ -94,7 +103,7 @@ const StyledPaper = styled(Paper)(({ theme }) => ({
     left: 0,
     right: 0,
     height: "4px",
-    background: "linear-gradient(90deg, #dc2626, #fbbf24, #dc2626)",
+    background: "linear-gradient(90deg, #dc2626, #b91c1c, #dc2626)",
   },
 }));
 
@@ -106,11 +115,11 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
     "&:hover": {
       backgroundColor: "rgba(248, 250, 252, 1)",
       transform: "translateY(-1px)",
-      boxShadow: "0 4px 12px rgba(220, 38, 38, 0.15)",
+      boxShadow: "0 4px 12px rgba(5, 142, 208, 0.15)",
     },
     "&.Mui-focused": {
       backgroundColor: "white",
-      boxShadow: "0 6px 20px rgba(220, 38, 38, 0.25)",
+      boxShadow: "0 6px 20px rgba(5, 142, 208, 0.25)",
     },
   },
   "& .MuiInputLabel-root": {
@@ -149,6 +158,19 @@ export default function AdminSignupForm() {
   const [successMessage, setSuccessMessage] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [showAlert, setShowAlert] = useState(false);
+  
+  // Estados para dropdowns dependientes
+  const [countries, setCountries] = useState<any[]>([]);
+  const [states, setStates] = useState<any[]>([]);
+  const [cities, setCities] = useState<any[]>([]);
+  const [selectedCountry, setSelectedCountry] = useState<any>(null);
+  const [selectedState, setSelectedState] = useState<any>(null);
+  const [isClient, setIsClient] = useState(false);
+
+  // Asegurar que estamos en el cliente para evitar problemas de hidratación
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   // Función para permitir solo números en el campo de cédula
   const handleCedulaChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,6 +200,41 @@ export default function AdminSignupForm() {
     mode: "onChange",
     reValidateMode: "onBlur"
   });
+
+  // Cargar países al inicializar el componente
+  useEffect(() => {
+    if (isClient) {
+      const allCountries = Country.getAllCountries();
+      setCountries(allCountries);
+    }
+  }, [isClient]);
+
+  // Actualizar estados cuando cambia el país
+  useEffect(() => {
+    if (selectedCountry) {
+      const countryStates = State.getStatesOfCountry(selectedCountry.isoCode);
+      setStates(countryStates);
+      setCities([]); // Limpiar ciudades cuando cambia el país
+      setSelectedState(null);
+      form.setValue("birthState", "");
+      form.setValue("birthCity", "");
+    } else {
+      setStates([]);
+      setCities([]);
+      setSelectedState(null);
+    }
+  }, [selectedCountry, form]);
+
+  // Actualizar ciudades cuando cambia el estado
+  useEffect(() => {
+    if (selectedState && selectedCountry) {
+      const stateCities = City.getCitiesOfState(selectedCountry.isoCode, selectedState.isoCode);
+      setCities(stateCities);
+      form.setValue("birthCity", "");
+    } else {
+      setCities([]);
+    }
+  }, [selectedState, selectedCountry, form]);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -213,7 +270,7 @@ export default function AdminSignupForm() {
     setSuccessMessage("");
     
     try {
-      console.log("🔄 Iniciando registro de administrador con valores:", values);
+      console.log("🔄 Iniciando registro con valores:", values);
       
       // Prepare registration data
       const registrationData: RegistrationData = {
@@ -235,8 +292,8 @@ export default function AdminSignupForm() {
       console.log("📤 Datos preparados para envío:", registrationData);
       console.log("🖼️ Archivo de imagen:", profileImageFile);
 
-      // Call the API to register admin
-      const result = await apiService.registerAdmin(
+      // Call the API to register client
+      const result = await apiService.registerClient(
         registrationData, 
         profileImageFile || undefined
       );
@@ -244,7 +301,7 @@ export default function AdminSignupForm() {
       console.log("✅ Respuesta del servidor:", result);
 
       if (result.success) {
-        setSuccessMessage("¡Administrador registrado exitosamente! La cuenta ha sido creada.");
+        setSuccessMessage("¡Registro completado exitosamente! Tu cuenta ha sido creada.");
         setShowAlert(true);
         
         // Reset form after successful registration
@@ -252,7 +309,7 @@ export default function AdminSignupForm() {
         setProfileImage(null);
         setProfileImageFile(null);
         
-        // Optionally redirect to admin login page after a delay
+        // Optionally redirect to login page after a delay
         setTimeout(() => {
           window.location.href = "/password/login";
         }, 3000);
@@ -277,6 +334,8 @@ export default function AdminSignupForm() {
     form.watch("cedula"),
     form.watch("birthDate"),
     form.watch("birthCountry"),
+    form.watch("birthState"),
+    form.watch("birthCity"),
     form.watch("gender"), 
     form.watch("address"),
     form.watch("email"),
@@ -285,7 +344,7 @@ export default function AdminSignupForm() {
   ].every((v) => v?.trim && v.trim().length > 0);
 
   return (
-    <AuthLayout currentPage="admin-signup">
+    <AuthLayout currentPage="signup">
       {/* Main Content */}
       <Container maxWidth="lg" sx={{ mt: 8, zIndex: 1 }}>
         <Fade in timeout={1500}>
@@ -309,7 +368,7 @@ export default function AdminSignupForm() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: "0 8px 25px rgba(220, 38, 38, 0.3)",
+                  boxShadow: "0 8px 25px rgba(5, 142, 208, 0.3)",
                   animation: "pulse 2s ease-in-out infinite",
                 }}
               >
@@ -322,13 +381,13 @@ export default function AdminSignupForm() {
                   fontWeight: "bold",
                   letterSpacing: "0.05em",
                   textAlign: "center",
-                  background: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
+                  background: "linear-gradient(135deg, #1f2937 0%, #374151 100%)",
                   backgroundClip: "text",
                   WebkitBackgroundClip: "text",
                   WebkitTextFillColor: "transparent",
                 }}
               >
-                VUELAVUELA ADMIN
+                VUELAVUELA
               </Typography>
               <Typography
                 variant="body1"
@@ -338,7 +397,7 @@ export default function AdminSignupForm() {
                   fontSize: "1.1rem",
                 }}
               >
-                Registro de Administrador
+                Crea tu cuenta y comienza a volar
               </Typography>
             </Box>
 
@@ -435,265 +494,355 @@ export default function AdminSignupForm() {
                 mx: "auto",
               }}
             >
-              <Grid container spacing={3}>
-                {/* Primera fila */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Cédula"
-                    variant="outlined"
-                    value={form.watch("cedula") || ""}
-                    onChange={handleCedulaChange}
-                    error={!!form.formState.errors.cedula}
-                    helperText={form.formState.errors.cedula?.message}
-                    placeholder="Solo números"
-                    inputProps={{
-                      inputMode: 'numeric',
-                      pattern: '[0-9]*'
-                    }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <BadgeIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
+              {/* Sección 1: Información de Nacimiento */}
+              <Box sx={{ mb: 4 }}>
+                <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold"}}>
+                  Información de Nacimiento
+                </Typography>
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12, sm: 4 }} component="div">
+                    <Autocomplete
+                      options={countries}
+                      autoHighlight
+                      getOptionLabel={(option) => option.name}
+                      value={selectedCountry}
+                      onChange={(_, newValue) => {
+                        setSelectedCountry(newValue);
+                        form.setValue("birthCountry", newValue?.name || "");
+                      }}
+                      renderInput={(params) => (
+                        <StyledTextField
+                          {...params}
+                          label="País de nacimiento"
+                          placeholder="Escribe para buscar..."
+                          variant="outlined"
+                          error={!!form.formState.errors.birthCountry}
+                          helperText={form.formState.errors.birthCountry?.message}
+                          InputProps={{
+                            ...params.InputProps,
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <PublicIcon sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          }}
+                        />
+                      )}
+                    />
+                  </Grid>
 
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField 
-                    fullWidth
-                    label="Nombres"
-                    variant="outlined"
-                    {...form.register("firstName")}
-                    error={!!form.formState.errors.firstName}
-                    helperText={form.formState.errors.firstName?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
+                  <Grid size={{ xs: 12, sm: 4 }} component="div">
+                    <Autocomplete
+                      options={states}
+                      autoHighlight
+                      getOptionLabel={(option) => option.name}
+                      value={selectedState}
+                      onChange={(_, newValue) => {
+                        setSelectedState(newValue);
+                        form.setValue("birthState", newValue?.name || "");
+                      }}
+                      disabled={!selectedCountry}
+                      renderInput={(params) => (
+                        <StyledTextField
+                          {...params}
+                          label="Estado/Provincia"
+                          placeholder="Selecciona el país primero"
+                          variant="outlined"
+                          error={!!form.formState.errors.birthState}
+                          helperText={form.formState.errors.birthState?.message}
+                          InputProps={{
+                            ...params.InputProps,
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <LocationOnIcon sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          }}
+                        />
+                      )}
+                    />
+                  </Grid>
 
-                {/* Segunda fila */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Apellidos"
-                    variant="outlined"
-                    {...form.register("lastName")}
-                    error={!!form.formState.errors.lastName}
-                    helperText={form.formState.errors.lastName?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
+                  <Grid size={{ xs: 12, sm: 4 }} component="div">
+                    <Autocomplete
+                      options={cities}
+                      autoHighlight
+                      getOptionLabel={(option) => option.name}
+                      value={cities.find(city => city.name === form.watch("birthCity")) || null}
+                      onChange={(_, newValue) => {
+                        form.setValue("birthCity", newValue?.name || "");
+                      }}
+                      disabled={!selectedState}
+                      renderInput={(params) => (
+                        <StyledTextField
+                          {...params}
+                          label="Ciudad"
+                          placeholder="Selecciona el estado primero"
+                          variant="outlined"
+                          error={!!form.formState.errors.birthCity}
+                          helperText={form.formState.errors.birthCity?.message}
+                          InputProps={{
+                            ...params.InputProps,
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <LocationCityIcon sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          }}
+                        />
+                      )}
+                    />
+                  </Grid>
                 </Grid>
+              </Box>
 
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Fecha de Nacimiento"
-                    type="date"
-                    variant="outlined"
-                    {...form.register("birthDate")}
-                    error={!!form.formState.errors.birthDate}
-                    helperText={form.formState.errors.birthDate?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <CalendarTodayIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                    InputLabelProps={{
-                      shrink: true,
-                    }}
-                  />
+              {/* Sección 2: Dirección de Facturación */}
+              <Box sx={{ mb: 4 }}>
+                <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold" }}>
+                  Dirección de Facturación
+                </Typography>
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Dirección de Facturación"
+                      variant="outlined"
+                      {...form.register("address")}
+                      error={!!form.formState.errors.address}
+                      helperText={form.formState.errors.address?.message}
+                      placeholder="Calle, número, sector, referencias..."
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <HomeIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
                 </Grid>
+              </Box>
 
-                {/* Tercera fila */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <Autocomplete
-                    options={countryList}
-                    autoHighlight
-                    getOptionLabel={(option) => option}
-                    value={form.watch("birthCountry") || null}
-                    onChange={(_, value) => form.setValue("birthCountry", value || "")}
-                    renderInput={(params) => (
-                      <StyledTextField
-                        {...params}
-                        label="País de nacimiento"
-                        placeholder="Escribe para buscar..."
-                        variant="outlined"
-                        error={!!form.formState.errors.birthCountry}
-                        helperText={form.formState.errors.birthCountry?.message}
-                        InputProps={{
-                          ...params.InputProps,
-                          startAdornment: (
-                            <InputAdornment position="start">
-                              <PublicIcon sx={{ color: "#64748b" }} />
-                            </InputAdornment>
-                          ),
-                        }}
-                      />
-                    )}
-                  />
-                </Grid>
+              {/* Sección 3: Datos Personales - Grupo 1 */}
+              <Box sx={{ mb: 4 }}>
+                <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold" }}>
+                  Datos Personales
+                </Typography>
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Cédula"
+                      variant="outlined"
+                      value={form.watch("cedula") || ""}
+                      onChange={handleCedulaChange}
+                      error={!!form.formState.errors.cedula}
+                      helperText={form.formState.errors.cedula?.message}
+                      placeholder="Solo números"
+                      inputProps={{
+                        inputMode: 'numeric',
+                        pattern: '[0-9]*'
+                      }}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <BadgeIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
 
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Género"
-                    select
-                    variant="outlined"
-                    value={form.watch("gender") || ""}
-                    onChange={(e) => form.setValue("gender", e.target.value)}
-                    error={!!form.formState.errors.gender}
-                    helperText={form.formState.errors.gender?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <WcIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  >
-                    <MenuItem value="">Seleccione...</MenuItem>
-                    <MenuItem value="Masculino">Masculino</MenuItem>
-                    <MenuItem value="Femenino">Femenino</MenuItem>
-                    <MenuItem value="Otro">Otro</MenuItem>
-                  </StyledTextField>
-                </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField 
+                      fullWidth
+                      label="Nombres"
+                      variant="outlined"
+                      {...form.register("firstName")}
+                      error={!!form.formState.errors.firstName}
+                      helperText={form.formState.errors.firstName?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <PersonIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
 
-                {/* Cuarta fila - Correo y Dirección de Facturación */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Correo Electrónico"
-                    type="email"
-                    variant="outlined"
-                    {...form.register("email")}
-                    error={!!form.formState.errors.email}
-                    helperText={form.formState.errors.email?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <EmailIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Apellidos"
+                      variant="outlined"
+                      {...form.register("lastName")}
+                      error={!!form.formState.errors.lastName}
+                      helperText={form.formState.errors.lastName?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <PersonIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
 
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Dirección de Facturación"
-                    variant="outlined"
-                    {...form.register("address")}
-                    error={!!form.formState.errors.address}
-                    helperText={form.formState.errors.address?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <HomeIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Fecha de Nacimiento"
+                      type="date"
+                      variant="outlined"
+                      {...form.register("birthDate")}
+                      error={!!form.formState.errors.birthDate}
+                      helperText={form.formState.errors.birthDate?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <CalendarTodayIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                      InputLabelProps={{
+                        shrink: true,
+                      }}
+                    />
+                  </Grid>
 
-                {/* Quinta fila - Usuario y Contraseña */}
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Usuario"
-                    variant="outlined"
-                    {...form.register("username")}
-                    error={!!form.formState.errors.username}
-                    helperText={form.formState.errors.username?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <AccountCircleIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }} component="div">
-                  <StyledTextField
-                    fullWidth
-                    label="Contraseña"
-                    type={showPassword ? "text" : "password"}
-                    variant="outlined"
-                    {...form.register("password")}
-                    error={!!form.formState.errors.password}
-                    helperText={form.formState.errors.password?.message}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <LockIcon sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            onClick={() => setShowPassword(!showPassword)}
-                            edge="end"
-                            sx={{ color: "#64748b" }}
-                          >
-                            {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                </Grid>
-
-                {/* Botón de envío */}
-                <Grid size={{ xs: 12 }} component="div">
-                  <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
-                    <AnimatedButton
-                      type="submit"
-                      variant="contained"
-                      disabled={!isFormFilled || isLoading}
-                      sx={{
-                        px: 6,
-                        py: 1.5,
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Género"
+                      select
+                      variant="outlined"
+                      value={form.watch("gender") || ""}
+                      onChange={(e) => form.setValue("gender", e.target.value)}
+                      error={!!form.formState.errors.gender}
+                      helperText={form.formState.errors.gender?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <WcIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
                       }}
                     >
-                      {isLoading ? (
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Box
-                            sx={{
-                              width: 20,
-                              height: 20,
-                              border: "2px solid transparent",
-                              borderTop: "2px solid white",
-                              borderRadius: "50%",
-                              animation: "spin 1s linear infinite",
-                            }}
-                          />
-                          Registrando Administrador...
-                        </Box>
-                      ) : (
-                        "Crear Cuenta de Administrador"
-                      )}
-                    </AnimatedButton>
-                  </Box>
+                      <MenuItem value="">Seleccione...</MenuItem>
+                      <MenuItem value="Masculino">Masculino</MenuItem>
+                      <MenuItem value="Femenino">Femenino</MenuItem>
+                      <MenuItem value="Otro">Otro</MenuItem>
+                    </StyledTextField>
+                  </Grid>
+
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Correo Electrónico"
+                      type="email"
+                      variant="outlined"
+                      {...form.register("email")}
+                      error={!!form.formState.errors.email}
+                      helperText={form.formState.errors.email?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <EmailIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
                 </Grid>
-              </Grid>
+              </Box>
+
+              {/* Sección 4: Datos de Acceso */}
+              <Box sx={{ mb: 4 }}>
+                <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold" }}>
+                  Datos de Acceso
+                </Typography>
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Usuario"
+                      variant="outlined"
+                      {...form.register("username")}
+                      error={!!form.formState.errors.username}
+                      helperText={form.formState.errors.username?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <AccountCircleIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
+
+                  <Grid size={{ xs: 12, sm: 6 }} component="div">
+                    <StyledTextField
+                      fullWidth
+                      label="Contraseña"
+                      type={showPassword ? "text" : "password"}
+                      variant="outlined"
+                      {...form.register("password")}
+                      error={!!form.formState.errors.password}
+                      helperText={form.formState.errors.password?.message}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <LockIcon sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              onClick={() => setShowPassword(!showPassword)}
+                              edge="end"
+                              sx={{ color: "#64748b" }}
+                            >
+                              {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  </Grid>
+                </Grid>
+              </Box>
+
+              {/* Botón de envío */}
+              <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
+                <AnimatedButton
+                  type="submit"
+                  variant="contained"
+                  disabled={!isFormFilled || isLoading}
+                  sx={{
+                    px: 6,
+                    py: 1.5,
+                  }}
+                >
+                  {isLoading ? (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Box
+                        sx={{
+                          width: 20,
+                          height: 20,
+                          border: "2px solid transparent",
+                          borderTop: "2px solid white",
+                          borderRadius: "50%",
+                          animation: "spin 1s linear infinite",
+                        }}
+                      />
+                      Registrando...
+                    </Box>
+                  ) : (
+                    "Crear Cuenta"
+                  )}
+                </AnimatedButton>
+              </Box>
             </Box>
           </StyledPaper>
         </Fade>
@@ -717,3 +866,4 @@ export default function AdminSignupForm() {
     </AuthLayout>
   );
 }
+

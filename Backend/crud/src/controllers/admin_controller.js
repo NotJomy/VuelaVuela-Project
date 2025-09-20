@@ -1,4 +1,5 @@
 import * as AdminModel from "../models/adminModel.js";
+import bcrypt from 'bcryptjs';
 
 // Crear administrador
 export const createAdmin = async (req, res) => {
@@ -16,6 +17,12 @@ export const createAdmin = async (req, res) => {
       return res.status(400).json({ error: "La contraseña es requerida" });
     }
 
+    // Encriptar la contraseña antes de guardarla
+    console.log("🔐 Encriptando contraseña de administrador...");
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    console.log("✅ Contraseña de administrador encriptada correctamente");
+
     let imagen = null;
     if (req.file) {
       if (req.file.size > 5 * 1024 * 1024) {
@@ -30,11 +37,13 @@ export const createAdmin = async (req, res) => {
       nombre: req.body.nombre,
       apellido: req.body.apellido,
       correo: req.body.correo,
-      contrasena: password,
+      contrasena: hashedPassword, // Usar contraseña encriptada
       fechaNacimiento: req.body.fechaNacimiento,
       genero: req.body.genero,
       direccionFacturacion: req.body.direccionFacturacion,
       pais: req.body.pais,
+      estado: req.body.estado || null,
+      ciudad: req.body.ciudad || null,
       imagen: imagen || null,
     };
 

@@ -13,13 +13,15 @@ export const createAdmin = async (admin) => {
     genero,
     direccionFacturacion,
     pais,
+    estado,
+    ciudad,
     imagen,
   } = admin;
 
   const query = `INSERT INTO Administrador (
     cedula, usuario, nombre, apellido, correo, contrasena, fechaNacimiento, genero,
-    direccionFacturacion, pais, imagen
-  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`;
+    direccionFacturacion, pais, estado, ciudad, imagen
+  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`;
 
   const result = await pool.query(query, [
     cedula,
@@ -32,6 +34,8 @@ export const createAdmin = async (admin) => {
     genero,
     direccionFacturacion,
     pais,
+    estado,
+    ciudad,
     imagen,
   ]);
 
@@ -62,14 +66,16 @@ export const updateAdmin = async (id, admin) => {
     genero,
     direccionFacturacion,
     pais,
+    estado,
+    ciudad,
     imagen,
   } = admin;
 
   const result = await pool.query(
     `UPDATE Administrador
      SET cedula=$1, usuario=$2, nombre=$3, apellido=$4, correo=$5, fechaNacimiento=$6, genero=$7,
-         direccionFacturacion=$8, pais=$9, imagen=$10
-     WHERE idAdmin=$11 RETURNING *`,
+         direccionFacturacion=$8, pais=$9, estado=$10, ciudad=$11, imagen=$12
+     WHERE idAdmin=$13 RETURNING *`,
     [
       cedula,
       usuario,
@@ -80,6 +86,8 @@ export const updateAdmin = async (id, admin) => {
       genero,
       direccionFacturacion,
       pais,
+      estado,
+      ciudad,
       imagen,
       id,
     ]

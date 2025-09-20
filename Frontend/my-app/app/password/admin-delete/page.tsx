@@ -189,7 +189,7 @@ export default function AdminDeletePage() {
             {/* Admins Grid */}
             <Grid container spacing={2} sx={{ mb: 4 }}>
               {filteredAdmins.map((admin) => (
-                <Grid item xs={12} sm={6} key={admin.idadmin}>
+                <Grid size={{ xs: 12, sm: 4 }} key={admin.idadmin}>
                   <AdminCard>
                     <Checkbox
                       checked={selectedAdmins.includes(admin.idadmin)}

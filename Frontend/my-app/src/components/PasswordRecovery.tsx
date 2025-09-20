@@ -106,7 +106,9 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
   },
 }));
 
-const StepIndicator = styled(Box)<{ active: boolean; completed: boolean }>(({ theme, active, completed }) => ({
+const StepIndicator = styled(Box, {
+  shouldForwardProp: (prop) => prop !== 'active' && prop !== 'completed',
+})<{ active: boolean; completed: boolean }>(({ theme, active, completed }) => ({
   width: 40,
   height: 40,
   borderRadius: "50%",
@@ -304,7 +306,7 @@ export default function PasswordRecoveryForm() {
               Crear nueva contraseña
             </Typography>
             <Grid container spacing={2}>
-              <Grid item xs={12}>
+              <Grid size={{ xs: 12 }}>
                 <StyledTextField
                   fullWidth
                   label="Nueva Contraseña"
@@ -329,7 +331,7 @@ export default function PasswordRecoveryForm() {
                   }}
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid size={{ xs: 12 }}>
                 <StyledTextField
                   fullWidth
                   label="Confirmar Contraseña"
