@@ -16,3 +16,4 @@ export {
 
 // Other Components
 export { default as AuthForm } from './AuthForm';
+export { default as PasswordRecovery } from './PasswordRecovery';

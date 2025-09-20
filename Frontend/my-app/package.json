@@ -20,6 +20,7 @@
     "country-state-city": "^3.2.1",
     "dayjs": "^1.11.18",
     "next": "15.5.2",
+    "nodemailer": "^7.0.6",
     "react": "^19.1.0",
     "react-dom": "19.1.0",
     "react-hook-form": "^7.62.0",

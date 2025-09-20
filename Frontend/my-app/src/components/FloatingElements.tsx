@@ -6,7 +6,7 @@ import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 
 interface FloatingElementsProps {
-  currentPage: "login" | "signup" | "admin-signup" | "admin-delete";
+  currentPage: "login" | "signup" | "admin-signup" | "admin-delete" | "forgot-password";
 }
 
 export default function FloatingElements({ currentPage }: FloatingElementsProps) {

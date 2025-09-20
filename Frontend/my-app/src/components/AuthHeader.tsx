@@ -8,7 +8,7 @@ import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
 import { VuelaVuelaLogo } from "./VuelaVuelaLogo";
 
 interface AuthHeaderProps {
-  currentPage: "login" | "signup" | "admin-signup" | "admin-delete";
+  currentPage: "login" | "signup" | "admin-signup" | "admin-delete" | "forgot-password";
 }
 
 export default function AuthHeader({ currentPage }: AuthHeaderProps) {

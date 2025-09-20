@@ -47,6 +47,41 @@ export interface Admin {
   activo: boolean;
 }
 
+// Interfaces para recuperación de contraseña
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ForgotPasswordResponse {
+  success: boolean;
+  message: string;
+}
+
+export interface VerifyCodeRequest {
+  email: string;
+  code: string;
+}
+
+export interface VerifyCodeResponse {
+  success: boolean;
+  message: string;
+  resetToken?: string;
+  expiresAt?: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  code: string;
+  newPassword: string;
+  resetToken?: string;
+}
+
+export interface ResetPasswordResponse {
+  success: boolean;
+  message: string;
+  userType?: string;
+}
+
 // Datos para crear cliente
 export interface CreateClientData {
   cedula: number;
@@ -457,8 +492,103 @@ class ApiService {
     }
   }
 
-  
+  // === MÉTODOS PARA RECUPERACIÓN DE CONTRASEÑA ===
 
+  // Paso 1: Solicitar código de recuperación
+  async forgotPassword(data: ForgotPasswordRequest): Promise<ForgotPasswordResponse> {
+    console.log('🔐 === SOLICITANDO RECUPERACIÓN DE CONTRASEÑA ===');
+    console.log('📧 Email:', data.email);
+
+    try {
+      const response = await this.request<ForgotPasswordResponse>('/recovery/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+
+      console.log('✅ Solicitud de recuperación enviada:', response);
+      return response;
+
+    } catch (error) {
+      console.error('❌ Error en solicitud de recuperación:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al solicitar recuperación de contraseña'
+      );
+    }
+  }
+
+  // Paso 2: Verificar código de seguridad
+  async verifyRecoveryCode(data: VerifyCodeRequest): Promise<VerifyCodeResponse> {
+    console.log('🔍 === VERIFICANDO CÓDIGO DE RECUPERACIÓN ===');
+    console.log('📧 Email:', data.email);
+    console.log('🔢 Código:', data.code);
+
+    try {
+      const response = await this.request<VerifyCodeResponse>('/recovery/verify-code', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+
+      console.log('✅ Código verificado:', response);
+      return response;
+
+    } catch (error) {
+      console.error('❌ Error verificando código:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al verificar el código'
+      );
+    }
+  }
+
+  // Paso 3: Resetear contraseña
+  async resetPassword(data: ResetPasswordRequest): Promise<ResetPasswordResponse> {
+    console.log('🔐 === RESETEANDO CONTRASEÑA ===');
+    console.log('📧 Email:', data.email);
+    console.log('🔢 Código:', data.code);
+
+    try {
+      const response = await this.request<ResetPasswordResponse>('/recovery/reset-password', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+
+      console.log('✅ Contraseña reseteada:', response);
+      return response;
+
+    } catch (error) {
+      console.error('❌ Error reseteando contraseña:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al resetear la contraseña'
+      );
+    }
+  }
+
+  // Inicializar sistema de recuperación (solo para desarrollo)
+  async initializeRecoverySystem(): Promise<{ success: boolean; message: string }> {
+    console.log('🚀 === INICIALIZANDO SISTEMA DE RECUPERACIÓN ===');
+
+    try {
+      const response = await this.request<{ success: boolean; message: string }>('/recovery/initialize', {
+        method: 'POST'
+      });
+
+      console.log('✅ Sistema inicializado:', response);
+      return response;
+
+    } catch (error) {
+      console.error('❌ Error inicializando sistema:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al inicializar sistema de recuperación'
+      );
+    }
+  }
 
 }
 
