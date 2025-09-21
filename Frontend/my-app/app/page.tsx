@@ -32,9 +32,10 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import EmailIcon from "@mui/icons-material/Email";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import IconButton from "@mui/material/IconButton";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoFooter } from "../src/components";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoFooter, VuelaVuelaLogoSmall } from "../src/components";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Badge from "@mui/material/Badge";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useAuth } from "../src/contexts/AuthContext";
@@ -207,7 +208,13 @@ export default function Home() {
         <Toolbar sx={{ py: 1, px: { xs: 2, sm: 3 } }}>
           {/* Logo Section */}
           <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
-            <VuelaVuelaLogoHeader />
+            {/* Logo responsivo - pequeño en móvil, normal en desktop */}
+            <Box sx={{ display: { xs: "block", md: "none" } }}>
+              <VuelaVuelaLogoSmall />
+            </Box>
+            <Box sx={{ display: { xs: "none", md: "block" } }}>
+              <VuelaVuelaLogoHeader />
+            </Box>
           </Box>
 
           {/* Desktop Menu */}
@@ -277,10 +284,10 @@ export default function Home() {
                 <Chip
                   avatar={
                     <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a" }}>
-                      {user.nombre?.charAt(0).toUpperCase() || ""}
+                      {user.usuario?.charAt(0).toUpperCase() || "U"}
                     </Avatar>
                   }
-                  label={`${user.nombre} ${user.apellido}`}
+                  label={user.usuario || "Usuario"}
                   variant="outlined"
                   sx={{
                     color: "white",
@@ -346,10 +353,10 @@ export default function Home() {
               <Chip
                 avatar={
                   <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a", width: 24, height: 24, fontSize: "0.8rem" }}>
-                    {user.nombre?.charAt(0).toUpperCase() || "U"}
+                    {user.usuario?.charAt(0).toUpperCase() || "U"}
                   </Avatar>
                 }
-                label={user.nombre}
+                label={user.usuario || "Usuario"}
                 variant="outlined"
                 size="small"
                 sx={{
@@ -486,94 +493,129 @@ export default function Home() {
           anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         >
           {isAuthenticated && user ? (
-            [
-              /* User Info Header */
-              <Box key="user-header" sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                  <Avatar 
-                    sx={{ 
-                      bgcolor: "#058ED0", 
-                      width: 48, 
-                      height: 48,
-                      fontSize: "1.2rem",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    {user.nombre && user.apellido 
-                      ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
-                      : user.usuario 
-                        ? user.usuario.charAt(0).toUpperCase()
-                        : "U"
-                    }
-                  </Avatar>
-                  <Box>
-                    <Typography variant="h6" sx={{ fontWeight: "bold", fontSize: "1rem" }}>
-                      {user.nombre && user.apellido 
-                        ? `${user.nombre} ${user.apellido}`
-                        : user.usuario || "Usuario"
-                      }
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.85rem" }}>
-                      @{user.usuario || "usuario"}
-                    </Typography>
-                  </Box>
-                </Box>
-                
-                {/* User Details - Only show if available */}
-                {(user.correo || user.pais) && (
-                  <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
-                    {user.correo && (
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <EmailIcon sx={{ fontSize: 16, color: "#64748b" }} />
-                        <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
-                          {user.correo}
-                        </Typography>
-                      </Box>
-                    )}
-                    {user.pais && (
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <LocationOnIcon sx={{ fontSize: 16, color: "#64748b" }} />
-                        <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
-                          {user.pais}
-                        </Typography>
-                      </Box>
-                    )}
-                  </Box>
-                )}
-              </Box>,
+            (() => {
+              // Determinar el tipo de usuario basado en la presencia de campos
+              const isCliente = user.nombre && user.apellido && user.correo;
+              const isAdmin = user.usuario && !isCliente && user.correo; // Admin tiene correo pero no nombre/apellido
+              const isRoot = user.usuario && !user.nombre && !user.correo; // Root solo tiene usuario
 
-              /* Menu Items */
-              <MenuItem 
-                key="profile-item"
-                onClick={handleProfileMenuClose}
-                sx={{
-                  py: 1.5,
-                  "&:hover": {
-                    backgroundColor: "rgba(5, 142, 208, 0.05)",
-                  }
-                }}
-              >
-                <AccountCircleIcon sx={{ mr: 2, color: "#058ED0" }} /> 
-                Mi Perfil
-              </MenuItem>,
-              
-              <Divider key="divider" />,
-              
-              <MenuItem 
-                key="logout-item"
-                onClick={handleLogout}
-                sx={{
-                  py: 1.5,
-                  color: "#dc2626",
-                  "&:hover": {
-                    backgroundColor: "rgba(220, 38, 38, 0.05)",
-                  }
-                }}
-              >
-                <LogoutIcon sx={{ mr: 2, color: "#dc2626" }} /> 
-                Cerrar Sesión
-              </MenuItem>
-            ]
+              return [
+                /* User Info Header */
+                <Box key="user-header" sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <Avatar 
+                      sx={{ 
+                        bgcolor: isRoot ? "#dc2626" : isAdmin ? "#7c3aed" : "#058ED0", 
+                        width: 48, 
+                        height: 48,
+                        fontSize: "1.2rem",
+                        fontWeight: "bold"
+                      }}
+                    >
+                      {isCliente && user.nombre && user.apellido 
+                        ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
+                        : user.usuario 
+                          ? user.usuario.charAt(0).toUpperCase()
+                          : "U"
+                      }
+                    </Avatar>
+                    <Box sx={{ flex: 1 }}>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+                        <Typography variant="h6" sx={{ fontWeight: "bold", fontSize: "1rem" }}>
+                          {isCliente && user.nombre && user.apellido 
+                            ? `${user.nombre} ${user.apellido}`
+                            : user.usuario || "Usuario"
+                          }
+                        </Typography>
+                        {isRoot && (
+                          <Chip 
+                            label="ROOT" 
+                            size="small" 
+                            sx={{ 
+                              bgcolor: "#dc2626", 
+                              color: "white", 
+                              fontSize: "0.7rem",
+                              height: "20px",
+                              fontWeight: "bold"
+                            }} 
+                          />
+                        )}
+                        {isAdmin && (
+                          <Chip 
+                            label="ADMIN" 
+                            size="small" 
+                            sx={{ 
+                              bgcolor: "#7c3aed", 
+                              color: "white", 
+                              fontSize: "0.7rem",
+                              height: "20px",
+                              fontWeight: "bold"
+                            }} 
+                          />
+                        )}
+                      </Box>
+                      <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.85rem" }}>
+                        @{user.usuario || "usuario"}
+                      </Typography>
+                    </Box>
+                  </Box>
+                  
+                  {/* User Details - Solo para clientes y admins con información disponible */}
+                  {(isCliente || (isAdmin && user.correo)) && (
+                    <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
+                      {user.correo && (
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <EmailIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                          <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
+                            {user.correo}
+                          </Typography>
+                        </Box>
+                      )}
+                      {user.pais && (
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <LocationOnIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                          <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
+                            {user.pais}
+                          </Typography>
+                        </Box>
+                      )}
+                    </Box>
+                  )}
+                </Box>,
+
+                /* Menu Items */
+                <MenuItem 
+                  key="profile-item"
+                  onClick={handleProfileMenuClose}
+                  sx={{
+                    py: 1.5,
+                    "&:hover": {
+                      backgroundColor: "rgba(5, 142, 208, 0.05)",
+                    }
+                  }}
+                >
+                  <AccountCircleIcon sx={{ mr: 2, color: "#058ED0" }} /> 
+                  Mi Perfil
+                </MenuItem>,
+                
+                <Divider key="divider" />,
+                
+                <MenuItem 
+                  key="logout-item"
+                  onClick={handleLogout}
+                  sx={{
+                    py: 1.5,
+                    color: "#dc2626",
+                    "&:hover": {
+                      backgroundColor: "rgba(220, 38, 38, 0.05)",
+                    }
+                  }}
+                >
+                  <LogoutIcon sx={{ mr: 2, color: "#dc2626" }} /> 
+                  Cerrar Sesión
+                </MenuItem>
+              ];
+            })()
           ) : null}
         </Menu>
       </GradientAppBar>
@@ -768,21 +810,28 @@ export default function Home() {
                         boxShadow: "0 8px 24px rgba(251, 191, 36, 0.3)"
                       }}
                     >
-                      {(user.nombre?.charAt(0) || "U").toUpperCase()}{(user.apellido?.charAt(0) || "U").toUpperCase()}
+                      {user.nombre && user.apellido 
+                        ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
+                        : user.usuario 
+                          ? user.usuario.charAt(0).toUpperCase()
+                          : "U"
+                      }
                     </Avatar>
                     <Box>
                       <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
-                        ¡Bienvenido, {user.nombre}!
+                        ¡Bienvenido, {user.nombre || user.usuario || "Usuario"}!
                       </Typography>
                       <Typography variant="h6" sx={{ opacity: 0.9, mb: 1 }}>
                         @{user.usuario}
                       </Typography>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <LocationOnIcon sx={{ fontSize: 18 }} />
-                        <Typography variant="body1" sx={{ opacity: 0.8 }}>
-                          {user.pais}
-                        </Typography>
-                      </Box>
+                      {user.pais && (
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <LocationOnIcon sx={{ fontSize: 18 }} />
+                          <Typography variant="body1" sx={{ opacity: 0.8 }}>
+                            {user.pais}
+                          </Typography>
+                        </Box>
+                      )}
                     </Box>
                   </Box>
 
