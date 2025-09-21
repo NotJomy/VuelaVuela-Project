@@ -21,7 +21,7 @@ interface VuelaVuelaLogoProps {
  * con tamaños y estilos personalizables
  */
 export const VuelaVuelaLogo: React.FC<VuelaVuelaLogoProps> = ({
-  width = 300,
+  width = 250,
   height = 45,
   style = {},
   className = '',
@@ -54,7 +54,7 @@ export const VuelaVuelaLogo: React.FC<VuelaVuelaLogoProps> = ({
 
 // Variantes predefinidas para casos comunes
 export const VuelaVuelaLogoHeader: React.FC<Omit<VuelaVuelaLogoProps, 'width' | 'height'>> = (props) => (
-  <VuelaVuelaLogo width={100} height={45} {...props} />
+  <VuelaVuelaLogo width={300} height={45} {...props} />
 );
 
 export const VuelaVuelaLogoFooter: React.FC<Omit<VuelaVuelaLogoProps, 'width' | 'height'>> = (props) => (

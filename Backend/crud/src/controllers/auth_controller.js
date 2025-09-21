@@ -103,17 +103,28 @@ export const login = async (req, res) => {
     }
     
     // 3. Buscar en tabla Cliente
+    console.log('📋 Paso 3: Verificando tabla Cliente...');
     const cliente = await ClienteModel.getClienteByUsuario(usuario);
     if (cliente) {
+      console.log('✅ Usuario encontrado en tabla Cliente');
       const isValidPassword = await bcrypt.compare(contrasena, cliente.contrasena);
       if (isValidPassword) {
-        const token = jwt.sign(
-          { id: cliente.idCliente, usuario: cliente.usuario, rol: 'cliente', tabla: 'cliente' },
-          process.env.JWT_SECRET,
-          { expiresIn: '24h' }
-        );
-        return res.json({ success: true, token, userType: 'cliente' });
+        console.log('✅ Login CLIENTE exitoso');
+        
+        // Remover la contraseña del objeto de respuesta
+        const { contrasena: _, ...clienteResponse } = cliente;
+        
+        return res.json({ 
+          success: true, 
+          cliente: clienteResponse,
+          userType: 'cliente',
+          message: `Bienvenido ${cliente.nombre} ${cliente.apellido}`
+        });
+      } else {
+        console.log('❌ Contraseña incorrecta para usuario CLIENTE');
       }
+    } else {
+      console.log('❌ Usuario no encontrado en tabla Cliente');
     }
     
     return res.status(401).json({ error: 'Credenciales inválidas' });

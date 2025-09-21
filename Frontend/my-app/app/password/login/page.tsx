@@ -136,15 +136,26 @@ export default function LoginPage() {
       if (response.success) {
         console.log("✅ Login exitoso:", response);
         
-        // Guardar token en el contexto (el AuthContext se encarga de decodificar el token)
-        login(response.token);
+        // Manejar diferentes tipos de respuesta según el usuario
+        if (response.token && response.userType) {
+          // Login de ROOT o ADMIN con token JWT
+          console.log("🔑 Login con token JWT para:", response.userType);
+          login(response.token);
+        } else if (response.cliente) {
+          // Login de CLIENTE con datos completos
+          console.log("👤 Login de cliente con datos completos");
+          login(response.cliente);
+        } else {
+          console.warn("⚠️ Respuesta de login no reconocida:", response);
+          throw new Error("Formato de respuesta de login no válido");
+        }
         
         setSuccessMessage("¡Login exitoso! Redirigiendo...");
         setShowAlert(true);
         
         // Redirigir al home después de un breve delay
         setTimeout(() => {
-          router.push('/dashboard');
+          router.push('/');
         }, 1500);
       }
       

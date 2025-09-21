@@ -8,6 +8,18 @@ interface User {
   usuario: string;
   rol: 'root' | 'admin' | 'cliente';
   tabla: 'root' | 'administrador' | 'cliente';
+  // Datos adicionales del cliente cuando está disponible
+  nombre?: string;
+  apellido?: string;
+  correo?: string;
+  pais?: string;
+  cedula?: number;
+  fechaNacimiento?: string;
+  genero?: string;
+  direccionFacturacion?: string;
+  estado?: string;
+  ciudad?: string;
+  activo?: boolean;
 }
 
 interface AuthContextType {
@@ -17,7 +29,7 @@ interface AuthContextType {
   isRoot: boolean;
   isAdmin: boolean;
   isCliente: boolean;
-  login: (token: string) => void;
+  login: (userData: any) => void; // Acepta cualquier tipo de datos de usuario
   logout: () => void;
   loading: boolean;
 }
@@ -51,41 +63,123 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Cargar token del localStorage al iniciar
+  // Cargar usuario del localStorage al iniciar
   useEffect(() => {
     try {
-      const savedToken = localStorage.getItem('vuelavuela_token');
-      if (savedToken) {
-        const userData = decodeJWT(savedToken);
-        if (userData) {
-          setUser(userData);
-          setToken(savedToken);
-          console.log('👤 Usuario cargado desde token:', userData);
-        } else {
-          localStorage.removeItem('vuelavuela_token');
+      // Intentar cargar datos del usuario directamente
+      const savedUser = localStorage.getItem('vuelavuela_user');
+      if (savedUser) {
+        const userData = JSON.parse(savedUser);
+        setUser(userData);
+        setToken('cliente_authenticated');
+        console.log('👤 Usuario cargado desde localStorage:', userData);
+      } else {
+        // Fallback: intentar cargar desde token JWT (para compatibilidad)
+        const savedToken = localStorage.getItem('vuelavuela_token');
+        if (savedToken) {
+          const userData = decodeJWT(savedToken);
+          if (userData) {
+            setUser(userData);
+            setToken(savedToken);
+            console.log('👤 Usuario cargado desde token:', userData);
+          } else {
+            localStorage.removeItem('vuelavuela_token');
+          }
         }
       }
     } catch (error) {
-      console.error('Error al cargar token desde localStorage:', error);
+      console.error('Error al cargar usuario desde localStorage:', error);
+      localStorage.removeItem('vuelavuela_user');
       localStorage.removeItem('vuelavuela_token');
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const login = (newToken: string) => {
+  const login = (loginData: any) => {
     try {
-      const userData = decodeJWT(newToken);
-      if (userData) {
-        console.log('✅ Login exitoso para:', userData.usuario, 'rol:', userData.rol);
-        setUser(userData);
-        setToken(newToken);
-        localStorage.setItem('vuelavuela_token', newToken);
-      } else {
-        throw new Error('Token inválido');
+      console.log('✅ Login iniciado con datos:', loginData);
+      
+      let userData: User;
+      
+      // Verificar si es un token JWT (para root/admin)
+      if (typeof loginData === 'string') {
+        console.log('🔑 Login con token JWT');
+        const decodedData = decodeJWT(loginData);
+        if (!decodedData) {
+          throw new Error('Token JWT inválido');
+        }
+        userData = decodedData;
+        setToken(loginData);
+        localStorage.setItem('vuelavuela_token', loginData);
       }
+      // Verificar si es un objeto cliente
+      else if (loginData && typeof loginData === 'object' && loginData.idcliente) {
+        console.log('👤 Login de cliente');
+        userData = {
+          id: loginData.idcliente,
+          usuario: loginData.usuario,
+          rol: 'cliente',
+          tabla: 'cliente',
+          nombre: loginData.nombre,
+          apellido: loginData.apellido,
+          correo: loginData.correo,
+          pais: loginData.pais,
+          cedula: loginData.cedula,
+          fechaNacimiento: loginData.fechaNacimiento,
+          genero: loginData.genero,
+          direccionFacturacion: loginData.direccionFacturacion,
+          estado: loginData.estado,
+          ciudad: loginData.ciudad,
+          activo: loginData.activo
+        };
+        setToken('cliente_authenticated');
+        localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
+      }
+      // Verificar si es un objeto admin
+      else if (loginData && typeof loginData === 'object' && loginData.idadmin) {
+        console.log('👨‍💼 Login de administrador');
+        userData = {
+          id: loginData.idadmin,
+          usuario: loginData.usuario,
+          rol: 'admin',
+          tabla: 'administrador',
+          nombre: loginData.nombre,
+          apellido: loginData.apellido,
+          correo: loginData.correo,
+          pais: loginData.pais,
+          cedula: loginData.cedula,
+          fechaNacimiento: loginData.fechaNacimiento,
+          genero: loginData.genero,
+          direccionFacturacion: loginData.direccionFacturacion,
+          estado: loginData.estado,
+          ciudad: loginData.ciudad,
+          activo: loginData.activo
+        };
+        setToken('admin_authenticated');
+        localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
+      }
+      // Verificar si es datos de root
+      else if (loginData && typeof loginData === 'object' && (loginData.rol === 'root' || loginData.usuario === 'root')) {
+        console.log('🔑 Login de root');
+        userData = {
+          id: loginData.id || 'root',
+          usuario: loginData.usuario || 'root',
+          rol: 'root',
+          tabla: 'root'
+        };
+        setToken('root_authenticated');
+        localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
+      }
+      else {
+        throw new Error('Formato de datos de login no reconocido');
+      }
+      
+      setUser(userData);
+      console.log('✅ Usuario autenticado:', userData);
+      
     } catch (error) {
-      console.error('Error en login:', error);
+      console.error('❌ Error en login:', error);
       throw error;
     }
   };
@@ -94,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     console.log('🚪 Cerrando sesión');
     setUser(null);
     setToken(null);
+    localStorage.removeItem('vuelavuela_user');
     localStorage.removeItem('vuelavuela_token');
   };
 

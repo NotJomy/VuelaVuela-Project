@@ -10,9 +10,12 @@ export interface LoginData {
 // Respuesta de login unificada
 export interface LoginResponse {
   success: boolean;
-  token: string;
-  userType: 'root' | 'admin' | 'cliente';
   message?: string;
+  // Para clientes
+  cliente?: Client;
+  // Para root/admin
+  token?: string;
+  userType?: 'root' | 'admin' | 'cliente';
 }
 
 // Datos para crear admin
@@ -198,7 +201,6 @@ class ApiService {
       });
 
       console.log('✅ Login exitoso:', response);
-      console.log('👤 Tipo de usuario:', response.userType);
       return response;
     } catch (error) {
       console.error('❌ Error en login:', error);

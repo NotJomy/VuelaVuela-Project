@@ -83,50 +83,6 @@ export default function AuthHeader({ currentPage }: AuthHeaderProps) {
           >
             Registrarse
           </Typography>
-          <Typography
-            component={currentPage === "admin-signup" ? "span" : "a"}
-            href={currentPage === "admin-signup" ? undefined : "/password/admin-signup"}
-            sx={{
-              color: currentPage === "admin-signup" ? "#16a34a" : "rgba(255, 255, 255, 0.8)",
-              fontSize: "1.125rem",
-              fontWeight: currentPage === "admin-signup" ? "600" : "400",
-              cursor: currentPage === "admin-signup" ? "default" : "pointer",
-              textDecoration: "none",
-              transition: "all 0.3s ease",
-              opacity: currentPage === "admin-signup" ? 0.9 : 1,
-              "&:hover": {
-                color: currentPage === "admin-signup" ? "#16a34a" : "white",
-                textShadow: currentPage === "admin-signup" 
-                  ? "0 0 8px rgba(22, 163, 74, 0.8)" 
-                  : "0 2px 4px rgba(0, 0, 0, 0.3)",
-              },
-            }}
-            onClick={currentPage === "admin-signup" ? (e: React.MouseEvent) => e.preventDefault() : undefined}
-          >
-            Crear Admin
-          </Typography>
-          <Typography
-            component={currentPage === "admin-delete" ? "span" : "a"}
-            href={currentPage === "admin-delete" ? undefined : "/password/admin-delete"}
-            sx={{
-              color: currentPage === "admin-delete" ? "#dc2626" : "rgba(255, 255, 255, 0.8)",
-              fontSize: "1.125rem",
-              fontWeight: currentPage === "admin-delete" ? "600" : "400",
-              cursor: currentPage === "admin-delete" ? "default" : "pointer",
-              textDecoration: "none",
-              transition: "all 0.3s ease",
-              opacity: currentPage === "admin-delete" ? 0.9 : 1,
-              "&:hover": {
-                color: currentPage === "admin-delete" ? "#dc2626" : "white",
-                textShadow: currentPage === "admin-delete" 
-                  ? "0 0 8px rgba(220, 38, 38, 0.8)" 
-                  : "0 2px 4px rgba(0, 0, 0, 0.3)",
-              },
-            }}
-            onClick={currentPage === "admin-delete" ? (e: React.MouseEvent) => e.preventDefault() : undefined}
-          >
-            Eliminar Admin
-          </Typography>
         </Box>
       </Fade>
     </Box>

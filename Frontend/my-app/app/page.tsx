@@ -277,7 +277,7 @@ export default function Home() {
                 <Chip
                   avatar={
                     <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a" }}>
-                      {user.nombre.charAt(0).toUpperCase()}
+                      {user.nombre?.charAt(0).toUpperCase() || ""}
                     </Avatar>
                   }
                   label={`${user.nombre} ${user.apellido}`}
@@ -346,7 +346,7 @@ export default function Home() {
               <Chip
                 avatar={
                   <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a", width: 24, height: 24, fontSize: "0.8rem" }}>
-                    {user.nombre.charAt(0).toUpperCase()}
+                    {user.nombre?.charAt(0).toUpperCase() || "U"}
                   </Avatar>
                 }
                 label={user.nombre}
@@ -485,10 +485,10 @@ export default function Home() {
           transformOrigin={{ horizontal: 'right', vertical: 'top' }}
           anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         >
-          {isAuthenticated && user && (
-            <>
-              {/* User Info Header */}
-              <Box sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
+          {isAuthenticated && user ? (
+            [
+              /* User Info Header */
+              <Box key="user-header" sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                   <Avatar 
                     sx={{ 
@@ -499,37 +499,52 @@ export default function Home() {
                       fontWeight: "bold"
                     }}
                   >
-                    {user.nombre.charAt(0).toUpperCase()}{user.apellido.charAt(0).toUpperCase()}
+                    {user.nombre && user.apellido 
+                      ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
+                      : user.usuario 
+                        ? user.usuario.charAt(0).toUpperCase()
+                        : "U"
+                    }
                   </Avatar>
                   <Box>
                     <Typography variant="h6" sx={{ fontWeight: "bold", fontSize: "1rem" }}>
-                      {user.nombre} {user.apellido}
+                      {user.nombre && user.apellido 
+                        ? `${user.nombre} ${user.apellido}`
+                        : user.usuario || "Usuario"
+                      }
                     </Typography>
                     <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.85rem" }}>
-                      @{user.usuario}
+                      @{user.usuario || "usuario"}
                     </Typography>
                   </Box>
                 </Box>
                 
-                {/* User Details */}
-                <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <EmailIcon sx={{ fontSize: 16, color: "#64748b" }} />
-                    <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
-                      {user.correo}
-                    </Typography>
+                {/* User Details - Only show if available */}
+                {(user.correo || user.pais) && (
+                  <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
+                    {user.correo && (
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <EmailIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                        <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
+                          {user.correo}
+                        </Typography>
+                      </Box>
+                    )}
+                    {user.pais && (
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <LocationOnIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                        <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
+                          {user.pais}
+                        </Typography>
+                      </Box>
+                    )}
                   </Box>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <LocationOnIcon sx={{ fontSize: 16, color: "#64748b" }} />
-                    <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
-                      {user.pais}
-                    </Typography>
-                  </Box>
-                </Box>
-              </Box>
+                )}
+              </Box>,
 
-              {/* Menu Items */}
+              /* Menu Items */
               <MenuItem 
+                key="profile-item"
                 onClick={handleProfileMenuClose}
                 sx={{
                   py: 1.5,
@@ -540,11 +555,12 @@ export default function Home() {
               >
                 <AccountCircleIcon sx={{ mr: 2, color: "#058ED0" }} /> 
                 Mi Perfil
-              </MenuItem>
+              </MenuItem>,
               
-              <Divider />
+              <Divider key="divider" />,
               
               <MenuItem 
+                key="logout-item"
                 onClick={handleLogout}
                 sx={{
                   py: 1.5,
@@ -557,8 +573,8 @@ export default function Home() {
                 <LogoutIcon sx={{ mr: 2, color: "#dc2626" }} /> 
                 Cerrar Sesión
               </MenuItem>
-            </>
-          )}
+            ]
+          ) : null}
         </Menu>
       </GradientAppBar>
 
@@ -752,7 +768,7 @@ export default function Home() {
                         boxShadow: "0 8px 24px rgba(251, 191, 36, 0.3)"
                       }}
                     >
-                      {user.nombre.charAt(0).toUpperCase()}{user.apellido.charAt(0).toUpperCase()}
+                      {(user.nombre?.charAt(0) || "U").toUpperCase()}{(user.apellido?.charAt(0) || "U").toUpperCase()}
                     </Avatar>
                     <Box>
                       <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
