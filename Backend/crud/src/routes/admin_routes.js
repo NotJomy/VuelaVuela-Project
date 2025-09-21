@@ -1,5 +1,6 @@
 import express from "express";
 import multer from "multer";
+import { verifyToken, requireRole, requireRoot, requireAdminOrRoot } from "../middleware/auth.js";
 import {
   createAdmin,
   getAdmins,
@@ -11,19 +12,19 @@ import {
 const router = express.Router();
 const upload = multer(); // Manejo de imágenes en memoria
 
-// Crear admin
-router.post("/", upload.single("imagen"), createAdmin);
+// Crear admin - SOLO ROOT
+router.post("/", upload.single("imagen"), verifyToken, requireRoot, createAdmin);
 
-// Obtener todos
-router.get("/", getAdmins);
+// Obtener todos - ROOT y ADMIN
+router.get("/", verifyToken, requireAdminOrRoot, getAdmins);
 
-// Obtener uno
-router.get("/:id", getAdminById);
+// Obtener uno - ROOT y ADMIN
+router.get("/:id", verifyToken, requireAdminOrRoot, getAdminById);
 
-// Actualizar
-router.put("/:id", upload.single("imagen"), updateAdmin);
+// Actualizar - SOLO ROOT (por seguridad)
+router.put("/:id", upload.single("imagen"), verifyToken, requireRoot, updateAdmin);
 
-// Eliminar
-router.delete("/:id", deleteAdmin);
+// Eliminar - SOLO ROOT
+router.delete("/:id", verifyToken, requireRoot, deleteAdmin);
 
 export default router;

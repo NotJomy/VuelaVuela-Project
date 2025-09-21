@@ -1,0 +1,124 @@
+import pool from "../database.js";
+
+// Verificar si un email ya existe en cualquiera de las dos tablas
+export const checkEmailExists = async (email) => {
+  console.log('🔍 === Verificando email duplicado ===');
+  console.log('📧 Email a verificar:', email);
+  
+  // Buscar en tabla Cliente
+  const clienteQuery = `SELECT 'cliente' as tabla, correo FROM Cliente WHERE correo = $1`;
+  const clienteResult = await pool.query(clienteQuery, [email]);
+  
+  if (clienteResult.rows.length > 0) {
+    console.log('❌ Email ya existe en tabla Cliente');
+    return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
+  }
+  
+  // Buscar en tabla Administrador
+  const adminQuery = `SELECT 'administrador' as tabla, correo FROM Administrador WHERE correo = $1`;
+  const adminResult = await pool.query(adminQuery, [email]);
+  
+  if (adminResult.rows.length > 0) {
+    console.log('❌ Email ya existe en tabla Administrador');
+    return { exists: true, table: 'administrador', data: adminResult.rows[0] };
+  }
+  
+  console.log('✅ Email disponible');
+  return { exists: false, table: null, data: null };
+};
+
+// Verificar si un usuario ya existe en cualquiera de las dos tablas
+export const checkUsernameExists = async (username) => {
+  console.log('🔍 === Verificando username duplicado ===');
+  console.log('👤 Username a verificar:', username);
+  
+  // Buscar en tabla Cliente
+  const clienteQuery = `SELECT 'cliente' as tabla, usuario FROM Cliente WHERE usuario = $1`;
+  const clienteResult = await pool.query(clienteQuery, [username]);
+  
+  if (clienteResult.rows.length > 0) {
+    console.log('❌ Username ya existe en tabla Cliente');
+    return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
+  }
+  
+  // Buscar en tabla Administrador
+  const adminQuery = `SELECT 'administrador' as tabla, usuario FROM Administrador WHERE usuario = $1`;
+  const adminResult = await pool.query(adminQuery, [username]);
+  
+  if (adminResult.rows.length > 0) {
+    console.log('❌ Username ya existe en tabla Administrador');
+    return { exists: true, table: 'administrador', data: adminResult.rows[0] };
+  }
+  
+  console.log('✅ Username disponible');
+  return { exists: false, table: null, data: null };
+};
+
+// Verificar si una cédula ya existe en cualquiera de las dos tablas
+export const checkCedulaExists = async (cedula) => {
+  console.log('🔍 === Verificando cédula duplicada ===');
+  console.log('🆔 Cédula a verificar:', cedula);
+  
+  // Buscar en tabla Cliente
+  const clienteQuery = `SELECT 'cliente' as tabla, cedula FROM Cliente WHERE cedula = $1`;
+  const clienteResult = await pool.query(clienteQuery, [cedula]);
+  
+  if (clienteResult.rows.length > 0) {
+    console.log('❌ Cédula ya existe en tabla Cliente');
+    return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
+  }
+  
+  // Buscar en tabla Administrador
+  const adminQuery = `SELECT 'administrador' as tabla, cedula FROM Administrador WHERE cedula = $1`;
+  const adminResult = await pool.query(adminQuery, [cedula]);
+  
+  if (adminResult.rows.length > 0) {
+    console.log('❌ Cédula ya existe en tabla Administrador');
+    return { exists: true, table: 'administrador', data: adminResult.rows[0] };
+  }
+  
+  console.log('✅ Cédula disponible');
+  return { exists: false, table: null, data: null };
+};
+
+// Función integral para verificar todos los campos únicos
+export const validateUniqueFields = async (email, username, cedula) => {
+  console.log('🛡️ === VALIDACIÓN INTEGRAL DE CAMPOS ÚNICOS ===');
+  
+  const errors = [];
+  
+  // Verificar email
+  const emailCheck = await checkEmailExists(email);
+  if (emailCheck.exists) {
+    errors.push({
+      field: 'email',
+      message: `El correo electrónico ya está registrado como ${emailCheck.table}`,
+      table: emailCheck.table
+    });
+  }
+  
+  // Verificar username
+  const usernameCheck = await checkUsernameExists(username);
+  if (usernameCheck.exists) {
+    errors.push({
+      field: 'username',
+      message: `El nombre de usuario ya está registrado como ${usernameCheck.table}`,
+      table: usernameCheck.table
+    });
+  }
+  
+  // Verificar cédula
+  const cedulaCheck = await checkCedulaExists(cedula);
+  if (cedulaCheck.exists) {
+    errors.push({
+      field: 'cedula',
+      message: `La cédula ya está registrada como ${cedulaCheck.table}`,
+      table: cedulaCheck.table
+    });
+  }
+  
+  return {
+    isValid: errors.length === 0,
+    errors: errors
+  };
+};

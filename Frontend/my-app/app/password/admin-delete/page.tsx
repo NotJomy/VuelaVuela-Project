@@ -19,7 +19,7 @@ import Checkbox from "@mui/material/Checkbox";
 import { styled } from "@mui/material/styles";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { AuthLayout } from "../../../src/components";
+import { AuthLayout, ProtectedRoute } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 
 interface Admin {
@@ -101,6 +101,14 @@ const AdminCard = styled(Paper)(({ theme }) => ({
 }));
 
 export default function AdminDeletePage() {
+  return (
+    <ProtectedRoute allowedRoles={['root']}>
+      <AdminDeleteContent />
+    </ProtectedRoute>
+  );
+}
+
+function AdminDeleteContent() {
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAdmins, setSelectedAdmins] = useState<number[]>([]);

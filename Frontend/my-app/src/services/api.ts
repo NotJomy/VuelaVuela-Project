@@ -7,11 +7,12 @@ export interface LoginData {
   contrasena: string;
 }
 
-// Respuesta de login
+// Respuesta de login unificada
 export interface LoginResponse {
   success: boolean;
-  message: string;
-  cliente: Client;
+  token: string;
+  userType: 'root' | 'admin' | 'cliente';
+  message?: string;
 }
 
 // Datos para crear admin
@@ -143,9 +144,13 @@ class ApiService {
   ): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
 
+    // Obtener token del localStorage si existe
+    const token = localStorage.getItem('vuelavuela_token');
+    
     const config: RequestInit = {
       headers: {
         'Content-Type': 'application/json',
+        ...(token && { 'Authorization': `Bearer ${token}` }),
         ...options.headers,
       },
       ...options,
@@ -181,18 +186,19 @@ class ApiService {
     }
   }
 
-  // Login de cliente
-  async loginCliente(loginData: LoginData): Promise<LoginResponse> {
-    console.log('🔐 === INICIANDO LOGIN DE CLIENTE ===');
+  // Login unificado (root, admin, cliente)
+  async login(loginData: LoginData): Promise<LoginResponse> {
+    console.log('🔐 === INICIANDO LOGIN UNIFICADO ===');
     console.log('📦 Datos de login:', loginData);
 
     try {
-      const response = await this.request<LoginResponse>('/clientes/login', {
+      const response = await this.request<LoginResponse>('/auth/login', {
         method: 'POST',
         body: JSON.stringify(loginData),
       });
 
       console.log('✅ Login exitoso:', response);
+      console.log('👤 Tipo de usuario:', response.userType);
       return response;
     } catch (error) {
       console.error('❌ Error en login:', error);
@@ -587,6 +593,122 @@ class ApiService {
           ? error.message 
           : 'Error al inicializar sistema de recuperación'
       );
+    }
+  }
+
+  // === MÉTODOS DE VALIDACIÓN DE CAMPOS ÚNICOS ===
+
+  // Verificar disponibilidad de email
+  async checkEmailAvailability(email: string): Promise<{ available: boolean; message: string }> {
+    console.log('🔍 === VERIFICANDO DISPONIBILIDAD DE EMAIL ===');
+    console.log('📧 Email:', email);
+
+    try {
+      const response = await this.request<{ available: boolean; message: string }>(`/validation/email/${email}`);
+      console.log('✅ Verificación de email:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error verificando email:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al verificar email'
+      );
+    }
+  }
+
+  // Verificar disponibilidad de username
+  async checkUsernameAvailability(username: string): Promise<{ available: boolean; message: string }> {
+    console.log('🔍 === VERIFICANDO DISPONIBILIDAD DE USERNAME ===');
+    console.log('👤 Username:', username);
+
+    try {
+      const response = await this.request<{ available: boolean; message: string }>(`/validation/username/${username}`);
+      console.log('✅ Verificación de username:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error verificando username:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al verificar username'
+      );
+    }
+  }
+
+  // Verificar disponibilidad de cédula
+  async checkCedulaAvailability(cedula: number): Promise<{ available: boolean; message: string }> {
+    console.log('🔍 === VERIFICANDO DISPONIBILIDAD DE CÉDULA ===');
+    console.log('🆔 Cédula:', cedula);
+
+    try {
+      const response = await this.request<{ available: boolean; message: string }>(`/validation/cedula/${cedula}`);
+      console.log('✅ Verificación de cédula:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error verificando cédula:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al verificar cédula'
+      );
+    }
+  }
+
+  // Validar múltiples campos a la vez
+  async validateUniqueFields(email: string, username: string, cedula: number): Promise<{
+    isValid: boolean;
+    errors: Array<{ field: string; message: string; table: string }>;
+  }> {
+    console.log('🛡️ === VALIDANDO CAMPOS MÚLTIPLES ===');
+
+    try {
+      const response = await this.request<{
+        isValid: boolean;
+        errors: Array<{ field: string; message: string; table: string }>;
+      }>('/validation/validate-fields', {
+        method: 'POST',
+        body: JSON.stringify({ email, username, cedula })
+      });
+
+      console.log('✅ Validación múltiple:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error en validación múltiple:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al validar campos'
+      );
+    }
+  }
+
+  // Método de debugging para verificar usuarios ROOT
+  async debugRootUsers(): Promise<any> {
+    console.log('🔍 === DEBUG: Verificando usuarios ROOT ===');
+    try {
+      const response = await this.request('/auth/debug-root-users');
+      console.log('✅ Respuesta del servidor:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error obteniendo usuarios ROOT:', error);
+      throw error;
+    }
+  }
+
+  // Método para verificar y corregir contraseña ROOT
+  async debugVerifyRootPassword(usuario: string, contrasena: string): Promise<any> {
+    console.log('🔐 === DEBUG: Verificando contraseña ROOT ===');
+    try {
+      const response = await this.request('/auth/debug-verify-root-password', {
+        method: 'POST',
+        body: JSON.stringify({ usuario, contrasena })
+      });
+      console.log('✅ Respuesta de verificación:', response);
+      return response;
+    } catch (error) {
+      console.error('❌ Error verificando contraseña ROOT:', error);
+      throw error;
     }
   }
 

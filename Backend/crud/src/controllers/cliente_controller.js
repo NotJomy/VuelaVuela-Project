@@ -1,4 +1,5 @@
 import * as ClienteModel from "../models/clienteModel.js";
+import * as ValidationModel from "../models/validationModel.js";
 import bcrypt from 'bcryptjs';
 
 // Login de cliente
@@ -109,6 +110,25 @@ export const createCliente = async (req, res) => {
       console.error("❌ Error: contraseña vacía o null");
       return res.status(400).json({ error: "La contraseña es requerida" });
     }
+
+    // VALIDACIÓN DE CAMPOS ÚNICOS (email, username, cédula)
+    console.log("🛡️ === VALIDANDO CAMPOS ÚNICOS ===");
+    const validation = await ValidationModel.validateUniqueFields(
+      req.body.correo,
+      req.body.usuario,
+      req.body.cedula
+    );
+
+    if (!validation.isValid) {
+      console.error("❌ Error de validación:", validation.errors);
+      return res.status(400).json({
+        error: "Datos duplicados encontrados",
+        message: "Algunos datos ya están registrados en el sistema",
+        details: validation.errors
+      });
+    }
+
+    console.log("✅ Todos los campos únicos son válidos");
 
     // Encriptar la contraseña antes de guardarla
     console.log("🔐 Encriptando contraseña...");

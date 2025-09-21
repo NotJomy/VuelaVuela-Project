@@ -1,4 +1,5 @@
 import * as AdminModel from "../models/adminModel.js";
+import * as ValidationModel from "../models/validationModel.js";
 import bcrypt from 'bcryptjs';
 
 // Crear administrador
@@ -16,6 +17,25 @@ export const createAdmin = async (req, res) => {
     if (!password || password.trim() === '') {
       return res.status(400).json({ error: "La contraseña es requerida" });
     }
+
+    // VALIDACIÓN DE CAMPOS ÚNICOS (email, username, cédula)
+    console.log("🛡️ === VALIDANDO CAMPOS ÚNICOS PARA ADMIN ===");
+    const validation = await ValidationModel.validateUniqueFields(
+      req.body.correo,
+      req.body.usuario,
+      req.body.cedula
+    );
+
+    if (!validation.isValid) {
+      console.error("❌ Error de validación para admin:", validation.errors);
+      return res.status(400).json({
+        error: "Datos duplicados encontrados",
+        message: "Algunos datos ya están registrados en el sistema",
+        details: validation.errors
+      });
+    }
+
+    console.log("✅ Todos los campos únicos son válidos para admin");
 
     // Encriptar la contraseña antes de guardarla
     console.log("🔐 Encriptando contraseña de administrador...");

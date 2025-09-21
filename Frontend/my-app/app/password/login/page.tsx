@@ -131,20 +131,20 @@ export default function LoginPage() {
         contrasena: data.password,
       };
 
-      const response = await apiService.loginCliente(loginData);
+      const response = await apiService.login(loginData);
       
       if (response.success) {
         console.log("✅ Login exitoso:", response);
         
-        // Guardar usuario en el contexto
-        login(response.cliente);
+        // Guardar token en el contexto (el AuthContext se encarga de decodificar el token)
+        login(response.token);
         
         setSuccessMessage("¡Login exitoso! Redirigiendo...");
         setShowAlert(true);
         
         // Redirigir al home después de un breve delay
         setTimeout(() => {
-          router.push('/');
+          router.push('/dashboard');
         }, 1500);
       }
       

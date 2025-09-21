@@ -36,7 +36,7 @@ import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import Avatar from "@mui/material/Avatar";
-import { AuthLayout } from "../../../src/components";
+import { AuthLayout, ProtectedRoute } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
 
 // Test de conectividad - solo para desarrollo
@@ -151,6 +151,14 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
 }));
 
 export default function AdminSignupForm() {
+  return (
+    <ProtectedRoute allowedRoles={['root']}>
+      <AdminSignupContent />
+    </ProtectedRoute>
+  );
+}
+
+function AdminSignupContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
