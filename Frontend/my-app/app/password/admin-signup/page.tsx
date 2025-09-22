@@ -20,21 +20,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
-import PersonIcon from "@mui/icons-material/Person";
-import BadgeIcon from "@mui/icons-material/Badge";
-import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
-import PublicIcon from "@mui/icons-material/Public";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import LocationCityIcon from "@mui/icons-material/LocationCity";
-import WcIcon from "@mui/icons-material/Wc";
-import HomeIcon from "@mui/icons-material/Home";
-import EmailIcon from "@mui/icons-material/Email";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import LockIcon from "@mui/icons-material/Lock";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
-import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
+import { Icon } from "../../../src/components";
 import Avatar from "@mui/material/Avatar";
 import { AuthLayout, ProtectedRoute } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
@@ -380,7 +366,7 @@ function AdminSignupContent() {
                   animation: "pulse 2s ease-in-out infinite",
                 }}
               >
-                <AdminPanelSettingsIcon sx={{ fontSize: 40, color: "white" }} />
+                <Icon name="AdminPanelSettings" sx={{ fontSize: 40, color: "white" }} />
               </Box>
               <Typography
                 variant="h4"
@@ -449,7 +435,7 @@ function AdminSignupContent() {
                     },
                   }}
                 >
-                  <PhotoCameraIcon sx={{ fontSize: 40, color: "#9ca3af" }} />
+                  <Icon name="PhotoCamera" sx={{ fontSize: 40, color: "#9ca3af" }} />
                 </Avatar>
                 <input
                   accept="image/*"
@@ -476,7 +462,7 @@ function AdminSignupContent() {
                       },
                     }}
                   >
-                    <PhotoCameraIcon sx={{ fontSize: 20 }} />
+                    <Icon name="PhotoCamera" sx={{ fontSize: 20 }} />
                   </IconButton>
                 </label>
               </Box>
@@ -530,7 +516,7 @@ function AdminSignupContent() {
                             ...params.InputProps,
                             startAdornment: (
                               <InputAdornment position="start">
-                                <PublicIcon sx={{ color: "#64748b" }} />
+                                <Icon name="Public" sx={{ color: "#64748b" }} />
                               </InputAdornment>
                             ),
                           }}
@@ -562,7 +548,7 @@ function AdminSignupContent() {
                             ...params.InputProps,
                             startAdornment: (
                               <InputAdornment position="start">
-                                <LocationOnIcon sx={{ color: "#64748b" }} />
+                                <Icon name="LocationOn" sx={{ color: "#64748b" }} />
                               </InputAdornment>
                             ),
                           }}
@@ -593,7 +579,7 @@ function AdminSignupContent() {
                             ...params.InputProps,
                             startAdornment: (
                               <InputAdornment position="start">
-                                <LocationCityIcon sx={{ color: "#64748b" }} />
+                                <Icon name="LocationCity" sx={{ color: "#64748b" }} />
                               </InputAdornment>
                             ),
                           }}
@@ -622,7 +608,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <HomeIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Home" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -654,7 +640,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <BadgeIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Badge" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -672,7 +658,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <PersonIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Person" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -690,7 +676,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <PersonIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Person" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -709,7 +695,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <CalendarTodayIcon sx={{ color: "#64748b" }} />
+                            <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -732,7 +718,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <WcIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Wc" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -756,7 +742,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <EmailIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Email" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -782,7 +768,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <AccountCircleIcon sx={{ color: "#64748b" }} />
+                            <Icon name="AccountCircle" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
@@ -801,7 +787,7 @@ function AdminSignupContent() {
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <LockIcon sx={{ color: "#64748b" }} />
+                            <Icon name="Lock" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                         endAdornment: (
@@ -811,7 +797,7 @@ function AdminSignupContent() {
                               edge="end"
                               sx={{ color: "#64748b" }}
                             >
-                              {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                              {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
                             </IconButton>
                           </InputAdornment>
                         ),

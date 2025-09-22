@@ -16,13 +16,7 @@ import Grid from "@mui/material/Grid";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
-import EmailIcon from "@mui/icons-material/Email";
-import LockIcon from "@mui/icons-material/Lock";
-import SecurityIcon from "@mui/icons-material/Security";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import SendIcon from "@mui/icons-material/Send";
-import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
+import { Icon } from "./";
 import { AuthLayout } from "./";
 import { apiService } from "../services/api";
 import { email, object, string, type infer as zodInfer } from "zod";
@@ -241,7 +235,7 @@ export default function PasswordRecoveryForm() {
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <EmailIcon sx={{ color: "#64748b" }} />
+                    <Icon name="Email" sx={{ color: "#64748b" }} />
                   </InputAdornment>
                 ),
               }}
@@ -251,7 +245,7 @@ export default function PasswordRecoveryForm() {
               fullWidth
               variant="contained"
               disabled={!stepOneForm.formState.isValid || isLoading}
-              startIcon={<SendIcon />}
+              startIcon={<Icon name="Send" />}
             >
               {isLoading ? "Enviando..." : "Enviar Código"}
             </AnimatedButton>
@@ -282,7 +276,7 @@ export default function PasswordRecoveryForm() {
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SecurityIcon sx={{ color: "#64748b" }} />
+                    <Icon name="Security" sx={{ color: "#64748b" }} />
                   </InputAdornment>
                 ),
               }}
@@ -292,7 +286,7 @@ export default function PasswordRecoveryForm() {
               fullWidth
               variant="contained"
               disabled={!stepTwoForm.formState.isValid || isLoading}
-              startIcon={<VerifiedUserIcon />}
+              startIcon={<Icon name="VerifiedUser" />}
             >
               {isLoading ? "Verificando..." : "Verificar Código"}
             </AnimatedButton>
@@ -318,13 +312,13 @@ export default function PasswordRecoveryForm() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <LockIcon sx={{ color: "#64748b" }} />
+                        <Icon name="Lock" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                     endAdornment: (
                       <InputAdornment position="end">
                         <IconButton onClick={() => setShowPassword(!showPassword)}>
-                          {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                          {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
                         </IconButton>
                       </InputAdornment>
                     ),
@@ -343,13 +337,13 @@ export default function PasswordRecoveryForm() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <LockIcon sx={{ color: "#64748b" }} />
+                        <Icon name="Lock" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                     endAdornment: (
                       <InputAdornment position="end">
                         <IconButton onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
-                          {showConfirmPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                          {showConfirmPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
                         </IconButton>
                       </InputAdornment>
                     ),
@@ -381,7 +375,7 @@ export default function PasswordRecoveryForm() {
           <StyledPaper elevation={0}>
             {/* Header */}
             <Box sx={{ mb: 4, textAlign: "center" }}>
-              <SecurityIcon sx={{ fontSize: 60, color: "#dc2626", mb: 2 }} />
+              <Icon name="Security" sx={{ fontSize: 60, color: "#dc2626", mb: 2 }} />
               <Typography variant="h4" sx={{ mb: 1, fontWeight: "bold" }}>
                 Recuperar Contraseña
               </Typography>

@@ -16,11 +16,7 @@ import Fade from "@mui/material/Fade";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
-import PersonIcon from "@mui/icons-material/Person";
-import LockIcon from "@mui/icons-material/Lock";
-import VisibilityIcon from "@mui/icons-material/Visibility";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
+import { Icon } from "../../../src/components";
 import { AuthLayout, VuelaVuelaLogoAuth } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 import { useAuth } from "../../../src/contexts/AuthContext";
@@ -243,7 +239,7 @@ export default function LoginPage() {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <PersonIcon sx={{ color: "#64748b" }} />
+                      <Icon name="Person" sx={{ color: "#64748b" }} />
                     </InputAdornment>
                   ),
                 }}
@@ -262,7 +258,7 @@ export default function LoginPage() {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <LockIcon sx={{ color: "#64748b" }} />
+                      <Icon name="Lock" sx={{ color: "#64748b" }} />
                     </InputAdornment>
                   ),
                   endAdornment: (
@@ -272,7 +268,7 @@ export default function LoginPage() {
                         edge="end"
                         sx={{ color: "#64748b" }}
                       >
-                        {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                        {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
                       </IconButton>
                     </InputAdornment>
                   ),

@@ -3,20 +3,13 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { ProtectedRoute, GradientBackground } from '../../src/components';
+import { ProtectedRoute, GradientBackground, Icon } from '../../src/components';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Divider from '@mui/material/Divider';
 import { styled } from '@mui/material/styles';
-import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-import PersonAddIcon from '@mui/icons-material/PersonAdd';
-import DeleteIcon from '@mui/icons-material/Delete';
-import SupervisorAccountIcon from '@mui/icons-material/SupervisorAccount';
-import FlightIcon from '@mui/icons-material/Flight';
-import PeopleIcon from '@mui/icons-material/People';
-import LogoutIcon from '@mui/icons-material/Logout';
 
 const StyledPaper = styled(Paper)(({ theme }) => ({
   padding: theme.spacing(3),
@@ -82,7 +75,7 @@ export default function PanelRootPage() {
               Panel de Control
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              <SupervisorAccountIcon sx={{ fontSize: 40, color: '#dc2626' }} />
+              <Icon name="SupervisorAccount" sx={{ fontSize: 40, color: '#dc2626' }} />
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
                   Bienvenido, {user.usuario}
@@ -98,7 +91,7 @@ export default function PanelRootPage() {
             {isRoot && (
               <StyledPaper>
                 <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <AdminPanelSettingsIcon sx={{ mr: 2, color: '#dc2626', fontSize: 32 }} />
+                  <Icon name="AdminPanelSettings" sx={{ mr: 2, color: '#dc2626', fontSize: 32 }} />
                   <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
                     Gestión de Administradores (Solo ROOT)
                   </Typography>
@@ -116,7 +109,7 @@ export default function PanelRootPage() {
                       },
                     }}
                   >
-                    <PersonAddIcon sx={{ fontSize: 32 }} />
+                    <Icon name="PersonAdd" sx={{ fontSize: 32 }} />
                     Registrar Administrador
                   </ActionButton>
                   <ActionButton
@@ -130,7 +123,7 @@ export default function PanelRootPage() {
                       },
                     }}
                   >
-                    <DeleteIcon sx={{ fontSize: 32 }} />
+                    <Icon name="Delete" sx={{ fontSize: 32 }} />
                     Eliminar Administrador
                   </ActionButton>
                 </Box>
@@ -138,7 +131,7 @@ export default function PanelRootPage() {
             )}
             <StyledPaper>
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <SupervisorAccountIcon sx={{ mr: 2, color: '#6b7280', fontSize: 32 }} />
+                <Icon name="SupervisorAccount" sx={{ mr: 2, color: '#6b7280', fontSize: 32 }} />
                 <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
                   Opciones de Cuenta
                 </Typography>
@@ -156,7 +149,7 @@ export default function PanelRootPage() {
                     },
                   }}
                 >
-                  <LogoutIcon sx={{ fontSize: 32 }} />
+                  <Icon name="Logout" sx={{ fontSize: 32 }} />
                   Cerrar Sesión
                 </ActionButton>
               </Box>

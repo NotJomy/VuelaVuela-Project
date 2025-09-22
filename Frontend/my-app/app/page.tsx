@@ -17,25 +17,10 @@ import Avatar from "@mui/material/Avatar";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import { styled } from "@mui/material/styles";
-import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
-import FlightLandIcon from "@mui/icons-material/FlightLand";
-import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
-import PersonIcon from "@mui/icons-material/Person";
-import SearchIcon from "@mui/icons-material/Search";
-import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import InfoIcon from "@mui/icons-material/Info";
-import PlaceIcon from "@mui/icons-material/Place";
-import MenuIcon from "@mui/icons-material/Menu";
-import LogoutIcon from "@mui/icons-material/Logout";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import EmailIcon from "@mui/icons-material/Email";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
 import IconButton from "@mui/material/IconButton";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoFooter, VuelaVuelaLogoSmall } from "../src/components";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoFooter, VuelaVuelaLogoSmall, Icon } from "../src/components";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import Badge from "@mui/material/Badge";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useAuth } from "../src/contexts/AuthContext";
@@ -343,7 +328,7 @@ export default function Home() {
                 }
               }}
             >
-              <ShoppingCartIcon sx={{ fontSize: 24 }} />
+              <Icon name="ShoppingCart" sx={{ fontSize: 24 }} />
             </Button>
           </Box>
 
@@ -413,7 +398,7 @@ export default function Home() {
                 }
               }}
             >
-              <MenuIcon />
+              <Icon name="Menu" />
             </IconButton>
           </Box>
         </Toolbar>
@@ -440,7 +425,7 @@ export default function Home() {
               }
             }}
           >
-            <CheckCircleIcon sx={{ mr: 1 }} /> CHECK IN
+            <Icon name="CheckCircle" sx={{ mr: 1 }} /> CHECK IN
           </MenuItem>
           <MenuItem 
             onClick={handleMenuClose}
@@ -450,7 +435,7 @@ export default function Home() {
               }
             }}
           >
-            <InfoIcon sx={{ mr: 1 }} /> NOTICIAS
+            <Icon name="Info" sx={{ mr: 1 }} /> NOTICIAS
           </MenuItem>
           <MenuItem 
             onClick={handleMenuClose}
@@ -460,7 +445,7 @@ export default function Home() {
               }
             }}
           >
-            <FlightTakeoffIcon sx={{ mr: 1 }} /> RESERVAR
+            <Icon name="FlightTakeoff" sx={{ mr: 1 }} /> RESERVAR
           </MenuItem>
           <MenuItem 
             onClick={handleMenuClose}
@@ -470,7 +455,7 @@ export default function Home() {
               }
             }}
           >
-            <ShoppingCartIcon sx={{ mr: 1 }} /> CARRITO
+            <Icon name="ShoppingCart" sx={{ mr: 1 }} /> CARRITO
           </MenuItem>
         </Menu>
 
@@ -565,7 +550,7 @@ export default function Home() {
                     <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
                       {user.correo && (
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <EmailIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                          <Icon name="Email" sx={{ fontSize: 16, color: "#64748b" }} />
                           <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
                             {user.correo}
                           </Typography>
@@ -573,7 +558,7 @@ export default function Home() {
                       )}
                       {user.pais && (
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <LocationOnIcon sx={{ fontSize: 16, color: "#64748b" }} />
+                          <Icon name="LocationOn" sx={{ fontSize: 16, color: "#64748b" }} />
                           <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
                             {user.pais}
                           </Typography>
@@ -594,7 +579,7 @@ export default function Home() {
                     }
                   }}
                 >
-                  <AccountCircleIcon sx={{ mr: 2, color: "#058ED0" }} /> 
+                  <Icon name="AccountCircle" sx={{ mr: 2, color: "#058ED0" }} /> 
                   Mi Perfil
                 </MenuItem>,
                 
@@ -611,7 +596,7 @@ export default function Home() {
                     }
                   }}
                 >
-                  <LogoutIcon sx={{ mr: 2, color: "#dc2626" }} /> 
+                  <Icon name="Logout" sx={{ mr: 2, color: "#dc2626" }} /> 
                   Cerrar Sesión
                 </MenuItem>
               ];
@@ -644,7 +629,7 @@ export default function Home() {
                       ...params.InputProps,
                       startAdornment: (
                         <InputAdornment position="start">
-                          <FlightTakeoffIcon sx={{ color: "#64748b" }} />
+                          <Icon name="FlightTakeoff" sx={{ color: "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
@@ -675,7 +660,7 @@ export default function Home() {
                       ...params.InputProps,
                       startAdornment: (
                         <InputAdornment position="start">
-                          <FlightLandIcon sx={{ color: "#64748b" }} />
+                          <Icon name="FlightLand" sx={{ color: "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
@@ -695,7 +680,7 @@ export default function Home() {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <CalendarTodayIcon sx={{ color: "#64748b" }} />
+                      <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
                     </InputAdornment>
                   ),
                 }}
@@ -713,7 +698,7 @@ export default function Home() {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <CalendarTodayIcon sx={{ color: "#64748b" }} />
+                      <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
                     </InputAdornment>
                   ),
                 }}
@@ -757,7 +742,7 @@ export default function Home() {
                       ...params.InputProps,
                       startAdornment: (
                         <InputAdornment position="start">
-                          <PersonIcon sx={{ color: "#64748b" }} />
+                          <Icon name="Person" sx={{ color: "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
@@ -770,7 +755,7 @@ export default function Home() {
               <SearchButton
                 fullWidth
                 variant="contained"
-                startIcon={<SearchIcon />}
+                startIcon={<Icon name="Search" />}
                 onClick={handleSearch}
                 sx={{ height: "56px" }}
               >
@@ -826,7 +811,7 @@ export default function Home() {
                       </Typography>
                       {user.pais && (
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <LocationOnIcon sx={{ fontSize: 18 }} />
+                          <Icon name="LocationOn" sx={{ fontSize: 18 }} />
                           <Typography variant="body1" sx={{ opacity: 0.8 }}>
                             {user.pais}
                           </Typography>
@@ -843,7 +828,7 @@ export default function Home() {
                     <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-end" } }}>
                       <Button
                         variant="contained"
-                        startIcon={<FlightTakeoffIcon />}
+                        startIcon={<Icon name="FlightTakeoff" />}
                         sx={{
                           backgroundColor: "#fbbf24",
                           color: "#1e3a8a",
@@ -858,7 +843,7 @@ export default function Home() {
                       </Button>
                       <Button
                         variant="outlined"
-                        startIcon={<AccountCircleIcon />}
+                        startIcon={<Icon name="AccountCircle" />}
                         sx={{
                           borderColor: "white",
                           color: "white",
@@ -904,7 +889,7 @@ export default function Home() {
                       position: "relative",
                     }}
                   >
-                    <PlaceIcon sx={{ fontSize: 60, color: "white", opacity: 0.8 }} />
+                    <Icon name="Place" sx={{ fontSize: 60, color: "white", opacity: 0.8 }} />
                   </Box>
                   <CardContent>
                     <Typography variant="h6" sx={{ fontWeight: "bold", mb: 1 }}>
