@@ -304,21 +304,28 @@ export default function LoginPage() {
                 )}
               </AnimatedButton>
 
-              <Typography
-                variant="body2"
+              <Button
+                href="/password/forgot-password"
+                variant="text"
                 sx={{
+                  display: "block",
+                  width: "100%",
                   textAlign: "center",
                   color: "#64748b",
-                  cursor: "pointer",
+                  textTransform: "none",
+                  fontSize: "0.875rem",
+                  fontWeight: "400",
                   transition: "color 0.3s ease",
                   mb: 2,
                   "&:hover": {
                     color: "#058ED0",
+                    backgroundColor: "rgba(5, 142, 208, 0.05)",
+                    textDecoration: "underline",
                   },
                 }}
               >
                 ¿Olvidaste tu contraseña?
-              </Typography>
+              </Button>
 
               <Box sx={{ textAlign: "center" }}>
                 <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>

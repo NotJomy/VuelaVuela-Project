@@ -24,6 +24,100 @@ import { Icon } from "../../../src/components";
 import Avatar from "@mui/material/Avatar";
 import { AuthLayout, ProtectedRoute } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
+import LinearProgress from "@mui/material/LinearProgress";
+
+// Función para validar nombres (solo letras, espacios, acentos y ñ)
+const nameRegex = /^[a-zA-ZÀ-ÿ\u00f1\u00d1\s]+$/;
+
+// Función para validar fortaleza de contraseña según NIST
+const validatePassword = (password: string) => {
+  if (!password) return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
+  
+  const length = password.length;
+  const hasLowercase = /[a-z]/.test(password);
+  const hasUppercase = /[A-Z]/.test(password);
+  const hasNumbers = /\d/.test(password);
+  const hasSymbols = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+  
+  if (length >= 1 && length <= 7) {
+    return { 
+      strength: 'very-weak', 
+      score: 20, 
+      message: 'Muy débil - Usa al menos 16 caracteres',
+      color: '#ef4444'
+    };
+  } else if (length >= 8 && length <= 11) {
+    return { 
+      strength: 'weak', 
+      score: 40, 
+      message: 'Débil - Necesita más caracteres y complejidad',
+      color: '#f97316'
+    };
+  } else if (length >= 12 && length <= 15) {
+    return { 
+      strength: 'decent', 
+      score: 60, 
+      message: 'Decente - Casi cumple los requisitos',
+      color: '#eab308'
+    };
+  } else if (length >= 16) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'very-strong', 
+        score: 100, 
+        message: 'Muy fuerte - Cumple todos los requisitos',
+        color: '#22c55e'
+      };
+    } else {
+      return { 
+        strength: 'decent', 
+        score: 70, 
+        message: 'Buena longitud - Falta mayúsculas, minúsculas, números o símbolos',
+        color: '#eab308'
+      };
+    }
+  }
+  
+  return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
+};
+
+// Componente para mostrar la fortaleza de la contraseña
+const PasswordStrengthIndicator = ({ password }: { password: string }) => {
+  const { score, message, color } = validatePassword(password);
+  
+  if (!password) return null;
+  
+  return (
+    <Box sx={{ mt: 1 }}>
+      <LinearProgress
+        variant="determinate"
+        value={score}
+        sx={{
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: '#f1f5f9',
+          '& .MuiLinearProgress-bar': {
+            backgroundColor: color,
+            borderRadius: 4,
+          },
+        }}
+      />
+      <Typography
+        variant="caption"
+        sx={{
+          display: 'block',
+          mt: 0.5,
+          color: color,
+          fontWeight: 500,
+          fontSize: '0.75rem',
+        }}
+      >
+        {message}
+      </Typography>
+    </Box>
+  );
+};
 
 // Test de conectividad - solo para desarrollo
 if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
@@ -45,8 +139,12 @@ const minDate = new Date(today.getFullYear() - 100, today.getMonth(), today.getD
 
 const formSchema = object({
   profileImage: string().optional(),
-  firstName: string().min(2, "Ingrese sus nombres"),
-  lastName: string().min(2, "Ingrese sus apellidos"),
+  firstName: string()
+    .min(2, "Ingrese sus nombres")
+    .regex(nameRegex, "Los nombres solo pueden contener letras, espacios y acentos"),
+  lastName: string()
+    .min(2, "Ingrese sus apellidos")
+    .regex(nameRegex, "Los apellidos solo pueden contener letras, espacios y acentos"),
   cedula: string()
     .min(6, "La cédula debe tener al menos 6 dígitos")
     .regex(/^\d+$/, "La cédula solo puede contener números"),
@@ -67,7 +165,25 @@ const formSchema = object({
   address: string().min(2, "Ingrese su dirección de facturación"),
   email: string().email("Ingrese un email válido"),
   username: string().min(2, "Ingrese un nombre de usuario"),
-  password: string().min(6, "Ingrese una contraseña de al menos 6 caracteres"),
+  password: string()
+    .min(16, "La contraseña debe tener al menos 16 caracteres")
+    .max(64, "La contraseña no puede exceder 64 caracteres")
+    .refine(
+      (password) => /[a-z]/.test(password),
+      { message: "Debe contener al menos una letra minúscula" }
+    )
+    .refine(
+      (password) => /[A-Z]/.test(password),
+      { message: "Debe contener al menos una letra mayúscula" }
+    )
+    .refine(
+      (password) => /\d/.test(password),
+      { message: "Debe contener al menos un número" }
+    )
+    .refine(
+      (password) => /[!@#$%^&*(),.?":{}|<>]/.test(password),
+      { message: "Debe contener al menos un símbolo (!@#$%^&*(),.?\":{}|<>)" }
+    ),
 });
 
 type FormSchema = zodInfer<typeof formSchema>;
@@ -172,6 +288,14 @@ function AdminSignupContent() {
     // Solo permitir números
     const numericValue = value.replace(/\D/g, '');
     form.setValue("cedula", numericValue);
+  };
+
+  // Función para permitir solo letras en nombres y apellidos
+  const handleNameChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>, field: 'firstName' | 'lastName') => {
+    const value = event.target.value;
+    // Solo permitir letras, espacios, acentos y ñ
+    const validValue = value.replace(/[^a-zA-ZÀ-ÿ\u00f1\u00d1\s]/g, '');
+    form.setValue(field, validValue);
   };
 
   const form = useForm<FormSchema>({
@@ -652,9 +776,11 @@ function AdminSignupContent() {
                       fullWidth
                       label="Nombres"
                       variant="outlined"
-                      {...form.register("firstName")}
+                      value={form.watch("firstName") || ""}
+                      onChange={(e) => handleNameChange(e, "firstName")}
                       error={!!form.formState.errors.firstName}
                       helperText={form.formState.errors.firstName?.message}
+                      placeholder="Solo letras y espacios"
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
@@ -670,9 +796,11 @@ function AdminSignupContent() {
                       fullWidth
                       label="Apellidos"
                       variant="outlined"
-                      {...form.register("lastName")}
+                      value={form.watch("lastName") || ""}
+                      onChange={(e) => handleNameChange(e, "lastName")}
                       error={!!form.formState.errors.lastName}
                       helperText={form.formState.errors.lastName?.message}
+                      placeholder="Solo letras y espacios"
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
@@ -776,33 +904,50 @@ function AdminSignupContent() {
                   </Grid>
 
                   <Grid size={{ xs: 12, sm: 6 }} component="div">
-                    <StyledTextField
-                      fullWidth
-                      label="Contraseña"
-                      type={showPassword ? "text" : "password"}
-                      variant="outlined"
-                      {...form.register("password")}
-                      error={!!form.formState.errors.password}
-                      helperText={form.formState.errors.password?.message}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Icon name="Lock" sx={{ color: "#64748b" }} />
-                          </InputAdornment>
-                        ),
-                        endAdornment: (
-                          <InputAdornment position="end">
-                            <IconButton
-                              onClick={() => setShowPassword(!showPassword)}
-                              edge="end"
-                              sx={{ color: "#64748b" }}
-                            >
-                              {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
-                            </IconButton>
-                          </InputAdornment>
-                        ),
-                      }}
-                    />
+                    <Box>
+                      <StyledTextField
+                        fullWidth
+                        label="Contraseña"
+                        type={showPassword ? "text" : "password"}
+                        variant="outlined"
+                        {...form.register("password")}
+                        error={!!form.formState.errors.password}
+                        helperText={form.formState.errors.password?.message}
+                        inputProps={{ maxLength: 64 }}
+                        placeholder="Mínimo 16 caracteres"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Lock" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <IconButton
+                                onClick={() => setShowPassword(!showPassword)}
+                                edge="end"
+                                sx={{ color: "#64748b" }}
+                              >
+                                {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
+                              </IconButton>
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+                      <PasswordStrengthIndicator password={form.watch("password") || ""} />
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          display: 'block',
+                          mt: 1,
+                          color: '#64748b',
+                          fontSize: '0.75rem',
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        Debe incluir: mayúsculas, minúsculas, números y símbolos (!@#$%^&*(),.?":{}|&lt;&gt;)
+                      </Typography>
+                    </Box>
                   </Grid>
                 </Grid>
               </Box>

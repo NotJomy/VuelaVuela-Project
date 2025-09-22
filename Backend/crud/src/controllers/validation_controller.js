@@ -19,12 +19,23 @@ export const checkEmailAvailability = async (req, res) => {
 
     const result = await checkEmailExists(email);
     
+    let message;
+    if (result.exists) {
+      if (result.table === 'root') {
+        message = 'Email ya registrado como SUPER ADMINISTRADOR (ROOT)';
+      } else if (result.table === 'administrador') {
+        message = 'Email ya registrado como administrador';
+      } else {
+        message = 'Email ya registrado como cliente';
+      }
+    } else {
+      message = 'Email disponible';
+    }
+
     res.json({
       success: true,
       available: !result.exists,
-      message: result.exists 
-        ? `Email ya registrado como ${result.table}` 
-        : 'Email disponible',
+      message: message,
       details: result.exists ? { table: result.table } : null
     });
 
@@ -52,12 +63,23 @@ export const checkUsernameAvailability = async (req, res) => {
 
     const result = await checkUsernameExists(username);
     
+    let message;
+    if (result.exists) {
+      if (result.table === 'root') {
+        message = 'Username ya registrado como SUPER ADMINISTRADOR (ROOT)';
+      } else if (result.table === 'administrador') {
+        message = 'Username ya registrado como administrador';
+      } else {
+        message = 'Username ya registrado como cliente';
+      }
+    } else {
+      message = 'Username disponible';
+    }
+    
     res.json({
       success: true,
       available: !result.exists,
-      message: result.exists 
-        ? `Username ya registrado como ${result.table}` 
-        : 'Username disponible',
+      message: message,
       details: result.exists ? { table: result.table } : null
     });
 

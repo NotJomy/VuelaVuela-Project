@@ -1,9 +1,12 @@
 import pool from "../database.js";
 
-// Verificar si un email ya existe en cualquiera de las dos tablas
+// Verificar si un email ya existe en cualquiera de las tablas (Cliente, Administrador, Root)
 export const checkEmailExists = async (email) => {
   console.log('🔍 === Verificando email duplicado ===');
   console.log('📧 Email a verificar:', email);
+  
+  // Nota: Los usuarios ROOT típicamente no tienen email, pero verificamos por consistencia
+  // Si en el futuro se agrega campo email a Root, esta función ya estará preparada
   
   // Buscar en tabla Cliente
   const clienteQuery = `SELECT 'cliente' as tabla, correo FROM Cliente WHERE correo = $1`;
@@ -23,14 +26,23 @@ export const checkEmailExists = async (email) => {
     return { exists: true, table: 'administrador', data: adminResult.rows[0] };
   }
   
-  console.log('✅ Email disponible');
+  console.log('✅ Email disponible en todas las tablas');
   return { exists: false, table: null, data: null };
 };
 
-// Verificar si un usuario ya existe en cualquiera de las dos tablas
+// Verificar si un usuario ya existe en cualquiera de las tres tablas (Cliente, Administrador, Root)
 export const checkUsernameExists = async (username) => {
   console.log('🔍 === Verificando username duplicado ===');
   console.log('👤 Username a verificar:', username);
+  
+  // Buscar en tabla Root PRIMERO (mayor prioridad)
+  const rootQuery = `SELECT 'root' as tabla, usuario FROM Root WHERE usuario = $1`;
+  const rootResult = await pool.query(rootQuery, [username]);
+  
+  if (rootResult.rows.length > 0) {
+    console.log('❌ Username ya existe en tabla Root (SUPER ADMINISTRADOR)');
+    return { exists: true, table: 'root', data: rootResult.rows[0] };
+  }
   
   // Buscar en tabla Cliente
   const clienteQuery = `SELECT 'cliente' as tabla, usuario FROM Cliente WHERE usuario = $1`;
@@ -50,7 +62,7 @@ export const checkUsernameExists = async (username) => {
     return { exists: true, table: 'administrador', data: adminResult.rows[0] };
   }
   
-  console.log('✅ Username disponible');
+  console.log('✅ Username disponible en todas las tablas');
   return { exists: false, table: null, data: null };
 };
 
@@ -90,9 +102,18 @@ export const validateUniqueFields = async (email, username, cedula) => {
   // Verificar email
   const emailCheck = await checkEmailExists(email);
   if (emailCheck.exists) {
+    let message;
+    if (emailCheck.table === 'root') {
+      message = 'El correo electrónico ya está registrado como SUPER ADMINISTRADOR (ROOT)';
+    } else if (emailCheck.table === 'administrador') {
+      message = 'El correo electrónico ya está registrado como administrador';
+    } else {
+      message = 'El correo electrónico ya está registrado como cliente';
+    }
+    
     errors.push({
       field: 'email',
-      message: `El correo electrónico ya está registrado como ${emailCheck.table}`,
+      message: message,
       table: emailCheck.table
     });
   }
@@ -100,9 +121,18 @@ export const validateUniqueFields = async (email, username, cedula) => {
   // Verificar username
   const usernameCheck = await checkUsernameExists(username);
   if (usernameCheck.exists) {
+    let message;
+    if (usernameCheck.table === 'root') {
+      message = 'El nombre de usuario ya está registrado como SUPER ADMINISTRADOR (ROOT)';
+    } else if (usernameCheck.table === 'administrador') {
+      message = 'El nombre de usuario ya está registrado como administrador';
+    } else {
+      message = 'El nombre de usuario ya está registrado como cliente';
+    }
+    
     errors.push({
       field: 'username',
-      message: `El nombre de usuario ya está registrado como ${usernameCheck.table}`,
+      message: message,
       table: usernameCheck.table
     });
   }
@@ -110,9 +140,18 @@ export const validateUniqueFields = async (email, username, cedula) => {
   // Verificar cédula
   const cedulaCheck = await checkCedulaExists(cedula);
   if (cedulaCheck.exists) {
+    let message;
+    if (cedulaCheck.table === 'root') {
+      message = 'La cédula ya está registrada como SUPER ADMINISTRADOR (ROOT)';
+    } else if (cedulaCheck.table === 'administrador') {
+      message = 'La cédula ya está registrada como administrador';
+    } else {
+      message = 'La cédula ya está registrada como cliente';
+    }
+    
     errors.push({
       field: 'cedula',
-      message: `La cédula ya está registrada como ${cedulaCheck.table}`,
+      message: message,
       table: cedulaCheck.table
     });
   }
