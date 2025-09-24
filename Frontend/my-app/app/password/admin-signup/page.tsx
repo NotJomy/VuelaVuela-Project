@@ -446,8 +446,8 @@ function AdminSignupContent() {
       console.log("📤 Datos preparados para envío:", registrationData);
       console.log("🖼️ Archivo de imagen:", profileImageFile);
 
-      // Call the API to register client
-      const result = await apiService.registerClient(
+      // Call the API to register admin
+      const result = await apiService.registerAdmin(
         registrationData, 
         profileImageFile || undefined
       );
@@ -455,7 +455,7 @@ function AdminSignupContent() {
       console.log("✅ Respuesta del servidor:", result);
 
       if (result.success) {
-        setSuccessMessage("¡Registro completado exitosamente! Tu cuenta ha sido creada.");
+        setSuccessMessage("¡Administrador registrado exitosamente! La cuenta ha sido creada.");
         setShowAlert(true);
         
         // Reset form after successful registration
@@ -465,7 +465,7 @@ function AdminSignupContent() {
         
         // Optionally redirect to login page after a delay
         setTimeout(() => {
-          window.location.href = "/password/login";
+          window.location.href = "/panelroot";
         }, 3000);
       }
       
@@ -474,7 +474,7 @@ function AdminSignupContent() {
       setErrorMessage(
         error instanceof Error 
           ? error.message 
-          : "Ocurrió un error durante el registro. Por favor, inténtelo de nuevo."
+          : "Ocurrió un error durante el registro del administrador. Por favor, inténtelo de nuevo."
       );
       setShowAlert(true);
     } finally {

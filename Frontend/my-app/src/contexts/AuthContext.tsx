@@ -110,8 +110,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           throw new Error('Token JWT inválido');
         }
         userData = decodedData;
-        setToken(loginData);
-        localStorage.setItem('vuelavuela_token', loginData);
+        setToken(loginData); // Mantener el token JWT real
+        localStorage.setItem('vuelavuela_token', loginData); // Guardar el token JWT real
+        // También guardar los datos del usuario para persistencia
+        localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
       // Verificar si es un objeto cliente
       else if (loginData && typeof loginData === 'object' && loginData.idcliente) {
@@ -168,7 +170,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           rol: 'root',
           tabla: 'root'
         };
-        setToken('root_authenticated');
+        // Para casos legacy donde no hay token JWT pero es root
+        const existingToken = localStorage.getItem('vuelavuela_token');
+        if (existingToken) {
+          setToken(existingToken);
+        } else {
+          setToken('root_authenticated');
+        }
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
       else {

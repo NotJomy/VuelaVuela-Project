@@ -269,10 +269,20 @@ class ApiService {
     try {
       console.log('📡 Enviando petición POST...');
       
+      // Obtener token del localStorage para autenticación
+      const token = localStorage.getItem('vuelavuela_token');
+      console.log('🔑 Token encontrado:', token ? 'Sí' : 'No');
+      
+      const headers: HeadersInit = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
       const response = await fetch(url, {
         method: 'POST',
+        headers,
         body: formData,
-        // No agregar headers de Content-Type para FormData
+        // No agregar Content-Type para FormData
       });
 
       console.log('📡 Respuesta recibida:');
