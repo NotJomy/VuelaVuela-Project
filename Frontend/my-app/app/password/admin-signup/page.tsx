@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { object, string, type infer as zodInfer } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -254,7 +255,28 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
   },
 }));
 
+const AnimatedBackButton = styled(Button)(({ theme }) => ({
+  borderRadius: "12px",
+  padding: "12px 32px",
+  textTransform: "none",
+  fontSize: "1.1rem",
+  fontWeight: "600",
+  background: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
+  color: "#ffffff",
+  border: "none",
+  transition: "all 0.3s ease",
+  "&:hover": {
+    background: "linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)",
+    transform: "translateY(-2px)",
+    boxShadow: "0 8px 25px rgba(220, 38, 38, 0.4)",
+  },
+  "&:active": {
+    transform: "translateY(0px)",
+  },
+}));
+
 function AdminSignupForm() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -459,6 +481,7 @@ function AdminSignupForm() {
     <RootRouteGuard>
       <ProtectedRoute allowedRoles={['root']}>
       <Box
+        className="mobile-scroll-container"
         sx={{
           minHeight: "100vh",
           width: "100vw",
@@ -470,10 +493,16 @@ function AdminSignupForm() {
           alignItems: "center",
           justifyContent: "center",
           padding: "10px",
-          position: "fixed",
-          top: 0,
-          left: 0,
-          overflow: "auto",
+          // Cambios para mejorar el scrolling móvil
+          position: "relative", // Cambio de fixed a relative
+          overflowY: "auto", // Asegurar scroll vertical
+          overflowX: "hidden", // Evitar scroll horizontal
+          // Estilos específicos para móvil
+          '@media (max-width: 768px)': {
+            padding: "5px",
+            alignItems: "flex-start", // Alinear arriba en móvil
+            paddingTop: "20px",
+          },
           "&::before": {
             content: '""',
             position: "absolute",
@@ -493,12 +522,21 @@ function AdminSignupForm() {
       >
         {/* Main Content Container */}
         <Container
-          maxWidth="xl"
+          maxWidth="lg"
           sx={{
             zIndex: 1,
             position: "relative",
-            width: "95%",
-            maxWidth: "1400px",
+            width: "90%",
+            maxWidth: "1200px",
+            // Mejoras para móvil
+            '@media (max-width: 768px)': {
+              width: "95%",
+              padding: "0 10px",
+            },
+            '@media (max-width: 480px)': {
+              width: "98%",
+              padding: 0,
+            },
           }}
         >
           <Fade in timeout={1500}>
@@ -508,13 +546,29 @@ function AdminSignupForm() {
                 background: "rgba(255, 255, 255, 0.95)",
                 backdropFilter: "blur(20px)",
                 borderRadius: "24px",
-                padding: { xs: "20px 15px", sm: "30px 25px", md: "40px 60px" },
+                padding: { xs: "20px 15px", sm: "25px 30px", md: "30px 40px" },
                 border: "1px solid rgba(255, 255, 255, 0.2)",
                 boxShadow: `
                   0 32px 64px rgba(0, 0, 0, 0.2),
                   0 16px 32px rgba(0, 0, 0, 0.15),
                   inset 0 1px 0 rgba(255, 255, 255, 0.3)
                 `,
+                // Mejoras para responsive
+                width: "100%",
+                maxWidth: "100%",
+                minHeight: "auto",
+                height: "fit-content",
+                overflow: "visible",
+                '@media (max-width: 768px)': {
+                  padding: "15px 12px",
+                  borderRadius: "16px",
+                  margin: "5px 0",
+                },
+                '@media (max-width: 480px)': {
+                  padding: "12px 8px",
+                  borderRadius: "12px",
+                  margin: "2px 0",
+                },
               }}
             >
               {/* Logo Section */}
@@ -543,6 +597,8 @@ function AdminSignupForm() {
                       width: 50,
                       height: 50,
                       objectFit: "contain",
+                      // Ocultar en dispositivos móviles
+                      display: { xs: "none", sm: "block" },
                     }}
                   />
                   <Typography
@@ -577,9 +633,33 @@ function AdminSignupForm() {
                   Panel de Administración - Registro
                 </Typography>
               </Box>
-              <Grid container spacing={3}>
+              <Grid 
+                container 
+                spacing={{ xs: 2, sm: 3 }}
+                sx={{
+                  width: "100%",
+                  margin: 0,
+                  minHeight: "auto",
+                  height: "fit-content",
+                  alignItems: "stretch",
+                  justifyContent: "center",
+                  '@media (max-width: 768px)': {
+                    flexDirection: "column",
+                    spacing: 1,
+                  },
+                }}
+              >
                 {/* Left Column: Profile Image and Location Info */}
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid 
+                  size={{ xs: 12, sm: 6 }}
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: "auto",
+                    height: "fit-content",
+                    padding: { xs: "0 5px", sm: "0 10px" },
+                  }}
+                >
                   {/* Profile Image Upload */}
                   <Box
                     sx={{
@@ -790,13 +870,29 @@ function AdminSignupForm() {
                 </Grid>
 
                 {/* Right Column: Personal Data and Access Data */}
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid 
+                  size={{ xs: 12, sm: 6 }}
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    minHeight: "auto",
+                    height: "fit-content",
+                    padding: { xs: "0 5px", sm: "0 10px" },
+                  }}
+                >
                   {/* Registration Form */}
                   <Box
                     component="form"
                     onSubmit={form.handleSubmit(onSubmit)}
                     sx={{
                       width: "100%",
+                      minHeight: "auto",
+                      height: "fit-content",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: { xs: 1.5, sm: 2 },
+                      overflow: "visible",
+                      padding: 0,
                     }}
                   >
                     {/* Sección 3: Datos Personales */}
@@ -1037,8 +1133,28 @@ function AdminSignupForm() {
                       </Grid>
                     </Box>
 
-                    {/* Botón de envío */}
-                    <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
+                    {/* Botones de envío y volver */}
+                    <Box sx={{ 
+                      display: "flex", 
+                      justifyContent: "center", 
+                      alignItems: "center",
+                      gap: 3, 
+                      mt: 3,
+                      flexDirection: { xs: "column", sm: "row" }, // Stack en móvil, fila en desktop
+                    }}>
+                      {/* Botón Volver */}
+                      <AnimatedBackButton
+                        onClick={() => router.push('/panelroot')}
+                        sx={{
+                          px: 4,
+                          py: 1.5,
+                          order: { xs: 2, sm: 1 }, // En móvil aparece segundo, en desktop primero
+                        }}
+                      >
+                        Volver
+                      </AnimatedBackButton>
+
+                      {/* Botón Crear Cuenta */}
                       <AnimatedButton
                         type="submit"
                         variant="contained"
@@ -1046,6 +1162,7 @@ function AdminSignupForm() {
                         sx={{
                           px: 6,
                           py: 1.5,
+                          order: { xs: 1, sm: 2 }, // En móvil aparece primero, en desktop segundo
                         }}
                       >
                         {isLoading ? (
@@ -1066,6 +1183,40 @@ function AdminSignupForm() {
                           "Crear Cuenta de Administrador"
                         )}
                       </AnimatedButton>
+                    </Box>
+
+                    {/* Texto de redirección al login */}
+                    <Box sx={{ 
+                      display: "flex", 
+                      justifyContent: "center", 
+                      mt: 2,
+                    }}>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: "#64748b",
+                          textAlign: "center",
+                          fontSize: "0.9rem",
+                        }}
+                      >
+                        ¿Ya tienes cuenta?{" "}
+                        <Typography
+                          component="span"
+                          sx={{
+                            color: "#dc2626",
+                            fontWeight: "600",
+                            cursor: "pointer",
+                            textDecoration: "underline",
+                            '&:hover': {
+                              color: "#b91c1c",
+                              textDecoration: "underline",
+                            },
+                          }}
+                          onClick={() => router.push('/password/login')}
+                        >
+                          Inicia Sesión
+                        </Typography>
+                      </Typography>
                     </Box>
                   </Box>
                 </Grid>

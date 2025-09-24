@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./mobile-scroll.css";
 import { AuthProvider } from "../src/contexts/AuthContext";
 import ThemeProvider from "../src/providers/ThemeProvider";
 import { RootRouteGuard } from "../src/components";

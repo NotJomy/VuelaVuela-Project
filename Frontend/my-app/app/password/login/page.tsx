@@ -259,6 +259,8 @@ export default function LoginPage() {
                   height: 48,
                   width: 'auto',
                   maxWidth: 120,
+                  // Ocultar en dispositivos móviles
+                  display: { xs: "none", sm: "block" },
                 }}
               />
               <Typography
@@ -294,6 +296,11 @@ export default function LoginPage() {
             sx={{
               width: "100%",
               maxWidth: 400,
+              minHeight: "auto",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              overflow: "visible",
             }}
           >
             <StyledTextField

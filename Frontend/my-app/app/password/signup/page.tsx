@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { object, string, type infer as zodInfer } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -268,6 +269,7 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
 }));
 
 export default function SignupForm() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -470,6 +472,7 @@ export default function SignupForm() {
 
   return (
     <Box
+      className="mobile-scroll-container"
       sx={{
         minHeight: "100vh",
         width: "100vw",
@@ -481,10 +484,16 @@ export default function SignupForm() {
         alignItems: "center",
         justifyContent: "center",
         padding: "10px",
-        position: "fixed",
-        top: 0,
-        left: 0,
-        overflow: "auto",
+        // Cambios para mejorar el scrolling móvil
+        position: "relative", // Cambio de fixed a relative
+        overflowY: "auto", // Asegurar scroll vertical
+        overflowX: "hidden", // Evitar scroll horizontal
+        // Estilos específicos para móvil
+        '@media (max-width: 768px)': {
+          padding: "5px",
+          alignItems: "flex-start", // Alinear arriba en móvil
+          paddingTop: "20px",
+        },
         "&::before": {
           content: '""',
           position: "absolute",
@@ -504,12 +513,21 @@ export default function SignupForm() {
     >
       {/* Main Content Container */}
       <Container
-        maxWidth="xl"
+        maxWidth="lg"
         sx={{
           zIndex: 1,
           position: "relative",
-          width: "95%",
-          maxWidth: "1400px",
+          width: "90%",
+          maxWidth: "1200px",
+          // Mejoras para móvil
+          '@media (max-width: 768px)': {
+            width: "95%",
+            padding: "0 10px",
+          },
+          '@media (max-width: 480px)': {
+            width: "98%",
+            padding: 0,
+          },
         }}
       >
         <Fade in timeout={1500}>
@@ -519,13 +537,29 @@ export default function SignupForm() {
               background: "rgba(255, 255, 255, 0.95)",
               backdropFilter: "blur(20px)",
               borderRadius: "24px",
-              padding: { xs: "20px 15px", sm: "30px 25px", md: "40px 60px" },
+              padding: { xs: "20px 15px", sm: "25px 30px", md: "30px 40px" },
               border: "1px solid rgba(255, 255, 255, 0.2)",
               boxShadow: `
                 0 32px 64px rgba(0, 0, 0, 0.2),
                 0 16px 32px rgba(0, 0, 0, 0.15),
                 inset 0 1px 0 rgba(255, 255, 255, 0.3)
               `,
+              // Mejoras para responsive
+              width: "100%",
+              maxWidth: "100%",
+              minHeight: "auto",
+              height: "fit-content",
+              overflow: "visible",
+              '@media (max-width: 768px)': {
+                padding: "15px 12px",
+                borderRadius: "16px",
+                margin: "5px 0",
+              },
+              '@media (max-width: 480px)': {
+                padding: "12px 8px",
+                borderRadius: "12px",
+                margin: "2px 0",
+              },
             }}
           >
             {/* Logo Section */}
@@ -554,6 +588,8 @@ export default function SignupForm() {
                     width: 50,
                     height: 50,
                     objectFit: "contain",
+                    // Ocultar en dispositivos móviles
+                    display: { xs: "none", sm: "block" },
                   }}
                 />
                 <Typography
@@ -580,9 +616,33 @@ export default function SignupForm() {
                 Crea tu cuenta y comienza a volar
               </Typography>
             </Box>
-            <Grid container spacing={3}>
+            <Grid 
+              container 
+              spacing={{ xs: 2, sm: 3 }}
+              sx={{
+                width: "100%",
+                margin: 0,
+                minHeight: "auto",
+                height: "fit-content",
+                alignItems: "stretch",
+                justifyContent: "center",
+                '@media (max-width: 768px)': {
+                  flexDirection: "column",
+                  spacing: 1,
+                },
+              }}
+            >
               {/* Left Column: Profile Image and Location Info */}
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid 
+                size={{ xs: 12, sm: 6 }}
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  minHeight: "auto",
+                  height: "fit-content",
+                  padding: { xs: "0 5px", sm: "0 10px" },
+                }}
+              >
                 {/* Profile Image Upload */}
                 <Box
                   sx={{
@@ -793,13 +853,29 @@ export default function SignupForm() {
               </Grid>
 
               {/* Right Column: Personal Data and Access Data */}
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid 
+                size={{ xs: 12, sm: 6 }}
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  minHeight: "auto",
+                  height: "fit-content",
+                  padding: { xs: "0 5px", sm: "0 10px" },
+                }}
+              >
                 {/* Registration Form */}
                 <Box
                   component="form"
                   onSubmit={form.handleSubmit(onSubmit)}
                   sx={{
                     width: "100%",
+                    minHeight: "auto",
+                    height: "fit-content",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: { xs: 1.5, sm: 2 },
+                    overflow: "visible",
+                    padding: 0,
                   }}
                 >
                   {/* Sección 3: Datos Personales */}
@@ -1047,7 +1123,7 @@ export default function SignupForm() {
                       disabled={!isFormFilled || isLoading}
                       sx={{
                         px: 6,
-                        py: 1.5,
+                        py: 1,
                       }}
                     >
                       {isLoading ? (
@@ -1068,6 +1144,40 @@ export default function SignupForm() {
                         "Crear Cuenta"
                       )}
                     </AnimatedButton>
+                  </Box>
+
+                  {/* Texto de redirección al login */}
+                  <Box sx={{ 
+                    display: "flex", 
+                    justifyContent: "center", 
+                    mt: 2,
+                  }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "#64748b",
+                        textAlign: "center",
+                        fontSize: "0.9rem",
+                      }}
+                    >
+                      ¿Ya tienes cuenta?{" "}
+                      <Typography
+                        component="span"
+                        sx={{
+                          color: "#1976d2",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                          textDecoration: "underline",
+                          '&:hover': {
+                            color: "#1565c0",
+                            textDecoration: "underline",
+                          },
+                        }}
+                        onClick={() => router.push('/password/login')}
+                      >
+                        Inicia Sesión
+                      </Typography>
+                    </Typography>
                   </Box>
                 </Box>
               </Grid>
