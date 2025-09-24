@@ -22,7 +22,7 @@ import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
 import Avatar from "@mui/material/Avatar";
-import { ProtectedRoute } from "../../../src/components";
+import { ProtectedRoute, RootRouteGuard } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
 import LinearProgress from "@mui/material/LinearProgress";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
@@ -456,7 +456,8 @@ function AdminSignupForm() {
   ].every((v) => v?.trim && v.trim().length > 0);
 
   return (
-    <ProtectedRoute allowedRoles={['root']}>
+    <RootRouteGuard>
+      <ProtectedRoute allowedRoles={['root']}>
       <Box
         sx={{
           minHeight: "100vh",
@@ -1090,6 +1091,7 @@ function AdminSignupForm() {
         </Snackbar>
       </Box>
     </ProtectedRoute>
+    </RootRouteGuard>
   );
 }
 

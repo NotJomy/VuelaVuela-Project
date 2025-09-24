@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Container from "@mui/material/Container";
@@ -147,6 +148,7 @@ const popularDestinations = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [searchData, setSearchData] = useState({
     origin: "",
     destination: "",
@@ -160,6 +162,13 @@ export default function Home() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user, isAuthenticated, logout } = useAuth();
+
+  // Redirect root users to their panel
+  useEffect(() => {
+    if (isAuthenticated && user && user.rol === 'root') {
+      router.replace('/panelroot');
+    }
+  }, [isAuthenticated, user, router]);
 
   const handleSearch = () => {
     console.log("Buscando vuelos:", searchData);

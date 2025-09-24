@@ -54,6 +54,34 @@ export const getAdminById = async (id) => {
   return result.rows[0];
 };
 
+// Obtener admin por usuario (para autenticación)
+export const getAdminByUsuario = async (usuario) => {
+  console.log("🔍 === MODELO: getAdminByUsuario ===");
+  console.log("👤 Usuario buscado:", usuario);
+  
+  try {
+    const result = await pool.query("SELECT * FROM Administrador WHERE usuario = $1", [usuario]);
+    
+    console.log(`📊 Resultados de la consulta: ${result.rows.length} fila(s) encontrada(s)`);
+    
+    if (result.rows.length > 0) {
+      const user = result.rows[0];
+      console.log("✅ Admin encontrado:");
+      console.log("   - ID:", user.idadmin);
+      console.log("   - Usuario:", user.usuario);
+      console.log("   - Hash contraseña:", user.contrasena ? user.contrasena.substring(0, 10) + '...' : 'NULL');
+      return user;
+    } else {
+      console.log("❌ Admin no encontrado en la base de datos");
+      console.log("🔍 Verifica que el usuario exista en la tabla Administrador");
+      return null;
+    }
+  } catch (error) {
+    console.error("💥 Error en consulta getAdminByUsuario:", error);
+    throw error;
+  }
+};
+
 // Actualizar
 export const updateAdmin = async (id, admin) => {
   const {
