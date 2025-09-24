@@ -43,27 +43,47 @@ const validatePassword = (password: string) => {
   const hasNumbers = /\d/.test(password);
   const hasSymbols = /[!@#$%^&*(),.?":{}|<>]/.test(password);
   
-  if (length >= 1 && length <= 7) {
+  if (length >= 1 && length <= 4) {
     return { 
       strength: 'very-weak', 
       score: 20, 
-      message: 'Muy débil - Usa al menos 16 caracteres',
+      message: 'Muy débil - Usa al menos 8 caracteres',
       color: '#ef4444'
     };
-  } else if (length >= 8 && length <= 11) {
-    return { 
-      strength: 'weak', 
-      score: 40, 
-      message: 'Débil - Necesita más caracteres y complejidad',
-      color: '#f97316'
-    };
+  } else if (length >= 4 && length <= 11) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'good', 
+        score: 70, 
+        message: 'Buena - Cumple los requisitos básicos',
+        color: '#FFD731'
+      };
+    } else {
+      return { 
+        strength: 'weak', 
+        score: 40, 
+        message: 'Débil - Falta mayúsculas, minúsculas, números o símbolos',
+        color: '#f97316'
+      };
+    }
   } else if (length >= 12 && length <= 15) {
-    return { 
-      strength: 'decent', 
-      score: 60, 
-      message: 'Decente - Casi cumple los requisitos',
-      color: '#eab308'
-    };
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'strong', 
+        score: 85, 
+        message: 'Fuerte - Excelente longitud y complejidad',
+        color: '#22c55e'
+      };
+    } else {
+      return { 
+        strength: 'decent', 
+        score: 60, 
+        message: 'Decente - Buena longitud, falta complejidad',
+        color: '#eab308'
+      };
+    }
   } else if (length >= 16) {
     const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
     if (hasAllRequirements) {
@@ -170,7 +190,7 @@ const formSchema = object({
   email: string().email("Ingrese un email válido"),
   username: string().min(2, "Ingrese un nombre de usuario"),
   password: string()
-    .min(16, "La contraseña debe tener al menos 16 caracteres")
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
     .max(64, "La contraseña no puede exceder 64 caracteres")
     .refine(
       (password) => /[a-z]/.test(password),
@@ -238,7 +258,13 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
 
 // Componente personalizado para DatePicker que filtra props problemáticas
 const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) => {
-  const { sectionListRef, ...filteredProps } = props;
+  const { 
+    sectionListRef, 
+    areAllSectionsEmpty,
+    enableAccessibleFieldDOMStructure,
+    timezoneToRender,
+    ...filteredProps 
+  } = props;
   return <StyledTextField {...filteredProps} ref={ref} />;
 });
 
@@ -827,6 +853,7 @@ export default function SignupForm() {
                         }}
                         maxDate={dayjs()}
                         minDate={dayjs().subtract(100, "year")}
+                        enableAccessibleFieldDOMStructure={false}
                         slots={{
                           textField: DatePickerTextField
                         }}
@@ -930,7 +957,7 @@ export default function SignupForm() {
                         error={!!form.formState.errors.password}
                         helperText={form.formState.errors.password?.message}
                         inputProps={{ maxLength: 64 }}
-                        placeholder="Mínimo 16 caracteres"
+                        placeholder="Mínimo 8 caracteres"
                         InputProps={{
                           startAdornment: (
                             <InputAdornment position="start">
