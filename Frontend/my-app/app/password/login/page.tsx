@@ -149,9 +149,12 @@ export default function LoginPage() {
         setSuccessMessage("¡Login exitoso! Redirigiendo...");
         setShowAlert(true);
         
-        // Redirigir al home después de un breve delay
         setTimeout(() => {
-          router.push('/');
+          if (response.userType === 'root') {
+            router.push('/panelroot');
+          } else {
+            router.push('/');
+          }
         }, 1500);
       }
       

@@ -25,6 +25,10 @@ import Avatar from "@mui/material/Avatar";
 import { AuthLayout } from "../../../src/components";
 import { apiService, type RegistrationData } from "../../../src/services/api";
 import LinearProgress from "@mui/material/LinearProgress";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import dayjs from "dayjs";
 
 // Función para validar nombres (solo letras, espacios, acentos y ñ)
 const nameRegex = /^[a-zA-ZÀ-ÿ\u00f1\u00d1\s]+$/;
@@ -231,6 +235,12 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
     },
   },
 }));
+
+// Componente personalizado para DatePicker que filtra props problemáticas
+const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) => {
+  const { sectionListRef, ...filteredProps } = props;
+  return <StyledTextField {...filteredProps} ref={ref} />;
+});
 
 const AnimatedButton = styled(Button)(({ theme }) => ({
   borderRadius: "12px",
@@ -804,25 +814,39 @@ export default function SignupForm() {
                   </Grid>
 
                   <Grid size={{ xs: 12, sm: 6 }} component="div">
-                    <StyledTextField
-                      fullWidth
-                      label="Fecha de Nacimiento"
-                      type="date"
-                      variant="outlined"
-                      {...form.register("birthDate")}
-                      error={!!form.formState.errors.birthDate}
-                      helperText={form.formState.errors.birthDate?.message}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
-                          </InputAdornment>
-                        ),
-                      }}
-                      InputLabelProps={{
-                        shrink: true,
-                      }}
-                    />
+                    <LocalizationProvider dateAdapter={AdapterDayjs}>
+                      <DatePicker
+                        label="Fecha de Nacimiento"
+                        value={form.watch("birthDate") ? dayjs(form.watch("birthDate")) : null}
+                        onChange={(newValue: dayjs.Dayjs | null) => {
+                          if (newValue) {
+                            form.setValue("birthDate", newValue.format("YYYY-MM-DD"));
+                          } else {
+                            form.setValue("birthDate", "");
+                          }
+                        }}
+                        maxDate={dayjs()}
+                        minDate={dayjs().subtract(100, "year")}
+                        slots={{
+                          textField: DatePickerTextField
+                        }}
+                        slotProps={{
+                          textField: {
+                            fullWidth: true,
+                            variant: "outlined" as const,
+                            error: !!form.formState.errors.birthDate,
+                            helperText: form.formState.errors.birthDate?.message,
+                            InputProps: {
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                                </InputAdornment>
+                              ),
+                            },
+                          },
+                        }}
+                      />
+                    </LocalizationProvider>
                   </Grid>
 
                   <Grid size={{ xs: 12, sm: 6 }} component="div">
