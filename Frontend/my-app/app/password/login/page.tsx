@@ -8,16 +8,12 @@ import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import Container from "@mui/material/Container";
-import Paper from "@mui/material/Paper";
 import InputAdornment from "@mui/material/InputAdornment";
 import IconButton from "@mui/material/IconButton";
-import Fade from "@mui/material/Fade";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
-import { AuthLayout, VuelaVuelaLogoAuth } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { useRouter } from "next/navigation";
@@ -30,26 +26,6 @@ const loginSchema = object({
 type LoginFormData = zodInfer<typeof loginSchema>;
 
 // Styled components for better visual appeal
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(5),
-  background: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "24px",
-  boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  position: "relative",
-  overflow: "hidden",
-  "&::before": {
-    content: '""',
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "4px",
-    background: "linear-gradient(90deg, #058ED0, #fbbf24, #058ED0)",
-  },
-}));
-
 const StyledTextField = styled(TextField)(({ theme }) => ({
   "& .MuiOutlinedInput-root": {
     backgroundColor: "rgba(248, 250, 252, 0.8)",
@@ -194,167 +170,255 @@ export default function LoginPage() {
   const isFormFilled = username?.trim().length > 0 && password?.trim().length > 0;
 
   return (
-    <AuthLayout currentPage="login">
-      {/* Main Content */}
-      <Container maxWidth="sm" sx={{ mt: 8, zIndex: 1 }}>
-        <Fade in timeout={1500}>
-          <StyledPaper elevation={0}>
-            {/* Logo Section */}
-            <Box
+    <>
+      <Box sx={{ 
+        display: 'flex', 
+        minHeight: '100vh',
+        width: '100%'
+      }}>
+        {/* Panel izquierdo - Imagen */}
+        <Box sx={{
+          flex: 1,
+          position: 'relative',
+          backgroundImage: 'url(/imagenlogin.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          display: { xs: 'none', md: 'flex' },
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          color: 'white',
+          '&::before': {
+            content: '""',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.4)',
+            zIndex: 1
+          }
+        }}>
+          <Box sx={{ 
+            position: 'relative', 
+            zIndex: 2, 
+            textAlign: 'center',
+            px: 4 
+          }}>
+            <Typography
+              variant="h2"
               sx={{
-                mb: 4,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 2,
+                fontWeight: 'bold',
+                mb: 3,
+                fontSize: '3rem',
+                textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
               }}
             >
-              <Typography
-                variant="body1"
+              Tu próxima aventura te espera
+            </Typography>
+            <Typography
+              variant="h6"
+              sx={{
+                fontSize: '1.2rem',
+                opacity: 0.9,
+                textShadow: '1px 1px 2px rgba(0,0,0,0.5)',
+                maxWidth: 400,
+                mx: 'auto',
+                lineHeight: 1.6
+              }}
+            >
+              Descubre destinos increíbles y vive experiencias únicas con VuelaVuela
+            </Typography>
+          </Box>
+        </Box>
+
+        {/* Panel derecho - Formulario */}
+        <Box sx={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: { xs: 3, md: 6 },
+          backgroundColor: '#f8fafc',
+          minHeight: '100vh'
+        }}>
+          {/* Logo y Header */}
+          <Box sx={{ 
+            width: '100%', 
+            maxWidth: 400, 
+            textAlign: 'center', 
+            mb: 4 
+          }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 3, gap: 2 }}>
+              <Box
+                component="img"
+                src="/vvicon.png"
+                alt="VuelaVuela"
                 sx={{
-                  color: "#64748b",
-                  textAlign: "center",
-                  fontSize: "1.1rem",
+                  height: 48,
+                  width: 'auto',
+                  maxWidth: 120,
+                }}
+              />
+              <Typography
+                variant="h3"
+                sx={{
+                  fontWeight: 'bold',
+                  color: '#1e3a8a',
+                  fontSize: { xs: '1.8rem', md: '2.2rem' },
+                  fontFamily: '"Roboto", "Arial", sans-serif',
+                  letterSpacing: '0.5px',
+                  textShadow: '0 1px 2px rgba(30, 58, 138, 0.1)',
                 }}
               >
-                Bienvenido de nuevo
+                VUELAVUELA
               </Typography>
             </Box>
-
-            {/* Login Form */}
-            <Box
-              component="form"
-              onSubmit={handleSubmit(onSubmit)}
+            <Typography
+              variant="body1"
               sx={{
-                width: "100%",
-                maxWidth: 400,
-                mx: "auto",
+                color: '#64748b',
+                fontSize: '1rem',
+                mb: 1
               }}
             >
-              <StyledTextField
-                fullWidth
-                label="Usuario"
-                variant="outlined"
-                margin="normal"
-                {...register("username")}
-                error={!!errors.username}
-                helperText={errors.username?.message}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="Person" sx={{ color: "#64748b" }} />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{ mb: 2 }}
-              />
+              Inicia sesión para continuar
+            </Typography>
+          </Box>
 
-              <StyledTextField
-                fullWidth
-                label="Contraseña"
-                type={showPassword ? "text" : "password"}
-                variant="outlined"
-                margin="normal"
-                {...register("password")}
-                error={!!errors.password}
-                helperText={errors.password?.message}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="Lock" sx={{ color: "#64748b" }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                        sx={{ color: "#64748b" }}
-                      >
-                        {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{ mb: 3 }}
-              />
+          {/* Formulario de Login */}
+          <Box
+            component="form"
+            onSubmit={handleSubmit(onSubmit)}
+            sx={{
+              width: "100%",
+              maxWidth: 400,
+            }}
+          >
+            <StyledTextField
+              fullWidth
+              label="Usuario"
+              variant="outlined"
+              margin="normal"
+              {...register("username")}
+              error={!!errors.username}
+              helperText={errors.username?.message}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Icon name="Person" sx={{ color: "#64748b" }} />
+                  </InputAdornment>
+                ),
+              }}
+              sx={{ mb: 2 }}
+            />
 
-              <AnimatedButton
-                type="submit"
-                fullWidth
-                variant="contained"
-                disabled={!isFormFilled || isLoading}
-                sx={{
-                  mb: 2,
-                }}
-              >
-                {isLoading ? (
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Box
-                      sx={{
-                        width: 20,
-                        height: 20,
-                        border: "2px solid transparent",
-                        borderTop: "2px solid white",
-                        borderRadius: "50%",
-                        animation: "spin 1s linear infinite",
-                      }}
-                    />
-                    Iniciando sesión...
-                  </Box>
-                ) : (
-                  "Iniciar sesión"
-                )}
-              </AnimatedButton>
+            <StyledTextField
+              fullWidth
+              label="Contraseña"
+              type={showPassword ? "text" : "password"}
+              variant="outlined"
+              margin="normal"
+              {...register("password")}
+              error={!!errors.password}
+              helperText={errors.password?.message}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Icon name="Lock" sx={{ color: "#64748b" }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() => setShowPassword(!showPassword)}
+                      edge="end"
+                      sx={{ color: "#64748b" }}
+                    >
+                      {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+              sx={{ mb: 3 }}
+            />
 
+            <AnimatedButton
+              type="submit"
+              fullWidth
+              variant="contained"
+              disabled={!isFormFilled || isLoading}
+              sx={{
+                mb: 2,
+              }}
+            >
+              {isLoading ? (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <Box
+                    sx={{
+                      width: 20,
+                      height: 20,
+                      border: "2px solid transparent",
+                      borderTop: "2px solid white",
+                      borderRadius: "50%",
+                      animation: "spin 1s linear infinite",
+                    }}
+                  />
+                  Iniciando sesión...
+                </Box>
+              ) : (
+                "Iniciar sesión"
+              )}
+            </AnimatedButton>
+
+            <Button
+              href="/password/forgot-password"
+              variant="text"
+              sx={{
+                display: "block",
+                width: "100%",
+                textAlign: "center",
+                color: "#64748b",
+                textTransform: "none",
+                fontSize: "0.875rem",
+                fontWeight: "400",
+                transition: "color 0.3s ease",
+                mb: 2,
+                "&:hover": {
+                  color: "#058ED0",
+                  backgroundColor: "rgba(5, 142, 208, 0.05)",
+                  textDecoration: "underline",
+                },
+              }}
+            >
+              ¿Olvidaste tu contraseña?
+            </Button>
+
+            <Box sx={{ textAlign: "center" }}>
+              <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
+                ¿No tienes cuenta?
+              </Typography>
               <Button
-                href="/password/forgot-password"
+                href="/password/signup"
                 variant="text"
                 sx={{
-                  display: "block",
-                  width: "100%",
-                  textAlign: "center",
-                  color: "#64748b",
+                  color: "#058ED0",
                   textTransform: "none",
-                  fontSize: "0.875rem",
-                  fontWeight: "400",
-                  transition: "color 0.3s ease",
-                  mb: 2,
+                  fontWeight: "600",
+                  fontSize: "0.9rem",
                   "&:hover": {
-                    color: "#058ED0",
                     backgroundColor: "rgba(5, 142, 208, 0.05)",
                     textDecoration: "underline",
                   },
                 }}
               >
-                ¿Olvidaste tu contraseña?
+                Crear cuenta nueva
               </Button>
-
-              <Box sx={{ textAlign: "center" }}>
-                <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
-                  ¿No tienes cuenta?
-                </Typography>
-                <Button
-                  href="/password/signup"
-                  variant="text"
-                  sx={{
-                    color: "#058ED0",
-                    textTransform: "none",
-                    fontWeight: "600",
-                    fontSize: "0.9rem",
-                    "&:hover": {
-                      backgroundColor: "rgba(5, 142, 208, 0.05)",
-                      textDecoration: "underline",
-                    },
-                  }}
-                >
-                  Crear cuenta nueva
-                </Button>
-              </Box>
             </Box>
-          </StyledPaper>
-        </Fade>
-      </Container>
+          </Box>
+        </Box>
+      </Box>
 
       {/* Success/Error Snackbar */}
       <Snackbar
@@ -371,6 +435,6 @@ export default function LoginPage() {
           {successMessage || errorMessage}
         </Alert>
       </Snackbar>
-    </AuthLayout>
+    </>
   );
 }
