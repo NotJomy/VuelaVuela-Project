@@ -887,20 +887,21 @@ function AdminSignupForm() {
                                 textField: DatePickerTextField
                               }}
                               slotProps={{
-                                textField: {
-                                  fullWidth: true,
-                                  variant: "outlined" as const,
-                                  error: !!form.formState.errors.birthDate,
-                                  helperText: form.formState.errors.birthDate?.message,
-                                  InputProps: {
-                                    startAdornment: (
-                                      <InputAdornment position="start">
-                                        <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
-                                      </InputAdornment>
-                                    ),
+                                  textField: {
+                                    fullWidth: true,
+                                    variant: "outlined" as const,
+                                    error: !!form.formState.errors.birthDate,
+                                    helperText: form.formState.errors.birthDate?.message,
+                                    InputProps: {
+                                      readOnly: true,
+                                      startAdornment: (
+                                        <InputAdornment position="start">
+                                          <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                                        </InputAdornment>
+                                      ),
+                                    },
                                   },
-                                },
-                              }}
+                                }}
                             />
                           </LocalizationProvider>
                         </Grid>
@@ -915,6 +916,15 @@ function AdminSignupForm() {
                             onChange={(e) => form.setValue("gender", e.target.value)}
                             error={!!form.formState.errors.gender}
                             helperText={form.formState.errors.gender?.message}
+                            SelectProps={{
+                              displayEmpty: true,
+                              renderValue: (selected) => {
+                                if (!selected) {
+                                  return <span style={{ color: "#9ca3af" }}>Seleccione su género</span>;
+                                }
+                                return selected as string;
+                              },
+                            }}
                             InputProps={{
                               startAdornment: (
                                 <InputAdornment position="start">
@@ -936,6 +946,7 @@ function AdminSignupForm() {
                             label="Correo Electrónico"
                             type="email"
                             variant="outlined"
+                            placeholder="Ingrese su correo electrónico"
                             {...form.register("email")}
                             error={!!form.formState.errors.email}
                             helperText={form.formState.errors.email?.message}
@@ -962,6 +973,7 @@ function AdminSignupForm() {
                             fullWidth
                             label="Usuario"
                             variant="outlined"
+                            placeholder="Ingrese su nombre de usuario"
                             {...form.register("username")}
                             error={!!form.formState.errors.username}
                             helperText={form.formState.errors.username?.message}

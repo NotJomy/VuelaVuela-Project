@@ -890,21 +890,22 @@ export default function SignupForm() {
                             slots={{
                               textField: DatePickerTextField
                             }}
-                            slotProps={{
-                              textField: {
-                                fullWidth: true,
-                                variant: "outlined" as const,
-                                error: !!form.formState.errors.birthDate,
-                                helperText: form.formState.errors.birthDate?.message,
-                                InputProps: {
-                                  startAdornment: (
-                                    <InputAdornment position="start">
-                                      <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
-                                    </InputAdornment>
-                                  ),
+                              slotProps={{
+                                textField: {
+                                  fullWidth: true,
+                                  variant: "outlined" as const,
+                                  error: !!form.formState.errors.birthDate,
+                                  helperText: form.formState.errors.birthDate?.message,
+                                  InputProps: {
+                                    readOnly: true,
+                                    startAdornment: (
+                                      <InputAdornment position="start">
+                                        <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                                      </InputAdornment>
+                                    ),
+                                  },
                                 },
-                              },
-                            }}
+                              }}
                           />
                         </LocalizationProvider>
                       </Grid>
@@ -919,6 +920,15 @@ export default function SignupForm() {
                           onChange={(e) => form.setValue("gender", e.target.value)}
                           error={!!form.formState.errors.gender}
                           helperText={form.formState.errors.gender?.message}
+                          SelectProps={{
+                            displayEmpty: true,
+                            renderValue: (selected) => {
+                              if (!selected) {
+                                return <span style={{ color: "#9ca3af" }}>Seleccione su género</span>;
+                              }
+                              return selected as string;
+                            },
+                          }}
                           InputProps={{
                             startAdornment: (
                               <InputAdornment position="start">
@@ -927,7 +937,6 @@ export default function SignupForm() {
                             ),
                           }}
                         >
-                          <MenuItem value="">Seleccione...</MenuItem>
                           <MenuItem value="Masculino">Masculino</MenuItem>
                           <MenuItem value="Femenino">Femenino</MenuItem>
                           <MenuItem value="Otro">Otro</MenuItem>
@@ -943,6 +952,7 @@ export default function SignupForm() {
                           {...form.register("email")}
                           error={!!form.formState.errors.email}
                           helperText={form.formState.errors.email?.message}
+                          placeholder="Ingrese su correo electrónico"
                           InputProps={{
                             startAdornment: (
                               <InputAdornment position="start">
@@ -969,6 +979,7 @@ export default function SignupForm() {
                           {...form.register("username")}
                           error={!!form.formState.errors.username}
                           helperText={form.formState.errors.username?.message}
+                          placeholder="Ingrese su nombre de usuario"
                           InputProps={{
                             startAdornment: (
                               <InputAdornment position="start">
