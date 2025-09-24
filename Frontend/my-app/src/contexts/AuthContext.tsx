@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 // Interfaz para usuario autenticado (puede ser root, admin o cliente)
 interface User {
@@ -40,10 +41,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  // Verificar si el token JWT está expirado
+  const isTokenExpired = (token: string): boolean => {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      
+      const decoded = JSON.parse(jsonPayload);
+      const currentTime = Math.floor(Date.now() / 1000);
+      
+      // Si no tiene exp, considerarlo válido (para tokens legacy)
+      if (!decoded.exp) {
+        return false;
+      }
+      
+      return decoded.exp < currentTime;
+    } catch (error) {
+      console.error('Error verificando expiración del JWT:', error);
+      return true; // Si hay error, considerarlo expirado por seguridad
+    }
+  };
 
   // Decodificar JWT token
   const decodeJWT = (token: string): User | null => {
     try {
+      // Verificar si el token está expirado
+      if (isTokenExpired(token)) {
+        console.log('🚫 Token expirado, cerrando sesión automáticamente');
+        logout();
+        return null;
+      }
+
       const base64Url = token.split('.')[1];
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
       const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
@@ -95,6 +128,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
   }, []);
+
+  // Verificar periódicamente la validez del token
+  useEffect(() => {
+    if (!token) return;
+
+    // Solo verificar tokens JWT reales (no los tokens estáticos como 'cliente_authenticated')
+    if (token.includes('.') && token.split('.').length === 3) {
+      const checkTokenValidity = () => {
+        if (isTokenExpired(token)) {
+          console.log('🚫 Token expirado detectado, cerrando sesión automáticamente');
+          logout();
+        }
+      };
+
+      // Verificar inmediatamente
+      checkTokenValidity();
+
+      // Verificar cada 5 minutos
+      const interval = setInterval(checkTokenValidity, 5 * 60 * 1000);
+
+      return () => clearInterval(interval);
+    }
+  }, [token]);
 
   const login = (loginData: any) => {
     try {
@@ -198,6 +254,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     localStorage.removeItem('vuelavuela_user');
     localStorage.removeItem('vuelavuela_token');
+    
+    // Redirigir al home
+    router.push('/');
   };
 
   // Computed properties para roles

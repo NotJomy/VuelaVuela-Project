@@ -141,6 +141,30 @@ export interface RegistrationData {
 }
 
 class ApiService {
+  // Verificar si el token JWT está expirado
+  private isTokenExpired(token: string): boolean {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      
+      const decoded = JSON.parse(jsonPayload);
+      const currentTime = Math.floor(Date.now() / 1000);
+      
+      // Si no tiene exp, considerarlo válido (para tokens legacy)
+      if (!decoded.exp) {
+        return false;
+      }
+      
+      return decoded.exp < currentTime;
+    } catch (error) {
+      console.error('Error verificando expiración del JWT:', error);
+      return true; // Si hay error, considerarlo expirado por seguridad
+    }
+  }
+
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
@@ -149,6 +173,22 @@ class ApiService {
 
     // Obtener token del localStorage si existe
     const token = localStorage.getItem('vuelavuela_token');
+    
+    // Verificar si el token está expirado antes de hacer la petición
+    if (token && token.includes('.') && token.split('.').length === 3) {
+      if (this.isTokenExpired(token)) {
+        console.log('🚫 Token expirado detectado en API call, limpiando localStorage');
+        localStorage.removeItem('vuelavuela_user');
+        localStorage.removeItem('vuelavuela_token');
+        
+        // Redirigir al home
+        if (typeof window !== 'undefined') {
+          window.location.href = '/';
+        }
+        
+        throw new Error('Sesión expirada. Por favor, inicia sesión nuevamente.');
+      }
+    }
     
     const config: RequestInit = {
       headers: {
@@ -166,20 +206,80 @@ class ApiService {
         let errorData;
         try {
           errorData = await response.json();
+          console.log('❌ Error response data:', errorData);
+          console.log('❌ Status code:', response.status);
+          console.log('❌ Endpoint:', endpoint);
         } catch (parseError) {
+          console.log('❌ No se pudo parsear error response');
           throw new Error(`Error de conexión: HTTP ${response.status}`);
         }
 
-        // Manejar errores específicos de autenticación
+        // Manejar errores específicos por código de estado
         if (response.status === 401) {
+          // Si es un error de token expirado o inválido en llamadas autenticadas
+          const token = localStorage.getItem('vuelavuela_token');
+          if (token && endpoint !== '/auth/login') {
+            console.log('🚫 Error 401 recibido en llamada autenticada, limpiando sesión');
+            localStorage.removeItem('vuelavuela_user');
+            localStorage.removeItem('vuelavuela_token');
+            
+            // Redirigir al home
+            if (typeof window !== 'undefined') {
+              window.location.href = '/';
+            }
+            
+            throw new Error('Sesión expirada. Por favor, inicia sesión nuevamente.');
+          }
+          
+          // Para el endpoint de login, manejar errores específicos
+          if (endpoint === '/auth/login') {
+            console.log('🔑 Error en login endpoint, analizando mensaje...');
+            // Revisar el mensaje específico del backend
+            const errorMessage = errorData.error || errorData.message || '';
+            console.log('🔑 Backend error message:', errorMessage);
+            
+            if (errorMessage.includes('Usuario no encontrado') || 
+                errorMessage.includes('usuario no existe') ||
+                errorMessage.includes('not found') ||
+                errorMessage.includes('No existe')) {
+              throw new Error('El usuario no existe');
+            } else if (errorMessage.includes('Contraseña incorrecta') || 
+                       errorMessage.includes('password') || 
+                       errorMessage.includes('contraseña') ||
+                       errorMessage.includes('Credenciales inválidas')) {
+              throw new Error('Contraseña incorrecta');
+            } else {
+              throw new Error('El usuario no existe');
+            }
+          }
+          
           throw new Error(errorData.error || 'Credenciales incorrectas');
         } else if (response.status === 404) {
+          if (endpoint === '/auth/login') {
+            throw new Error('El usuario no existe');
+          }
           throw new Error('Usuario no registrado');
         } else if (response.status === 500) {
+          if (endpoint === '/auth/login') {
+            throw new Error('El usuario no existe');
+          }
           throw new Error('Error del servidor. Intenta de nuevo.');
+        } else if (response.status === 400) {
+          // Errores de validación o datos incorrectos
+          const errorMessage = errorData.error || errorData.message || '';
+          if (endpoint === '/auth/login') {
+            throw new Error('El usuario no existe');
+          }
+          throw new Error(errorMessage || 'Datos inválidos');
         }
 
-        throw new Error(errorData.error || errorData.message || `Error ${response.status}`);
+        // Error genérico para otros códigos de estado - para login siempre decir que no existe
+        if (endpoint === '/auth/login') {
+          throw new Error('El usuario no existe');
+        }
+        
+        const errorMessage = errorData.error || errorData.message || `Error ${response.status}`;
+        throw new Error(errorMessage);
       }
 
       return await response.json();
@@ -203,21 +303,8 @@ class ApiService {
       console.log('✅ Login exitoso:', response);
       return response;
     } catch (error) {
-      console.error('❌ Error en login:', error);
-      
-      // Mejorar mensajes de error para casos específicos
-      if (error instanceof Error) {
-        if (error.message.includes('Credenciales inválidas')) {
-          throw new Error('Usuario o contraseña incorrectos');
-        } else if (error.message.includes('no registrado') || error.message.includes('not found')) {
-          throw new Error('Este usuario no está registrado');
-        } else if (error.message.includes('Cuenta desactivada')) {
-          throw new Error('Tu cuenta ha sido desactivada. Contacta soporte.');
-        } else if (error.message.includes('conexión') || error.message.includes('fetch')) {
-          throw new Error('Error de conexión. Verifica tu internet e intenta de nuevo.');
-        }
-      }
-      
+      console.error('❌ Error en login final:', error);
+      // Simplemente re-lanzar el error que ya fue procesado en request()
       throw error;
     }
   }
