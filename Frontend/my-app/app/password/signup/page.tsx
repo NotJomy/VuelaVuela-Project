@@ -159,8 +159,10 @@ if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
 }
 
 const today = new Date();
-const maxDate = today.toISOString().split('T')[0];
-const minDate = new Date(today.getFullYear() - 100, today.getMonth(), today.getDate()).toISOString().split('T')[0];
+// Fecha máxima: hace exactamente 18 años (para asegurar mayoría de edad)
+const maxDate = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate()).toISOString().split('T')[0];
+// Fecha mínima: 1 de enero de 1925
+const minDate = new Date(1925, 0, 1).toISOString().split('T')[0];
 
 const formSchema = object({
   profileImage: string().optional(),
@@ -177,10 +179,10 @@ const formSchema = object({
     (val: string) => {
       if (!val) return false;
       const date = new Date(val);
-      return date <= today && date >= new Date(minDate);
+      return date <= new Date(maxDate) && date >= new Date(minDate);
     },
     {
-      message: `Ingrese una fecha de nacimiento válida`
+      message: `Debe ser mayor de 18 años (nacido antes de ${new Date().getFullYear() - 18}) y posterior a 1925`
     }
   ),
   birthCountry: string().min(2, "Seleccione su país de nacimiento"),
@@ -1195,8 +1197,8 @@ export default function SignupForm() {
                                 form.setValue("birthDate", "");
                               }
                             }}
-                            maxDate={dayjs()}
-                            minDate={dayjs().subtract(100, "year")}
+                            maxDate={dayjs(maxDate)}
+                            minDate={dayjs(minDate)}
                             enableAccessibleFieldDOMStructure={false}
                             slots={{
                               textField: DatePickerTextField
@@ -1206,7 +1208,8 @@ export default function SignupForm() {
                                   fullWidth: true,
                                   variant: "outlined" as const,
                                   error: !!form.formState.errors.birthDate,
-                                  helperText: form.formState.errors.birthDate?.message,
+                                  helperText: form.formState.errors.birthDate?.message || "Seleccione una fecha usando el calendario (debe ser mayor de 18 años)",
+                                  placeholder: "Seleccione fecha de nacimiento",
                                   InputProps: {
                                     readOnly: true,
                                     startAdornment: (
