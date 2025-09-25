@@ -17,7 +17,6 @@ import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import { styled } from "@mui/material/styles";
 import { Icon } from "./";
-import { AuthLayout } from "./";
 import { apiService } from "../services/api";
 import { email, object, string, type infer as zodInfer } from "zod";
 
@@ -43,78 +42,118 @@ type StepTwoFormData = zodInfer<typeof stepTwoSchema>;
 type StepThreeFormData = zodInfer<typeof stepThreeSchema>;
 
 // Styled components
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(4),
-  background: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "24px",
-  boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  position: "relative",
-  overflow: "hidden",
-  "&::before": {
-    content: '""',
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "4px",
-    background: "linear-gradient(90deg, #dc2626, #fbbf24, #dc2626)",
-  },
-}));
+const MainContainer = styled(Box)({
+  minHeight: "100vh",
+  background: "linear-gradient(135deg, #5BC3EB 0%, #3B82F6 100%)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "20px",
+});
 
-const StyledTextField = styled(TextField)(({ theme }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: "rgba(248, 250, 252, 0.8)",
-    borderRadius: "12px",
-    transition: "all 0.3s ease",
-    "&:hover": {
-      backgroundColor: "rgba(248, 250, 252, 1)",
-      transform: "translateY(-1px)",
-      boxShadow: "0 4px 12px rgba(220, 38, 38, 0.15)",
-    },
-    "&.Mui-focused": {
-      backgroundColor: "white",
-      boxShadow: "0 6px 20px rgba(220, 38, 38, 0.25)",
-    },
-  },
-}));
-
-const AnimatedButton = styled(Button)(({ theme }) => ({
+const StyledPaper = styled(Paper)({
+  width: "100%",
+  maxWidth: "400px",
+  padding: "40px",
+  background: "white",
   borderRadius: "12px",
-  padding: "12px 32px",
+  boxShadow: "0 20px 60px rgba(0, 0, 0, 0.2)",
+  textAlign: "center",
+  position: "relative",
+});
+
+const ShieldIcon = styled(Box)({
+  width: "80px",
+  height: "80px",
+  backgroundColor: "#dc2626",
+  borderRadius: "16px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  margin: "0 auto 24px auto",
+  boxShadow: "0 8px 20px rgba(220, 38, 38, 0.3)",
+});
+
+const StyledTextField = styled(TextField)({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "#f8fafc",
+    borderRadius: "8px",
+    "& fieldset": {
+      border: "1px solid #e2e8f0",
+    },
+    "&:hover fieldset": {
+      border: "1px solid #cbd5e1",
+    },
+    "&.Mui-focused fieldset": {
+      border: "2px solid #dc2626",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: "#64748b",
+  },
+  "& .MuiInputLabel-root.Mui-focused": {
+    color: "#dc2626",
+  },
+});
+
+const SendButton = styled(Button)({
+  backgroundColor: "#f87171",
+  color: "white",
+  padding: "12px 40px",
+  borderRadius: "25px",
   textTransform: "none",
-  fontSize: "1.1rem",
+  fontSize: "16px",
   fontWeight: "600",
-  background: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
-  transition: "all 0.3s ease",
+  marginTop: "24px",
   "&:hover": {
-    background: "linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)",
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 25px rgba(220, 38, 38, 0.4)",
+    backgroundColor: "#ef4444",
   },
   "&:disabled": {
-    background: "linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)",
-    transform: "none",
-    boxShadow: "none",
+    backgroundColor: "#cbd5e1",
+    color: "#94a3b8",
   },
-}));
+});
 
 const StepIndicator = styled(Box, {
   shouldForwardProp: (prop) => prop !== 'active' && prop !== 'completed',
-})<{ active: boolean; completed: boolean }>(({ theme, active, completed }) => ({
-  width: 40,
-  height: 40,
+})<{ active: boolean; completed: boolean }>(({ active, completed }) => ({
+  width: 32,
+  height: 32,
   borderRadius: "50%",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
+  fontSize: "14px",
   fontWeight: "600",
-  transition: "all 0.3s ease",
   backgroundColor: completed ? "#10b981" : active ? "#dc2626" : "#e5e7eb",
   color: active || completed ? "white" : "#6b7280",
-  boxShadow: active || completed ? "0 4px 12px rgba(220, 38, 38, 0.4)" : "none",
+  position: "relative",
+  "&::after": {
+    content: '""',
+    position: "absolute",
+    right: "-20px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    width: "16px",
+    height: "2px",
+    backgroundColor: "#e5e7eb",
+    display: active || completed ? "none" : "block",
+  },
+  "&:last-child::after": {
+    display: "none",
+  },
 }));
+
+const BackButton = styled(Button)({
+  color: "#64748b",
+  textTransform: "none",
+  fontSize: "14px",
+  marginTop: "20px",
+  "&:hover": {
+    backgroundColor: "transparent",
+    textDecoration: "underline",
+  },
+});
 
 export default function PasswordRecoveryForm() {
   const [currentStep, setCurrentStep] = useState(1);
@@ -220,27 +259,43 @@ export default function PasswordRecoveryForm() {
       case 1:
         return (
           <Box component="form" onSubmit={stepOneForm.handleSubmit(onSubmitStepOne)}>
-            <Typography variant="h6" sx={{ mb: 3, textAlign: "center", color: "#374151" }}>
-              Ingresa tu correo electrónico
+            <Typography variant="h5" sx={{ mb: 1, fontWeight: "700", color: "#1f2937" }}>
+              Recuperar Contraseña
             </Typography>
-            <StyledTextField
-              fullWidth
-              label="Correo Electrónico"
-              type="email"
-              variant="outlined"
-              {...stepOneForm.register("email")}
-              error={!!stepOneForm.formState.errors.email}
-              helperText={stepOneForm.formState.errors.email?.message}
-              sx={{ mb: 3 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Icon name="Email" sx={{ color: "#64748b" }} />
-                  </InputAdornment>
-                ),
-              }}
-            />
-            <AnimatedButton
+            <Typography variant="body2" sx={{ mb: 4, color: "#6b7280" }}>
+              Sigue los pasos para restablecer tu contraseña
+            </Typography>
+            
+            <Typography variant="h6" sx={{ mb: 1, color: "#1f2937", textAlign: "left" }}>
+              Ingresa tu correo
+            </Typography>
+            <Typography variant="body2" sx={{ mb: 3, color: "#6b7280", textAlign: "left" }}>
+              Te enviaremos un código de verificación
+            </Typography>
+            
+            <Box sx={{ textAlign: "left", mb: 2 }}>
+              <Typography variant="body2" sx={{ color: "#374151", mb: 1 }}>
+                Correo electrónico
+              </Typography>
+              <StyledTextField
+                fullWidth
+                placeholder="ejemplo@correo.com"
+                type="email"
+                variant="outlined"
+                {...stepOneForm.register("email")}
+                error={!!stepOneForm.formState.errors.email}
+                helperText={stepOneForm.formState.errors.email?.message}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Email" sx={{ color: "#9ca3af" }} />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Box>
+            
+            <SendButton
               type="submit"
               fullWidth
               variant="contained"
@@ -248,22 +303,27 @@ export default function PasswordRecoveryForm() {
               startIcon={<Icon name="Send" />}
             >
               {isLoading ? "Enviando..." : "Enviar Código"}
-            </AnimatedButton>
+            </SendButton>
           </Box>
         );
 
       case 2:
         return (
           <Box component="form" onSubmit={stepTwoForm.handleSubmit(onSubmitStepTwo)}>
-            <Typography variant="h6" sx={{ mb: 2, textAlign: "center", color: "#374151" }}>
-              Ingresa el código de 6 dígitos
+            <Typography variant="h5" sx={{ mb: 1, fontWeight: "700", color: "#1f2937" }}>
+              Verificar Código
             </Typography>
-            <Typography variant="body2" sx={{ mb: 3, textAlign: "center", color: "#64748b" }}>
+            <Typography variant="body2" sx={{ mb: 4, color: "#6b7280" }}>
+              Ingresa el código de 6 dígitos enviado a tu correo
+            </Typography>
+            
+            <Typography variant="body2" sx={{ mb: 3, color: "#6b7280" }}>
               Enviado a: {email}
             </Typography>
+            
             <StyledTextField
               fullWidth
-              label="Código de Seguridad"
+              label="Código de Verificación"
               variant="outlined"
               {...stepTwoForm.register("code")}
               error={!!stepTwoForm.formState.errors.code}
@@ -273,93 +333,88 @@ export default function PasswordRecoveryForm() {
                 maxLength: 6,
                 style: { textAlign: "center", fontSize: "1.5rem", letterSpacing: "0.5rem" },
               }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Icon name="Security" sx={{ color: "#64748b" }} />
-                  </InputAdornment>
-                ),
-              }}
             />
-            <AnimatedButton
+            
+            <SendButton
               type="submit"
               fullWidth
               variant="contained"
               disabled={!stepTwoForm.formState.isValid || isLoading}
-              startIcon={<Icon name="VerifiedUser" />}
             >
               {isLoading ? "Verificando..." : "Verificar Código"}
-            </AnimatedButton>
+            </SendButton>
           </Box>
         );
 
       case 3:
         return (
           <Box component="form" onSubmit={stepThreeForm.handleSubmit(onSubmitStepThree)}>
-            <Typography variant="h6" sx={{ mb: 3, textAlign: "center", color: "#374151" }}>
-              Crear nueva contraseña
+            <Typography variant="h5" sx={{ mb: 1, fontWeight: "700", color: "#1f2937" }}>
+              Nueva Contraseña
             </Typography>
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12 }}>
-                <StyledTextField
-                  fullWidth
-                  label="Nueva Contraseña"
-                  type={showPassword ? "text" : "password"}
-                  variant="outlined"
-                  {...stepThreeForm.register("newPassword")}
-                  error={!!stepThreeForm.formState.errors.newPassword}
-                  helperText={stepThreeForm.formState.errors.newPassword?.message}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Lock" sx={{ color: "#64748b" }} />
-                      </InputAdornment>
-                    ),
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton onClick={() => setShowPassword(!showPassword)}>
-                          {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <StyledTextField
-                  fullWidth
-                  label="Confirmar Contraseña"
-                  type={showConfirmPassword ? "text" : "password"}
-                  variant="outlined"
-                  {...stepThreeForm.register("confirmPassword")}
-                  error={!!stepThreeForm.formState.errors.confirmPassword}
-                  helperText={stepThreeForm.formState.errors.confirmPassword?.message}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Lock" sx={{ color: "#64748b" }} />
-                      </InputAdornment>
-                    ),
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
-                          {showConfirmPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Grid>
-            </Grid>
-            <AnimatedButton
+            <Typography variant="body2" sx={{ mb: 4, color: "#6b7280" }}>
+              Crea una nueva contraseña segura
+            </Typography>
+            
+            <Box sx={{ mb: 2 }}>
+              <StyledTextField
+                fullWidth
+                label="Nueva Contraseña"
+                type={showPassword ? "text" : "password"}
+                variant="outlined"
+                {...stepThreeForm.register("newPassword")}
+                error={!!stepThreeForm.formState.errors.newPassword}
+                helperText={stepThreeForm.formState.errors.newPassword?.message}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Lock" sx={{ color: "#9ca3af" }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+                sx={{ mb: 2 }}
+              />
+              
+              <StyledTextField
+                fullWidth
+                label="Confirmar Contraseña"
+                type={showConfirmPassword ? "text" : "password"}
+                variant="outlined"
+                {...stepThreeForm.register("confirmPassword")}
+                error={!!stepThreeForm.formState.errors.confirmPassword}
+                helperText={stepThreeForm.formState.errors.confirmPassword?.message}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Lock" sx={{ color: "#9ca3af" }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
+                        {showConfirmPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Box>
+            
+            <SendButton
               type="submit"
               fullWidth
               variant="contained"
               disabled={!stepThreeForm.formState.isValid || isLoading}
-              sx={{ mt: 3 }}
             >
               {isLoading ? "Actualizando..." : "Actualizar Contraseña"}
-            </AnimatedButton>
+            </SendButton>
           </Box>
         );
 
@@ -369,50 +424,38 @@ export default function PasswordRecoveryForm() {
   };
 
   return (
-    <AuthLayout currentPage="forgot-password">
-      <Container maxWidth="sm" sx={{ mt: 8, zIndex: 1 }}>
-        <Fade in timeout={1500}>
-          <StyledPaper elevation={0}>
-            {/* Header */}
-            <Box sx={{ mb: 4, textAlign: "center" }}>
-              <Icon name="Security" sx={{ fontSize: 60, color: "#dc2626", mb: 2 }} />
-              <Typography variant="h4" sx={{ mb: 1, fontWeight: "bold" }}>
-                Recuperar Contraseña
-              </Typography>
-              <Typography variant="body1" sx={{ color: "#64748b" }}>
-                Sigue los pasos para restablecer tu contraseña
-              </Typography>
-            </Box>
+    <MainContainer>
+      <Fade in timeout={1000}>
+        <StyledPaper elevation={0}>
+          {/* Shield Icon */}
+          <ShieldIcon>
+            <Icon name="Security" sx={{ fontSize: 40, color: "white" }} />
+          </ShieldIcon>
 
-            {/* Step Indicator */}
-            <Box sx={{ display: "flex", justifyContent: "center", mb: 4, gap: 2 }}>
-              {[1, 2, 3].map((step) => (
-                <StepIndicator
-                  key={step}
-                  active={currentStep === step}
-                  completed={currentStep > step}
-                >
-                  {step}
-                </StepIndicator>
-              ))}
-            </Box>
-
-            {/* Step Content */}
-            {getStepContent()}
-
-            {/* Back to Login */}
-            <Box sx={{ mt: 3, textAlign: "center" }}>
-              <Button
-                variant="text"
-                onClick={() => (window.location.href = "/password/login")}
-                sx={{ color: "#64748b" }}
+          {/* Step Indicators */}
+          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", mb: 4, gap: 1 }}>
+            {[1, 2, 3].map((step) => (
+              <StepIndicator
+                key={step}
+                active={currentStep === step}
+                completed={currentStep > step}
               >
-                ← Volver al Login
-              </Button>
-            </Box>
-          </StyledPaper>
-        </Fade>
-      </Container>
+                {step}
+              </StepIndicator>
+            ))}
+          </Box>
+
+          {/* Step Content */}
+          {getStepContent()}
+
+          {/* Back to Login */}
+          <BackButton
+            onClick={() => (window.location.href = "/password/login")}
+          >
+            ← Volver al login
+          </BackButton>
+        </StyledPaper>
+      </Fade>
 
       {/* Alert Snackbar */}
       <Snackbar
@@ -429,6 +472,20 @@ export default function PasswordRecoveryForm() {
           {successMessage || errorMessage}
         </Alert>
       </Snackbar>
-    </AuthLayout>
+
+      {/* Help Link */}
+      <Box sx={{ 
+        position: "fixed", 
+        bottom: 20, 
+        left: "50%", 
+        transform: "translateX(-50%)",
+        textAlign: "center"
+      }}>
+        <Typography variant="body2" sx={{ color: "white" }}>
+          ¿Necesitas <Typography component="span" sx={{ textDecoration: "underline", cursor: "pointer" }}>ayuda?</Typography>{" "}
+          <Typography component="span" sx={{ textDecoration: "underline", cursor: "pointer", fontWeight: "600" }}>Contacta soporte</Typography>
+        </Typography>
+      </Box>
+    </MainContainer>
   );
 }
