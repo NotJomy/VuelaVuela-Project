@@ -39,6 +39,15 @@ import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import SecurityIcon from '@mui/icons-material/Security';
 import SendIcon from '@mui/icons-material/Send';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import EditIcon from '@mui/icons-material/Edit';
+import SaveIcon from '@mui/icons-material/Save';
+import DownloadIcon from '@mui/icons-material/Download';
+import CloseIcon from '@mui/icons-material/Close';
+import KeyIcon from '@mui/icons-material/Key';
+import CameraAltIcon from '@mui/icons-material/CameraAlt';
+import GroupIcon from '@mui/icons-material/Group';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -76,7 +85,21 @@ export type IconName =
   | 'PhotoCamera'
   | 'Security'
   | 'Send'
-  | 'VerifiedUser';
+  | 'VerifiedUser'
+  | 'ArrowLeft'
+  | 'ArrowRight'
+  | 'Edit'
+  | 'Save'
+  | 'Download'
+  | 'X'
+  | 'Key'
+  | 'Camera'
+  | 'Users'
+  | 'Calendar'
+  | 'Plane'
+  | 'User'
+  | 'Eye'
+  | 'EyeOff';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -115,6 +138,20 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   Security: SecurityIcon,
   Send: SendIcon,
   VerifiedUser: VerifiedUserIcon,
+  ArrowLeft: ArrowBackIcon,
+  ArrowRight: ArrowForwardIcon,
+  Edit: EditIcon,
+  Save: SaveIcon,
+  Download: DownloadIcon,
+  X: CloseIcon,
+  Key: KeyIcon,
+  Camera: CameraAltIcon,
+  Users: GroupIcon,
+  Calendar: CalendarTodayIcon,
+  Plane: FlightIcon,
+  User: PersonIcon,
+  Eye: VisibilityIcon,
+  EyeOff: VisibilityOffIcon,
 };
 
 // Props del componente Icon

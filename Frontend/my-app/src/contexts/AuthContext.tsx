@@ -9,6 +9,9 @@ interface User {
   usuario: string;
   rol: 'root' | 'admin' | 'cliente';
   tabla: 'root' | 'administrador' | 'cliente';
+  // IDs específicos para compatibilidad
+  idcliente?: number;
+  idadmin?: number;
   // Datos adicionales del cliente cuando está disponible
   nombre?: string;
   apellido?: string;
@@ -21,6 +24,7 @@ interface User {
   estado?: string;
   ciudad?: string;
   activo?: boolean;
+  imagen?: string | null;
 }
 
 interface AuthContextType {
@@ -176,6 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.log('👤 Login de cliente');
         userData = {
           id: loginData.idcliente,
+          idcliente: loginData.idcliente, // Para compatibilidad
           usuario: loginData.usuario,
           rol: 'cliente',
           tabla: 'cliente',
@@ -189,7 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           direccionFacturacion: loginData.direccionFacturacion,
           estado: loginData.estado,
           ciudad: loginData.ciudad,
-          activo: loginData.activo
+          activo: loginData.activo,
+          imagen: loginData.imagen
         };
         setToken('cliente_authenticated');
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
@@ -199,6 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.log('👨‍💼 Login de administrador');
         userData = {
           id: loginData.idadmin,
+          idadmin: loginData.idadmin, // Para compatibilidad
           usuario: loginData.usuario,
           rol: 'admin',
           tabla: 'administrador',
@@ -212,7 +219,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           direccionFacturacion: loginData.direccionFacturacion,
           estado: loginData.estado,
           ciudad: loginData.ciudad,
-          activo: loginData.activo
+          activo: loginData.activo,
+          imagen: loginData.imagen
         };
         setToken('admin_authenticated');
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));

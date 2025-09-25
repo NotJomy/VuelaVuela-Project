@@ -7,6 +7,7 @@ import {
   getAdminById,
   updateAdmin,
   deleteAdmin,
+  changeAdminPassword,
 } from "../controllers/admin_controller.js";
 
 const router = express.Router();
@@ -26,5 +27,8 @@ router.put("/:id", upload.single("imagen"), verifyToken, requireRoot, updateAdmi
 
 // Eliminar - SOLO ROOT
 router.delete("/:id", verifyToken, requireRoot, deleteAdmin);
+
+// Cambiar contraseña - ROOT y ADMIN (pueden cambiar su propia contraseña)
+router.put("/:id/change-password", verifyToken, requireAdminOrRoot, changeAdminPassword);
 
 export default router;

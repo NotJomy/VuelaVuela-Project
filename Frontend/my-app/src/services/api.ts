@@ -820,6 +820,254 @@ class ApiService {
     }
   }
 
+  // Actualizar cliente
+  async updateCliente(id: number, clienteData: Partial<Client>): Promise<Client> {
+    console.log('📝 === API: Actualizando cliente ===');
+    console.log('📊 Datos recibidos:', clienteData);
+    
+    try {
+      // Campos que son integers en la BD y NO deben enviarse si están undefined
+      const integerFields = ['cedula', 'idcliente'];
+      
+      // Campos que no se deben editar (son de solo lectura o se manejan por separado)
+      const readOnlyFields = ['idcliente', 'activo', 'fechaCreacion'];
+      
+      // Crear FormData para enviar datos incluyendo imagen
+      const formData = new FormData();
+      
+      // Agregar todos los campos al FormData
+      Object.entries(clienteData).forEach(([key, value]) => {
+        console.log(`🔍 Procesando campo ${key}:`, value, typeof value);
+        
+        // Omitir campos de solo lectura
+        if (readOnlyFields.includes(key)) {
+          console.log(`🚫 Campo ${key} omitido (solo lectura)`);
+          return;
+        }
+        
+        if (value !== undefined && value !== null && value !== '') {
+          // Si es imagen en base64, convertir a Blob
+          if (key === 'imagen' && typeof value === 'string' && value.startsWith('data:')) {
+            const base64Data = value.split(',')[1];
+            const mimeType = value.split(',')[0].split(':')[1].split(';')[0];
+            const bytes = atob(base64Data);
+            const array = new Uint8Array(bytes.length);
+            for (let i = 0; i < bytes.length; i++) {
+              array[i] = bytes.charCodeAt(i);
+            }
+            const blob = new Blob([array], { type: mimeType });
+            formData.append(key, blob, 'image.jpg');
+            console.log(`✅ Imagen agregada como blob para campo ${key}`);
+          } else if (key !== 'imagen') {
+            // Validar campos de nombres y apellidos
+            if ((key === 'nombre' || key === 'apellido') && typeof value === 'string') {
+              const namePattern = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
+              if (!namePattern.test(value)) {
+                throw new Error(`${key === 'nombre' ? 'El nombre' : 'El apellido'} solo puede contener letras y espacios`);
+              }
+            }
+            
+            // Para campos integer, validar que sean números válidos
+            if (integerFields.includes(key)) {
+              const numValue = Number(value);
+              if (isNaN(numValue) || !isFinite(numValue)) {
+                console.log(`⚠️ Campo integer ${key} omitido (valor inválido):`, value);
+                return;
+              }
+              formData.append(key, String(numValue));
+              console.log(`✅ Campo integer ${key} agregado:`, numValue);
+            } else {
+              // Para otros campos, convertir a string solo si no es undefined/null/empty
+              const stringValue = String(value).trim();
+              if (stringValue !== 'undefined' && stringValue !== 'null' && stringValue !== '') {
+                formData.append(key, stringValue);
+                console.log(`✅ Campo ${key} agregado:`, stringValue);
+              }
+            }
+          }
+        } else {
+          console.log(`⚠️ Campo ${key} omitido (undefined/null/empty):`, value);
+        }
+      });
+
+      // Debug: Ver qué contiene el FormData
+      console.log('📦 === FormData contents ===');
+      for (const [key, value] of formData.entries()) {
+        console.log(`📦 ${key}:`, value, typeof value);
+      }
+      console.log('📦 === End FormData contents ===');
+
+      const url = `${API_BASE_URL}/clientes/${id}`;
+      const token = localStorage.getItem('vuelavuela_token');
+      
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          ...(token && { 'Authorization': `Bearer ${token}` }),
+          // No establecer Content-Type para FormData, fetch lo hace automáticamente
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        let errorData;
+        try {
+          errorData = await response.json();
+          console.log('❌ Error response data:', errorData);
+        } catch (parseError) {
+          throw new Error(`Error de conexión: HTTP ${response.status}`);
+        }
+        throw new Error(errorData.error || errorData.message || `Error del servidor: HTTP ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Cliente actualizado:', result);
+      return result as Client;
+    } catch (error) {
+      console.error('❌ Error actualizando cliente:', error);
+      throw error;
+    }
+  }
+
+  // Actualizar admin
+  async updateAdmin(id: number, adminData: Partial<Admin>): Promise<Admin> {
+    console.log('📝 === API: Actualizando admin ===');
+    console.log('📊 Datos recibidos:', adminData);
+    
+    try {
+      // Crear FormData para enviar datos incluyendo imagen
+      const formData = new FormData();
+      
+      // Agregar todos los campos al FormData
+      Object.entries(adminData).forEach(([key, value]) => {
+        console.log(`🔍 Procesando campo ${key}:`, value, typeof value);
+        
+        if (value !== undefined && value !== null && value !== '') {
+          // Si es imagen en base64, convertir a Blob
+          if (key === 'imagen' && typeof value === 'string' && value.startsWith('data:')) {
+            const base64Data = value.split(',')[1];
+            const mimeType = value.split(',')[0].split(':')[1].split(';')[0];
+            const bytes = atob(base64Data);
+            const array = new Uint8Array(bytes.length);
+            for (let i = 0; i < bytes.length; i++) {
+              array[i] = bytes.charCodeAt(i);
+            }
+            const blob = new Blob([array], { type: mimeType });
+            formData.append(key, blob, 'image.jpg');
+            console.log(`✅ Imagen agregada como blob para campo ${key}`);
+          } else if (key !== 'imagen') {
+            // Validar campos de nombres y apellidos
+            if ((key === 'nombre' || key === 'apellido') && typeof value === 'string') {
+              const namePattern = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
+              if (!namePattern.test(value)) {
+                throw new Error(`${key === 'nombre' ? 'El nombre' : 'El apellido'} solo puede contener letras y espacios`);
+              }
+            }
+            
+            // Para otros campos, convertir a string solo si no es undefined/null/empty
+            const stringValue = String(value).trim();
+            if (stringValue !== 'undefined' && stringValue !== 'null' && stringValue !== '') {
+              formData.append(key, stringValue);
+              console.log(`✅ Campo ${key} agregado:`, stringValue);
+            }
+          }
+        } else {
+          console.log(`⚠️ Campo ${key} omitido (undefined/null/empty):`, value);
+        }
+      });
+
+      const url = `${API_BASE_URL}/admins/${id}`;
+      const token = localStorage.getItem('vuelavuela_token');
+      
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          ...(token && { 'Authorization': `Bearer ${token}` }),
+          // No establecer Content-Type para FormData, fetch lo hace automáticamente
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        let errorData;
+        try {
+          errorData = await response.json();
+          console.log('❌ Error response data:', errorData);
+        } catch (parseError) {
+          throw new Error(`Error de conexión: HTTP ${response.status}`);
+        }
+        throw new Error(errorData.error || errorData.message || `Error del servidor: HTTP ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('✅ Admin actualizado:', result);
+      return result as Admin;
+    } catch (error) {
+      console.error('❌ Error actualizando admin:', error);
+      throw error;
+    }
+  }
+
+  // Cambiar contraseña de cliente
+  async changeClientePassword(id: number, newPassword: string): Promise<void> {
+    console.log('🔐 === API: Cambiando contraseña de cliente ===');
+    console.log('🔍 ID recibido:', id, typeof id);
+    console.log('🔍 Nueva contraseña recibida:', newPassword ? '[CONTRASEÑA PROPORCIONADA]' : '[CONTRASEÑA VACÍA]');
+    
+    // Validar que el ID sea un número válido
+    if (!id || isNaN(id) || !isFinite(id)) {
+      throw new Error(`ID de cliente inválido: ${id}`);
+    }
+    
+    if (!newPassword || newPassword.trim() === '') {
+      throw new Error('Nueva contraseña es requerida');
+    }
+    
+    try {
+      const url = `/clientes/${id}/change-password`;
+      console.log('🔍 URL construida:', url);
+      
+      await this.request(url, {
+        method: 'PUT',
+        body: JSON.stringify({ contrasena: newPassword })
+      });
+      console.log('✅ Contraseña de cliente cambiada');
+    } catch (error) {
+      console.error('❌ Error cambiando contraseña de cliente:', error);
+      throw error;
+    }
+  }
+
+  // Cambiar contraseña de admin
+  async changeAdminPassword(id: number, newPassword: string): Promise<void> {
+    console.log('🔐 === API: Cambiando contraseña de admin ===');
+    console.log('🔍 ID recibido:', id, typeof id);
+    console.log('🔍 Nueva contraseña recibida:', newPassword ? '[CONTRASEÑA PROPORCIONADA]' : '[CONTRASEÑA VACÍA]');
+    
+    // Validar que el ID sea un número válido
+    if (!id || isNaN(id) || !isFinite(id)) {
+      throw new Error(`ID de admin inválido: ${id}`);
+    }
+    
+    if (!newPassword || newPassword.trim() === '') {
+      throw new Error('Nueva contraseña es requerida');
+    }
+    
+    try {
+      const url = `/admins/${id}/change-password`;
+      console.log('🔍 URL construida:', url);
+      
+      await this.request(url, {
+        method: 'PUT',
+        body: JSON.stringify({ contrasena: newPassword })
+      });
+      console.log('✅ Contraseña de admin cambiada');
+    } catch (error) {
+      console.error('❌ Error cambiando contraseña de admin:', error);
+      throw error;
+    }
+  }
+
 }
 
 export const apiService = new ApiService();

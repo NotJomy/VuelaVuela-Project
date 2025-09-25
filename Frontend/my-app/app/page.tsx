@@ -473,6 +473,11 @@ export default function Home() {
     setProfileMenuAnchor(null);
   };
 
+  const handleProfileClick = () => {
+    router.push('/profile');
+    handleProfileMenuClose();
+  };
+
   const handleLogout = () => {
     logout();
     handleProfileMenuClose();
@@ -868,7 +873,7 @@ export default function Home() {
                 /* Menu Items */
                 <MenuItem 
                   key="profile-item"
-                  onClick={handleProfileMenuClose}
+                  onClick={handleProfileClick}
                   sx={{
                     py: 1.5,
                     "&:hover": {
@@ -1141,6 +1146,7 @@ export default function Home() {
                       <Button
                         variant="outlined"
                         startIcon={<Icon name="AccountCircle" />}
+                        onClick={handleProfileClick}
                         sx={{
                           borderColor: "white",
                           color: "white",

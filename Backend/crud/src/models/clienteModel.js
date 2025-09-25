@@ -92,50 +92,80 @@ export const getClienteById = async (id) => {
   return result.rows[0];
 };
 
-// Actualizar cliente
+// Actualizar cliente (parcial - solo campos proporcionados)
 export const updateCliente = async (id, cliente) => {
-  const {
-    cedula,
-    usuario,
-    nombre,
-    apellido,
-    correo,
-    fechaNacimiento,
-    genero,
-    direccionFacturacion,
-    pais,
-    estado,
-    ciudad,
-    imagen,
-  } = cliente;
+  console.log("🔄 === MODELO: updateCliente iniciado ===");
+  console.log("🆔 ID del cliente:", id);
+  console.log("📦 Datos recibidos para actualizar:", cliente);
 
-  const result = await pool.query(
-    `UPDATE Cliente
-     SET cedula=$1, usuario=$2, nombre=$3, apellido=$4, correo=$5, fechaNacimiento=$6, genero=$7,
-         direccionFacturacion=$8, pais=$9, estado=$10, ciudad=$11, imagen=$12
-     WHERE idCliente=$13 RETURNING *`,
-    [
-      cedula,
-      usuario,
-      nombre,
-      apellido,
-      correo,
-      fechaNacimiento,
-      genero,
-      direccionFacturacion,
-      pais,
-      estado,
-      ciudad,
-      imagen,
-      id,
-    ]
-  );
+  // Construir dinámicamente la query solo con los campos proporcionados
+  const fields = [];
+  const values = [];
+  let paramIndex = 1;
 
+  // Mapeo de campos permitidos para actualización
+  const allowedFields = {
+    cedula: 'cedula',
+    usuario: 'usuario', 
+    nombre: 'nombre',
+    apellido: 'apellido',
+    correo: 'correo',
+    fechaNacimiento: 'fechaNacimiento',
+    genero: 'genero',
+    direccionFacturacion: 'direccionFacturacion',
+    pais: 'pais',
+    estado: 'estado',
+    ciudad: 'ciudad',
+    imagen: 'imagen'
+  };
+
+  // Solo agregar campos que están presentes en el objeto cliente
+  for (const [key, dbColumn] of Object.entries(allowedFields)) {
+    if (cliente.hasOwnProperty(key) && cliente[key] !== undefined) {
+      fields.push(`${dbColumn}=$${paramIndex}`);
+      values.push(cliente[key]);
+      paramIndex++;
+      console.log(`✅ Campo ${key} será actualizado:`, cliente[key]);
+    } else {
+      console.log(`⚠️ Campo ${key} omitido (no proporcionado)`);
+    }
+  }
+
+  if (fields.length === 0) {
+    console.log("❌ No hay campos para actualizar");
+    throw new Error("No hay campos para actualizar");
+  }
+
+  // Agregar el ID al final
+  values.push(id);
+  
+  const query = `UPDATE Cliente SET ${fields.join(', ')} WHERE idCliente=$${paramIndex} RETURNING *`;
+  
+  console.log("🔍 Query construida:", query);
+  console.log("🔍 Valores:", values);
+
+  const result = await pool.query(query, values);
+
+  if (result.rows.length === 0) {
+    console.log("❌ Cliente no encontrado para actualizar");
+    return null;
+  }
+
+  console.log("✅ Cliente actualizado exitosamente");
   return result.rows[0];
 };
 
 // Eliminar cliente
 export const deleteCliente = async (id) => {
   const result = await pool.query("DELETE FROM Cliente WHERE idCliente=$1 RETURNING *", [id]);
+  return result.rows[0];
+};
+
+// Actualizar solo la contraseña del cliente
+export const updateClientePassword = async (id, hashedPassword) => {
+  const result = await pool.query(
+    "UPDATE Cliente SET contrasena=$1 WHERE idCliente=$2 RETURNING *",
+    [hashedPassword, id]
+  );
   return result.rows[0];
 };

@@ -82,50 +82,80 @@ export const getAdminByUsuario = async (usuario) => {
   }
 };
 
-// Actualizar
+// Actualizar admin (parcial - solo campos proporcionados)
 export const updateAdmin = async (id, admin) => {
-  const {
-    cedula,
-    usuario,
-    nombre,
-    apellido,
-    correo,
-    fechaNacimiento,
-    genero,
-    direccionFacturacion,
-    pais,
-    estado,
-    ciudad,
-    imagen,
-  } = admin;
+  console.log("🔄 === MODELO: updateAdmin iniciado ===");
+  console.log("🆔 ID del admin:", id);
+  console.log("📦 Datos recibidos para actualizar:", admin);
 
-  const result = await pool.query(
-    `UPDATE Administrador
-     SET cedula=$1, usuario=$2, nombre=$3, apellido=$4, correo=$5, fechaNacimiento=$6, genero=$7,
-         direccionFacturacion=$8, pais=$9, estado=$10, ciudad=$11, imagen=$12
-     WHERE idAdmin=$13 RETURNING *`,
-    [
-      cedula,
-      usuario,
-      nombre,
-      apellido,
-      correo,
-      fechaNacimiento,
-      genero,
-      direccionFacturacion,
-      pais,
-      estado,
-      ciudad,
-      imagen,
-      id,
-    ]
-  );
+  // Construir dinámicamente la query solo con los campos proporcionados
+  const fields = [];
+  const values = [];
+  let paramIndex = 1;
 
+  // Mapeo de campos permitidos para actualización
+  const allowedFields = {
+    cedula: 'cedula',
+    usuario: 'usuario', 
+    nombre: 'nombre',
+    apellido: 'apellido',
+    correo: 'correo',
+    fechaNacimiento: 'fechaNacimiento',
+    genero: 'genero',
+    direccionFacturacion: 'direccionFacturacion',
+    pais: 'pais',
+    estado: 'estado',
+    ciudad: 'ciudad',
+    imagen: 'imagen'
+  };
+
+  // Solo agregar campos que están presentes en el objeto admin
+  for (const [key, dbColumn] of Object.entries(allowedFields)) {
+    if (admin.hasOwnProperty(key) && admin[key] !== undefined) {
+      fields.push(`${dbColumn}=$${paramIndex}`);
+      values.push(admin[key]);
+      paramIndex++;
+      console.log(`✅ Campo ${key} será actualizado:`, admin[key]);
+    } else {
+      console.log(`⚠️ Campo ${key} omitido (no proporcionado)`);
+    }
+  }
+
+  if (fields.length === 0) {
+    console.log("❌ No hay campos para actualizar");
+    throw new Error("No hay campos para actualizar");
+  }
+
+  // Agregar el ID al final
+  values.push(id);
+  
+  const query = `UPDATE Administrador SET ${fields.join(', ')} WHERE idAdmin=$${paramIndex} RETURNING *`;
+  
+  console.log("🔍 Query construida:", query);
+  console.log("🔍 Valores:", values);
+
+  const result = await pool.query(query, values);
+
+  if (result.rows.length === 0) {
+    console.log("❌ Admin no encontrado para actualizar");
+    return null;
+  }
+
+  console.log("✅ Admin actualizado exitosamente");
   return result.rows[0];
 };
 
 // Eliminar
 export const deleteAdmin = async (id) => {
   const result = await pool.query("DELETE FROM Administrador WHERE idAdmin=$1 RETURNING *", [id]);
+  return result.rows[0];
+};
+
+// Actualizar solo la contraseña del admin
+export const updateAdminPassword = async (id, hashedPassword) => {
+  const result = await pool.query(
+    "UPDATE Administrador SET contrasena=$1 WHERE idAdmin=$2 RETURNING *",
+    [hashedPassword, id]
+  );
   return result.rows[0];
 };

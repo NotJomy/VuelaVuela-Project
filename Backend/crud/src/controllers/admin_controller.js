@@ -131,3 +131,32 @@ export const deleteAdmin = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
+// Cambiar contraseña
+export const changeAdminPassword = async (req, res) => {
+  try {
+    console.log("🔐 === CONTROLADOR: changeAdminPassword iniciado ===");
+    const { id } = req.params;
+    const { contrasena } = req.body;
+
+    if (!contrasena) {
+      return res.status(400).json({ error: "Nueva contraseña es requerida" });
+    }
+
+    // Hashear la nueva contraseña
+    const hashedPassword = await bcrypt.hash(contrasena, 12);
+    
+    // Actualizar solo la contraseña
+    const admin = await AdminModel.updateAdminPassword(id, hashedPassword);
+    
+    if (!admin) {
+      return res.status(404).json({ error: "Admin no encontrado" });
+    }
+
+    console.log("✅ Contraseña actualizada exitosamente para admin:", id);
+    res.json({ message: "Contraseña actualizada exitosamente" });
+  } catch (error) {
+    console.error("❌ Error cambiando contraseña de admin:", error);
+    res.status(500).json({ error: error.message });
+  }
+};

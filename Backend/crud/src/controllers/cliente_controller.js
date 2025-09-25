@@ -219,3 +219,44 @@ export const deleteCliente = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
+// Cambiar contraseña
+export const changeClientePassword = async (req, res) => {
+  try {
+    console.log("🔐 === CONTROLADOR: changeClientePassword iniciado ===");
+    const { id } = req.params;
+    const { contrasena } = req.body;
+    
+    console.log("🔍 ID recibido en params:", id, typeof id);
+    console.log("🔍 Contraseña recibida:", contrasena ? "[CONTRASEÑA PROPORCIONADA]" : "[CONTRASEÑA VACÍA]");
+
+    // Validar ID
+    if (!id || id === 'undefined' || isNaN(parseInt(id))) {
+      console.log("❌ ID inválido:", id);
+      return res.status(400).json({ error: "ID de cliente inválido" });
+    }
+
+    if (!contrasena) {
+      return res.status(400).json({ error: "Nueva contraseña es requerida" });
+    }
+
+    const clienteId = parseInt(id);
+    console.log("🔍 ID convertido a integer:", clienteId);
+
+    // Hashear la nueva contraseña
+    const hashedPassword = await bcrypt.hash(contrasena, 12);
+    
+    // Actualizar solo la contraseña
+    const cliente = await ClienteModel.updateClientePassword(clienteId, hashedPassword);
+    
+    if (!cliente) {
+      return res.status(404).json({ error: "Cliente no encontrado" });
+    }
+
+    console.log("✅ Contraseña actualizada exitosamente para cliente:", clienteId);
+    res.json({ message: "Contraseña actualizada exitosamente" });
+  } catch (error) {
+    console.error("❌ Error cambiando contraseña de cliente:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
