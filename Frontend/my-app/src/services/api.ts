@@ -593,6 +593,15 @@ class ApiService {
       };
     } catch (error) {
       console.error('Registration failed:', error);
+      
+      // Si el error original tiene información estructurada, la preservamos
+      if ((error as any).apiResponse) {
+        // Crear un nuevo error que preserve la respuesta estructurada
+        const enhancedError = new Error(error instanceof Error ? error.message : String(error));
+        (enhancedError as any).apiResponse = (error as any).apiResponse;
+        throw enhancedError;
+      }
+      
       throw error;
     }
   }

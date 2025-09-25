@@ -285,6 +285,13 @@ function AdminSignupForm() {
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [showAlert, setShowAlert] = useState(false);
   
+  // Estados para resaltar campos con conflictos
+  const [conflictFields, setConflictFields] = useState({
+    cedula: false,
+    email: false,
+    username: false
+  });
+  
   // Estados para dropdowns dependientes
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
@@ -451,11 +458,80 @@ function AdminSignupForm() {
       
     } catch (error) {
       console.error('❌ Error de registro:', error);
-      setErrorMessage(
-        error instanceof Error 
-          ? error.message 
-          : "Ocurrió un error durante el registro. Por favor, inténtelo de nuevo."
-      );
+      
+      const errorMsg = error instanceof Error 
+        ? error.message 
+        : "Ocurrió un error durante el registro. Por favor, inténtelo de nuevo.";
+      
+      console.log('🔍 Analizando mensaje de error completo:', errorMsg);
+      console.log('🔍 Tipo de error:', typeof error);
+      console.log('🔍 Error objeto:', error);
+      
+      // Resetear conflictos
+      setConflictFields({ cedula: false, email: false, username: false });
+      
+      let newConflicts = { cedula: false, email: false, username: false };
+      
+      try {
+        // Intentar parsear si el mensaje contiene un array JSON
+        if (errorMsg.includes('[') && errorMsg.includes(']')) {
+          const jsonStart = errorMsg.indexOf('[');
+          const jsonEnd = errorMsg.lastIndexOf(']') + 1;
+          const jsonStr = errorMsg.substring(jsonStart, jsonEnd);
+          console.log('🔍 JSON extraído:', jsonStr);
+          
+          const errorArray = JSON.parse(jsonStr);
+          console.log('🔍 Array de errores parseado:', errorArray);
+          
+          // Revisar cada error en el array
+          errorArray.forEach((errorItem: any) => {
+            if (errorItem.field) {
+              switch (errorItem.field.toLowerCase()) {
+                case 'cedula':
+                case 'cédula':
+                  newConflicts.cedula = true;
+                  console.log('🔴 Conflicto detectado en cédula');
+                  break;
+                case 'email':
+                case 'correo':
+                  newConflicts.email = true;
+                  console.log('🔴 Conflicto detectado en email');
+                  break;
+                case 'username':
+                case 'usuario':
+                  newConflicts.username = true;
+                  console.log('🔴 Conflicto detectado en username');
+                  break;
+              }
+            }
+          });
+        } else {
+          // Fallback: búsqueda por palabras clave en el mensaje
+          const lowerError = errorMsg.toLowerCase();
+          newConflicts = {
+            cedula: lowerError.includes('cedula') || lowerError.includes('cédula'),
+            email: lowerError.includes('correo') || lowerError.includes('email'),
+            username: lowerError.includes('usuario') || lowerError.includes('username')
+          };
+          console.log('🔍 Usando detección por palabras clave:', newConflicts);
+        }
+      } catch (parseError) {
+        console.log('⚠️ Error parseando JSON, usando detección por palabras clave');
+        // Fallback: búsqueda por palabras clave
+        const lowerError = errorMsg.toLowerCase();
+        newConflicts = {
+          cedula: lowerError.includes('cedula') || lowerError.includes('cédula'),
+          email: lowerError.includes('correo') || lowerError.includes('email'),
+          username: lowerError.includes('usuario') || lowerError.includes('username')
+        };
+      }
+      
+      if (Object.values(newConflicts).some(Boolean)) {
+        console.log('🔴 Conflictos finales detectados:', newConflicts);
+        setConflictFields(newConflicts);
+      }
+      
+      setErrorMessage(errorMsg);
       setShowAlert(true);
     } finally {
       setIsLoading(false);
@@ -895,6 +971,48 @@ function AdminSignupForm() {
                       padding: 0,
                     }}
                   >
+                  {/* DEBUG: Botones de prueba - Remover en producción */}
+                  <Box sx={{ mb: 2, p: 2, backgroundColor: '#f3f4f6', borderRadius: 1 }}>
+                    <Typography variant="caption" sx={{ mb: 1, display: 'block', color: '#6b7280' }}>
+                      🔧 Pruebas de resaltado (remover en producción):
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      <Button 
+                        size="small" 
+                        variant="outlined" 
+                        color="error"
+                        onClick={() => {
+                          setConflictFields(prev => ({ ...prev, cedula: !prev.cedula }));
+                          console.log('🔴 Toggle cédula error');
+                        }}
+                      >
+                        Toggle Cédula
+                      </Button>
+                      <Button 
+                        size="small" 
+                        variant="outlined" 
+                        color="error"
+                        onClick={() => {
+                          setConflictFields(prev => ({ ...prev, email: !prev.email }));
+                          console.log('🔴 Toggle email error');
+                        }}
+                      >
+                        Toggle Email
+                      </Button>
+                      <Button 
+                        size="small" 
+                        variant="outlined" 
+                        color="error"
+                        onClick={() => {
+                          setConflictFields(prev => ({ ...prev, username: !prev.username }));
+                          console.log('🔴 Toggle username error');
+                        }}
+                      >
+                        Toggle Username
+                      </Button>
+                    </Box>
+                  </Box>
+
                     {/* Sección 3: Datos Personales */}
                     <Box sx={{ mb: 4 }}>
                       <Typography variant="h6" align="center" sx={{ mb: 2, color: "#dc2626", fontWeight: "bold" }}>
@@ -907,13 +1025,31 @@ function AdminSignupForm() {
                             label="Cédula"
                             variant="outlined"
                             value={form.watch("cedula") || ""}
-                            onChange={handleCedulaChange}
-                            error={!!form.formState.errors.cedula}
-                            helperText={form.formState.errors.cedula?.message}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                              handleCedulaChange(e);
+                              if (conflictFields.cedula) {
+                                setConflictFields(prev => ({ ...prev, cedula: false }));
+                              }
+                            }}
+                            error={!!form.formState.errors.cedula || conflictFields.cedula}
+                            helperText={
+                              conflictFields.cedula 
+                                ? "Esta cédula ya está registrada" 
+                                : form.formState.errors.cedula?.message
+                            }
                             placeholder="Solo números"
                             inputProps={{
                               inputMode: 'numeric',
                               pattern: '[0-9]*'
+                            }}
+                            sx={{
+                              ...(conflictFields.cedula && {
+                                '& .MuiOutlinedInput-root': {
+                                  '& fieldset': { borderColor: '#dc2626', borderWidth: '2px' },
+                                  '&:hover fieldset': { borderColor: '#dc2626' },
+                                  '&.Mui-focused fieldset': { borderColor: '#dc2626' }
+                                }
+                              })
                             }}
                             InputProps={{
                               startAdornment: (
@@ -1045,8 +1181,27 @@ function AdminSignupForm() {
                             variant="outlined"
                             placeholder="Ingrese su correo electrónico"
                             {...form.register("email")}
-                            error={!!form.formState.errors.email}
-                            helperText={form.formState.errors.email?.message}
+                            onChange={(e) => {
+                              form.register("email").onChange(e);
+                              if (conflictFields.email) {
+                                setConflictFields(prev => ({ ...prev, email: false }));
+                              }
+                            }}
+                            error={!!form.formState.errors.email || conflictFields.email}
+                            helperText={
+                              conflictFields.email 
+                                ? "Este correo ya está registrado" 
+                                : form.formState.errors.email?.message
+                            }
+                            sx={{
+                              ...(conflictFields.email && {
+                                '& .MuiOutlinedInput-root': {
+                                  '& fieldset': { borderColor: '#dc2626', borderWidth: '2px' },
+                                  '&:hover fieldset': { borderColor: '#dc2626' },
+                                  '&.Mui-focused fieldset': { borderColor: '#dc2626' }
+                                }
+                              })
+                            }}
                             InputProps={{
                               startAdornment: (
                                 <InputAdornment position="start">
@@ -1072,8 +1227,27 @@ function AdminSignupForm() {
                             variant="outlined"
                             placeholder="Ingrese su nombre de usuario"
                             {...form.register("username")}
-                            error={!!form.formState.errors.username}
-                            helperText={form.formState.errors.username?.message}
+                            onChange={(e) => {
+                              form.register("username").onChange(e);
+                              if (conflictFields.username) {
+                                setConflictFields(prev => ({ ...prev, username: false }));
+                              }
+                            }}
+                            error={!!form.formState.errors.username || conflictFields.username}
+                            helperText={
+                              conflictFields.username 
+                                ? "Este nombre de usuario ya está registrado" 
+                                : form.formState.errors.username?.message
+                            }
+                            sx={{
+                              ...(conflictFields.username && {
+                                '& .MuiOutlinedInput-root': {
+                                  '& fieldset': { borderColor: '#dc2626', borderWidth: '2px' },
+                                  '&:hover fieldset': { borderColor: '#dc2626' },
+                                  '&.Mui-focused fieldset': { borderColor: '#dc2626' }
+                                }
+                              })
+                            }}
                             InputProps={{
                               startAdornment: (
                                 <InputAdornment position="start">

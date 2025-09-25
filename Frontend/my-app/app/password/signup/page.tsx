@@ -280,6 +280,13 @@ export default function SignupForm() {
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [showAlert, setShowAlert] = useState(false);
   
+  // Estados para resaltar campos con conflictos
+  const [conflictFields, setConflictFields] = useState({
+    cedula: false,
+    email: false,
+    username: false
+  });
+  
   // Estados para dropdowns dependientes
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
@@ -477,11 +484,181 @@ export default function SignupForm() {
       
     } catch (error) {
       console.error('❌ Error de registro:', error);
-      setErrorMessage(
-        error instanceof Error 
-          ? error.message 
-          : "Ocurrió un error durante el registro. Por favor, inténtelo de nuevo."
-      );
+      
+      const errorMsg = error instanceof Error 
+        ? error.message 
+        : "Ocurrió un error durante el registro. Por favor, inténtelo de nuevo.";
+      
+      console.log('🔍 Analizando mensaje de error completo:', errorMsg);
+      console.log('🔍 Tipo de error:', typeof error);
+      console.log('🔍 Error objeto completo:', error);
+      console.log('🔍 Error string representation:', String(error));
+      console.log('🔍 Error message property:', (error as any).message);
+      console.log('🔍 Error stack:', (error as any).stack);
+      
+      // Verificar si el error tiene la propiedad apiResponse (implementación futura)
+      const apiResponse = (error as any).apiResponse;
+      console.log('🔍 Respuesta API estructurada:', apiResponse);
+      
+      // Resetear conflictos
+      setConflictFields({ cedula: false, email: false, username: false });
+      
+      let newConflicts = { cedula: false, email: false, username: false };
+      let errorsFound = false;
+      
+      // MÉTODO 1: Verificar si tenemos respuesta estructurada del API
+      if (apiResponse && apiResponse.details && Array.isArray(apiResponse.details)) {
+        console.log('📋 Procesando errores desde respuesta API estructurada...');
+        
+        apiResponse.details.forEach((errorItem: any) => {
+          if (errorItem.field) {
+            errorsFound = true;
+            console.log(`❌ Campo conflictivo: ${errorItem.field} - ${errorItem.message}`);
+            
+            switch (errorItem.field.toLowerCase()) {
+              case 'email':
+              case 'correo':
+                newConflicts.email = true;
+                break;
+              case 'username':
+              case 'usuario':
+                newConflicts.username = true;
+                break;
+              case 'cedula':
+                newConflicts.cedula = true;
+                break;
+            }
+          }
+        });
+      }
+      
+      // MÉTODO 2: Si no tenemos respuesta estructurada, intentar parsear desde el mensaje
+      if (!errorsFound) {
+        try {
+          // Intentar parsear si el mensaje contiene un array JSON
+          if (errorMsg.includes('[') && errorMsg.includes(']')) {
+            const jsonStart = errorMsg.indexOf('[');
+            const jsonEnd = errorMsg.lastIndexOf(']') + 1;
+            const jsonStr = errorMsg.substring(jsonStart, jsonEnd);
+            console.log('🔍 JSON extraído del mensaje:', jsonStr);
+            
+            const errorArray = JSON.parse(jsonStr);
+            console.log('🔍 Array de errores parseado:', errorArray);
+            
+            // Revisar cada error en el array
+            errorArray.forEach((errorItem: any) => {
+              if (errorItem.field) {
+                errorsFound = true;
+                console.log(`❌ Campo conflictivo: ${errorItem.field} - ${errorItem.message}`);
+                
+                switch (errorItem.field.toLowerCase()) {
+                  case 'cedula':
+                  case 'cédula':
+                    newConflicts.cedula = true;
+                    console.log('🔴 Conflicto detectado en cédula');
+                    break;
+                  case 'email':
+                  case 'correo':
+                    newConflicts.email = true;
+                    console.log('🔴 Conflicto detectado en email');
+                    break;
+                  case 'username':
+                  case 'usuario':
+                    newConflicts.username = true;
+                    console.log('🔴 Conflicto detectado en username');
+                    break;
+                }
+              }
+            });
+          } else {
+            // Fallback: búsqueda por palabras clave en el mensaje
+            const lowerError = errorMsg.toLowerCase();
+            newConflicts = {
+              cedula: lowerError.includes('cedula') || lowerError.includes('cédula'),
+              email: lowerError.includes('correo') || lowerError.includes('email'),
+              username: lowerError.includes('usuario') || lowerError.includes('username')
+            };
+            console.log('🔍 Usando detección por palabras clave:', newConflicts);
+          }
+        } catch (parseError) {
+          console.log('⚠️ Error parseando JSON, usando detección por palabras clave');
+          // Fallback: búsqueda por palabras clave
+          const lowerError = errorMsg.toLowerCase();
+          newConflicts = {
+            cedula: lowerError.includes('cedula') || lowerError.includes('cédula'),
+            email: lowerError.includes('correo') || lowerError.includes('email'),
+            username: lowerError.includes('usuario') || lowerError.includes('username')
+          };
+        }
+      }
+      
+      // MÉTODO 3: Detección mejorada por palabras clave en mensajes de error comunes
+      if (!errorsFound) {
+        const lowerError = errorMsg.toLowerCase();
+        console.log('🔍 Usando detección mejorada por palabras clave...');
+        
+        // Patrones comunes de errores de duplicación
+        const patterns = {
+          email: [
+            'correo', 'email', 'e-mail', 'correo electrónico',
+            'already registered', 'ya registrado', 'already exists',
+            'ya existe', 'duplicate email', 'duplicado'
+          ],
+          username: [
+            'usuario', 'username', 'user name', 'nombre de usuario',
+            'already registered', 'ya registrado', 'already exists',
+            'ya existe', 'duplicate user', 'duplicado'
+          ],
+          cedula: [
+            'cedula', 'cédula', 'document', 'documento', 'identification',
+            'identificación', 'already registered', 'ya registrado',
+            'already exists', 'ya existe', 'duplicate', 'duplicado'
+          ]
+        };
+        
+        // Verificar cada patrón
+        Object.entries(patterns).forEach(([field, words]) => {
+          const hasMatch = words.some(word => lowerError.includes(word.toLowerCase()));
+          if (hasMatch) {
+            // Verificación adicional: si el mensaje contiene palabras específicas del campo
+            let specificMatch = false;
+            switch (field) {
+              case 'email':
+                specificMatch = lowerError.includes('correo') || lowerError.includes('email');
+                break;
+              case 'username':
+                specificMatch = lowerError.includes('usuario') || lowerError.includes('username');
+                break;
+              case 'cedula':
+                specificMatch = lowerError.includes('cedula') || lowerError.includes('cédula');
+                break;
+            }
+            
+            if (specificMatch) {
+              newConflicts[field as keyof typeof newConflicts] = true;
+              errorsFound = true;
+              console.log(`🔴 Conflicto detectado en ${field} por patrón de palabras`);
+            }
+          }
+        });
+        
+        // Si aún no se encuentran errores, usar detección general
+        if (!errorsFound) {
+          newConflicts = {
+            cedula: lowerError.includes('cedula') || lowerError.includes('cédula'),
+            email: lowerError.includes('correo') || lowerError.includes('email'),
+            username: lowerError.includes('usuario') || lowerError.includes('username')
+          };
+          console.log('🔍 Usando detección por palabras clave básica:', newConflicts);
+        }
+      }
+      
+      if (Object.values(newConflicts).some(Boolean)) {
+        console.log('🔴 Conflictos finales detectados:', newConflicts);
+        setConflictFields(newConflicts);
+      }
+      
+      setErrorMessage(errorMsg);
       setShowAlert(true);
     } finally {
       setIsLoading(false);
@@ -923,10 +1100,35 @@ export default function SignupForm() {
                           label="Cédula"
                           variant="outlined"
                           value={form.watch("cedula") || ""}
-                          onChange={handleCedulaChange}
-                          error={!!form.formState.errors.cedula}
-                          helperText={form.formState.errors.cedula?.message}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                            handleCedulaChange(e);
+                            if (conflictFields.cedula) {
+                              setConflictFields(prev => ({ ...prev, cedula: false }));
+                            }
+                          }}
+                          error={!!form.formState.errors.cedula || conflictFields.cedula}
+                          helperText={
+                            conflictFields.cedula 
+                              ? "Esta cédula ya está registrada" 
+                              : form.formState.errors.cedula?.message
+                          }
                           placeholder="Solo números"
+                          sx={{
+                            ...(conflictFields.cedula && {
+                              '& .MuiOutlinedInput-root': {
+                                '& fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                  borderWidth: '2px !important',
+                                },
+                                '&:hover fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                },
+                                '&.Mui-focused fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                },
+                              },
+                            }),
+                          }}
                           inputProps={{
                             inputMode: 'numeric',
                             pattern: '[0-9]*'
@@ -1059,9 +1261,37 @@ export default function SignupForm() {
                           type="email"
                           variant="outlined"
                           {...form.register("email")}
-                          error={!!form.formState.errors.email}
-                          helperText={form.formState.errors.email?.message}
+                          onChange={(e) => {
+                            // Llamar al onChange original de react-hook-form
+                            form.register("email").onChange(e);
+                            // Limpiar error de email cuando el usuario escriba
+                            if (conflictFields.email) {
+                              setConflictFields(prev => ({ ...prev, email: false }));
+                            }
+                          }}
+                          error={!!form.formState.errors.email || conflictFields.email}
+                          helperText={
+                            conflictFields.email 
+                              ? "Este correo electrónico ya está registrado" 
+                              : form.formState.errors.email?.message
+                          }
                           placeholder="Ingrese su correo electrónico"
+                          sx={{
+                            ...(conflictFields.email && {
+                              '& .MuiOutlinedInput-root': {
+                                '& fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                  borderWidth: '2px !important',
+                                },
+                                '&:hover fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                },
+                                '&.Mui-focused fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                },
+                              },
+                            }),
+                          }}
                           InputProps={{
                             startAdornment: (
                               <InputAdornment position="start">
@@ -1086,9 +1316,37 @@ export default function SignupForm() {
                           label="Usuario"
                           variant="outlined"
                           {...form.register("username")}
-                          error={!!form.formState.errors.username}
-                          helperText={form.formState.errors.username?.message}
+                          onChange={(e) => {
+                            // Llamar al onChange original de react-hook-form
+                            form.register("username").onChange(e);
+                            // Limpiar error de username cuando el usuario escriba
+                            if (conflictFields.username) {
+                              setConflictFields(prev => ({ ...prev, username: false }));
+                            }
+                          }}
+                          error={!!form.formState.errors.username || conflictFields.username}
+                          helperText={
+                            conflictFields.username 
+                              ? "Este nombre de usuario ya está registrado" 
+                              : form.formState.errors.username?.message
+                          }
                           placeholder="Ingrese su nombre de usuario"
+                          sx={{
+                            ...(conflictFields.username && {
+                              '& .MuiOutlinedInput-root': {
+                                '& fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                  borderWidth: '2px !important',
+                                },
+                                '&:hover fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                },
+                                '&.Mui-focused fieldset': {
+                                  borderColor: '#dc2626 !important',
+                                },
+                              },
+                            }),
+                          }}
                           InputProps={{
                             startAdornment: (
                               <InputAdornment position="start">
@@ -1237,4 +1495,3 @@ export default function SignupForm() {
     </Box>
   );
 }
-
