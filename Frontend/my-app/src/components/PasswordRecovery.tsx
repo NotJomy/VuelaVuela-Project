@@ -454,6 +454,19 @@ export default function PasswordRecoveryForm() {
           >
             ← Volver al login
           </BackButton>
+
+          {/* Help Link */}
+          <Box sx={{ 
+            textAlign: "center",
+            mt: 2,
+            pt: 2,
+            borderTop: "1px solid #e5e7eb"
+          }}>
+            <Typography variant="body2" sx={{ color: "#6b7280" }}>
+              ¿Necesitas <Typography component="span" sx={{ textDecoration: "underline", cursor: "pointer", color: "#dc2626" }}>ayuda?</Typography>{" "}
+              <Typography component="span" sx={{ textDecoration: "underline", cursor: "pointer", fontWeight: "600", color: "#dc2626" }}>Contacta soporte</Typography>
+            </Typography>
+          </Box>
         </StyledPaper>
       </Fade>
 
@@ -473,19 +486,7 @@ export default function PasswordRecoveryForm() {
         </Alert>
       </Snackbar>
 
-      {/* Help Link */}
-      <Box sx={{ 
-        position: "fixed", 
-        bottom: 20, 
-        left: "50%", 
-        transform: "translateX(-50%)",
-        textAlign: "center"
-      }}>
-        <Typography variant="body2" sx={{ color: "white" }}>
-          ¿Necesitas <Typography component="span" sx={{ textDecoration: "underline", cursor: "pointer" }}>ayuda?</Typography>{" "}
-          <Typography component="span" sx={{ textDecoration: "underline", cursor: "pointer", fontWeight: "600" }}>Contacta soporte</Typography>
-        </Typography>
-      </Box>
+      
     </MainContainer>
   );
 }
