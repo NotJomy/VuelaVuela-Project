@@ -24,6 +24,7 @@ import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
 import Avatar from "@mui/material/Avatar";
 import { apiService, type RegistrationData } from "../../../src/services/api";
+import { useAuth } from "../../../src/contexts/AuthContext";
 import LinearProgress from "@mui/material/LinearProgress";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -270,6 +271,7 @@ const AnimatedButton = styled(Button)(({ theme }) => ({
 
 export default function SignupForm() {
   const router = useRouter();
+  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -428,18 +430,49 @@ export default function SignupForm() {
       console.log("✅ Respuesta del servidor:", result);
 
       if (result.success) {
-        setSuccessMessage("¡Registro completado exitosamente! Tu cuenta ha sido creada.");
+        setSuccessMessage("¡Registro completado exitosamente! Iniciando sesión...");
         setShowAlert(true);
         
-        // Reset form after successful registration
-        form.reset();
-        setProfileImage(null);
-        setProfileImageFile(null);
-        
-        // Optionally redirect to login page after a delay
-        setTimeout(() => {
-          window.location.href = "/password/login";
-        }, 3000);
+        try {
+          // Intentar hacer login automático con las credenciales recién creadas
+          console.log("🔄 Iniciando sesión automática...");
+          
+          const loginData = {
+            usuario: values.username,
+            contrasena: values.password,
+          };
+
+          const loginResponse = await apiService.login(loginData);
+          
+          if (loginResponse.success && loginResponse.cliente) {
+            console.log("✅ Login automático exitoso:", loginResponse);
+            
+            // Iniciar sesión con los datos del cliente
+            login(loginResponse.cliente);
+            
+            // Reset form
+            form.reset();
+            setProfileImage(null);
+            setProfileImageFile(null);
+            
+            // Redireccionar al home después del login
+            setTimeout(() => {
+              router.push("/");
+            }, 1500);
+          } else {
+            // Si falla el login automático, redireccionar al login manual
+            console.warn("⚠️ Login automático falló, redirigiendo al login");
+            setTimeout(() => {
+              router.push("/password/login");
+            }, 3000);
+          }
+        } catch (loginError) {
+          console.error("❌ Error en login automático:", loginError);
+          // Si falla el login automático, redireccionar al login manual
+          setTimeout(() => {
+            router.push("/password/login");
+          }, 3000);
+        }
       }
       
     } catch (error) {

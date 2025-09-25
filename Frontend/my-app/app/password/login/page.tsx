@@ -75,6 +75,7 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [successMessage, setSuccessMessage] = useState<string>("");
   const [showAlert, setShowAlert] = useState(false);
+  const [hasPasswordError, setHasPasswordError] = useState(false);
   
   const { login } = useAuth();
   const router = useRouter();
@@ -143,12 +144,14 @@ export default function LoginPage() {
         // Manejar mensajes específicos de error
         if (error.message.includes('Usuario o contraseña incorrectos')) {
           errorMsg = "Usuario o contraseña incorrectos. Verifica tus datos.";
+          setHasPasswordError(true); // Resaltar campo de contraseña
         } else if (error.message.includes('no está registrado') || error.message.includes('no registrado')) {
           errorMsg = "Este usuario no está registrado. ¿Necesitas crear una cuenta?";
         } else if (error.message.includes('desactivada')) {
           errorMsg = "Tu cuenta ha sido desactivada. Contacta a soporte.";
         } else if (error.message.includes('Contraseña incorrecta')) {
           errorMsg = "La contraseña es incorrecta. Inténtalo de nuevo.";
+          setHasPasswordError(true); // Resaltar campo de contraseña
         } else if (error.message.includes('conexión') || error.message.includes('fetch') || error.message.includes('NetworkError')) {
           errorMsg = "Error de conexión. Verifica tu internet e intenta de nuevo.";
         } else if (error.message.includes('servidor')) {
@@ -328,8 +331,32 @@ export default function LoginPage() {
               variant="outlined"
               margin="normal"
               {...register("password")}
-              error={!!errors.password}
-              helperText={errors.password?.message}
+              error={!!errors.password || hasPasswordError}
+              helperText={
+                errors.password?.message || 
+                (hasPasswordError ? "La contraseña es incorrecta" : "")
+              }
+              onChange={(e) => {
+                // Llamar al onChange original de react-hook-form
+                register("password").onChange(e);
+                // Limpiar el error de contraseña cuando el usuario empiece a escribir
+                if (hasPasswordError) {
+                  setHasPasswordError(false);
+                }
+              }}
+              sx={{
+                ...(hasPasswordError && {
+                  '& .MuiOutlinedInput-root': {
+                    '& fieldset': {
+                      borderColor: '#dc2626 !important',
+                      borderWidth: '2px',
+                    },
+                    '&:hover fieldset': {
+                      borderColor: '#dc2626 !important',
+                    },
+                  },
+                }),
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
