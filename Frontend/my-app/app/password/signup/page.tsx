@@ -186,8 +186,8 @@ const formSchema = object({
     }
   ),
   birthCountry: string().min(2, "Seleccione su país de nacimiento"),
-  birthState: string().min(1, "Seleccione su estado de nacimiento"),
-  birthCity: string().min(1, "Seleccione su ciudad de nacimiento"),
+  birthState: string().optional(), // Ahora opcional
+  birthCity: string().optional(), // Ahora opcional
   gender: string().min(1, "Seleccione su género"),
   address: string().min(2, "Ingrese su dirección de facturación"),
   email: string().email("Ingrese un email válido"),
@@ -354,12 +354,21 @@ export default function SignupForm() {
       setStates(countryStates);
       setCities([]); // Limpiar ciudades cuando cambia el país
       setSelectedState(null);
-      form.setValue("birthState", "");
-      form.setValue("birthCity", "");
+      
+      // Si no hay estados disponibles, marcar como completado
+      if (countryStates.length === 0) {
+        form.setValue("birthState", "");
+        form.setValue("birthCity", "");
+      } else {
+        form.setValue("birthState", "");
+        form.setValue("birthCity", "");
+      }
     } else {
       setStates([]);
       setCities([]);
       setSelectedState(null);
+      form.setValue("birthState", "");
+      form.setValue("birthCity", "");
     }
   }, [selectedCountry, form]);
 
@@ -368,11 +377,28 @@ export default function SignupForm() {
     if (selectedState && selectedCountry) {
       const stateCities = City.getCitiesOfState(selectedCountry.isoCode, selectedState.isoCode);
       setCities(stateCities);
-      form.setValue("birthCity", "");
+      
+      // Si no hay ciudades disponibles, marcar como completado
+      if (stateCities.length === 0) {
+        form.setValue("birthCity", "");
+      } else {
+        form.setValue("birthCity", "");
+      }
+    } else if (selectedCountry && states.length === 0) {
+      // Si el país no tiene estados, también verificar ciudades del país directamente
+      const countryCities = City.getCitiesOfCountry(selectedCountry.isoCode);
+      setCities(countryCities);
+      
+      if (countryCities.length === 0) {
+        form.setValue("birthCity", "");
+      } else {
+        form.setValue("birthCity", "");
+      }
     } else {
       setCities([]);
+      form.setValue("birthCity", "");
     }
-  }, [selectedState, selectedCountry, form]);
+  }, [selectedState, selectedCountry, states, form]);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -421,8 +447,8 @@ export default function SignupForm() {
         birthDate: values.birthDate,
         gender: values.gender,
         birthCountry: values.birthCountry,
-        birthState: values.birthState,
-        birthCity: values.birthCity,
+        birthState: values.birthState || "", // Enviar string vacío si no hay estado
+        birthCity: values.birthCity || "", // Enviar string vacío si no hay ciudad
         address: values.address,
         profileImage: values.profileImage
       };
@@ -667,20 +693,35 @@ export default function SignupForm() {
     }
   }
 
-  const isFormFilled = [
-    form.watch("firstName"),
-    form.watch("lastName"),
-    form.watch("cedula"),
-    form.watch("birthDate"),
-    form.watch("birthCountry"),
-    form.watch("birthState"),
-    form.watch("birthCity"),
-    form.watch("gender"), 
-    form.watch("address"),
-    form.watch("email"),
-    form.watch("username"),
-    form.watch("password")
-  ].every((v) => v?.trim && v.trim().length > 0);
+  const isFormFilled = (() => {
+    const requiredFields = [
+      form.watch("firstName"),
+      form.watch("lastName"),
+      form.watch("cedula"),
+      form.watch("birthDate"),
+      form.watch("birthCountry"),
+      form.watch("gender"), 
+      form.watch("address"),
+      form.watch("email"),
+      form.watch("username"),
+      form.watch("password")
+    ];
+
+    // Verificar campos requeridos básicos
+    const basicFieldsFilled = requiredFields.every((v) => v?.trim && v.trim().length > 0);
+    
+    // Si el país tiene estados disponibles, entonces el estado es requerido
+    const stateRequired = states.length > 0;
+    const stateField = form.watch("birthState");
+    const stateFilled = !stateRequired || (stateField?.trim && stateField.trim().length > 0);
+    
+    // Si el estado tiene ciudades disponibles, entonces la ciudad es requerida
+    const cityRequired = cities.length > 0;
+    const cityField = form.watch("birthCity");
+    const cityFilled = !cityRequired || (cityField?.trim && cityField.trim().length > 0);
+    
+    return basicFieldsFilled && stateFilled && cityFilled;
+  })();
 
   return (
     <Box
@@ -989,11 +1030,20 @@ export default function SignupForm() {
                         renderInput={(params) => (
                           <StyledTextField
                             {...params}
-                            label="Estado/Provincia"
-                            placeholder="Selecciona el país primero"
+                            label={`Estado/Provincia${states.length === 0 && selectedCountry ? ' (No disponible)' : ''}`}
+                            placeholder={
+                              !selectedCountry 
+                                ? "Selecciona el país primero" 
+                                : states.length === 0 
+                                  ? "Este país no tiene estados/provincias" 
+                                  : "Escribe para buscar..."
+                            }
                             variant="outlined"
                             error={!!form.formState.errors.birthState}
-                            helperText={form.formState.errors.birthState?.message}
+                            helperText={
+                              form.formState.errors.birthState?.message || 
+                              (states.length === 0 && selectedCountry ? "Este país no requiere estado/provincia" : "")
+                            }
                             InputProps={{
                               ...params.InputProps,
                               startAdornment: (
@@ -1016,15 +1066,28 @@ export default function SignupForm() {
                         onChange={(_, newValue) => {
                           form.setValue("birthCity", newValue?.name || "");
                         }}
-                        disabled={!selectedState}
+                        disabled={!selectedState && states.length > 0}
                         renderInput={(params) => (
                           <StyledTextField
                             {...params}
-                            label="Ciudad"
-                            placeholder="Selecciona el estado primero"
+                            label={`Ciudad${cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? ' (No disponible)' : ''}`}
+                            placeholder={
+                              !selectedCountry 
+                                ? "Selecciona el país primero"
+                                : states.length === 0 
+                                  ? "Este país no tiene ciudades específicas"
+                                  : !selectedState 
+                                    ? "Selecciona el estado primero" 
+                                    : cities.length === 0 
+                                      ? "Este estado no tiene ciudades específicas"
+                                      : "Escribe para buscar..."
+                            }
                             variant="outlined"
                             error={!!form.formState.errors.birthCity}
-                            helperText={form.formState.errors.birthCity?.message}
+                            helperText={
+                              form.formState.errors.birthCity?.message || 
+                              (cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? "Esta ubicación no requiere ciudad específica" : "")
+                            }
                             InputProps={{
                               ...params.InputProps,
                               startAdornment: (
