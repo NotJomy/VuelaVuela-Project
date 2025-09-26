@@ -33,6 +33,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const { user, isAuthenticated, loading } = useAuth();
   const router = useRouter();
 
+  // Verificar roles si está autenticado y redireccionar automáticamente
+  React.useEffect(() => {
+    if (isAuthenticated && user && !allowedRoles.includes(user.rol)) {
+      console.log(`❌ Acceso denegado para ${user.usuario} (rol: ${user.rol}) - Redirigiendo a home`);
+      router.replace('/');
+    }
+  }, [isAuthenticated, user, allowedRoles, router]);
+
   // Mostrar loading mientras se verifica la autenticación
   if (loading) {
     return (
@@ -85,14 +93,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       </Box>
     );
   }
-
-  // Verificar roles si está autenticado y redireccionar automáticamente
-  React.useEffect(() => {
-    if (isAuthenticated && user && !allowedRoles.includes(user.rol)) {
-      console.log(`❌ Acceso denegado para ${user.usuario} (rol: ${user.rol}) - Redirigiendo a home`);
-      router.replace('/');
-    }
-  }, [isAuthenticated, user, allowedRoles, router]);
 
   // Si el usuario no tiene el rol correcto, no mostrar nada mientras redirecciona
   if (isAuthenticated && user && !allowedRoles.includes(user.rol)) {
