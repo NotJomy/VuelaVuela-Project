@@ -75,7 +75,7 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [successMessage, setSuccessMessage] = useState<string>("");
   const [showAlert, setShowAlert] = useState(false);
-  const [hasPasswordError, setHasPasswordError] = useState(false);
+  const [hasCredentialsError, setHasCredentialsError] = useState(false);
   
   const { login } = useAuth();
   const router = useRouter();
@@ -95,6 +95,7 @@ export default function LoginPage() {
     setIsLoading(true);
     setErrorMessage("");
     setSuccessMessage("");
+    setHasCredentialsError(false); // Limpiar errores de credenciales al intentar login
     
     try {
       console.log("🔐 Intentando login con:", data);
@@ -141,17 +142,15 @@ export default function LoginPage() {
       let errorMsg = "Error al iniciar sesión. Intenta de nuevo.";
       
       if (error instanceof Error) {
-        // Manejar mensajes específicos de error
-        if (error.message.includes('Usuario o contraseña incorrectos')) {
-          errorMsg = "Usuario o contraseña incorrectos. Verifica tus datos.";
-          setHasPasswordError(true); // Resaltar campo de contraseña
-        } else if (error.message.includes('no está registrado') || error.message.includes('no registrado')) {
-          errorMsg = "Este usuario no está registrado. ¿Necesitas crear una cuenta?";
-        } else if (error.message.includes('desactivada')) {
-          errorMsg = "Tu cuenta ha sido desactivada. Contacta a soporte.";
-        } else if (error.message.includes('Contraseña incorrecta')) {
-          errorMsg = "La contraseña es incorrecta. Inténtalo de nuevo.";
-          setHasPasswordError(true); // Resaltar campo de contraseña
+        // Para cualquier error de autenticación, mostrar mensaje genérico y remarcar campos
+        if (error.message.includes('Credenciales incorrectas') || 
+            error.message.includes('incorrectos') || 
+            error.message.includes('no existe') ||
+            error.message.includes('incorrecta') ||
+            error.message.includes('no está registrado') ||
+            error.message.includes('desactivada')) {
+          errorMsg = "Credenciales incorrectas";
+          setHasCredentialsError(true); // Resaltar ambos campos
         } else if (error.message.includes('conexión') || error.message.includes('fetch') || error.message.includes('NetworkError')) {
           errorMsg = "Error de conexión. Verifica tu internet e intenta de nuevo.";
         } else if (error.message.includes('servidor')) {
@@ -312,8 +311,33 @@ export default function LoginPage() {
               variant="outlined"
               margin="normal"
               {...register("username")}
-              error={!!errors.username}
-              helperText={errors.username?.message}
+              error={!!errors.username || hasCredentialsError}
+              helperText={
+                errors.username?.message || 
+                (hasCredentialsError ? "Credenciales incorrectas" : "")
+              }
+              onChange={(e) => {
+                // Llamar al onChange original de react-hook-form
+                register("username").onChange(e);
+                // Limpiar el error de credenciales cuando el usuario empiece a escribir
+                if (hasCredentialsError) {
+                  setHasCredentialsError(false);
+                }
+              }}
+              sx={{
+                ...(hasCredentialsError && {
+                  '& .MuiOutlinedInput-root': {
+                    '& fieldset': {
+                      borderColor: '#dc2626 !important',
+                      borderWidth: '2px',
+                    },
+                    '&:hover fieldset': {
+                      borderColor: '#dc2626 !important',
+                    },
+                  },
+                }),
+                mb: 2
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -321,7 +345,6 @@ export default function LoginPage() {
                   </InputAdornment>
                 ),
               }}
-              sx={{ mb: 2 }}
             />
 
             <StyledTextField
@@ -331,21 +354,21 @@ export default function LoginPage() {
               variant="outlined"
               margin="normal"
               {...register("password")}
-              error={!!errors.password || hasPasswordError}
+              error={!!errors.password || hasCredentialsError}
               helperText={
                 errors.password?.message || 
-                (hasPasswordError ? "La contraseña es incorrecta" : "")
+                (hasCredentialsError ? "Credenciales incorrectas" : "")
               }
               onChange={(e) => {
                 // Llamar al onChange original de react-hook-form
                 register("password").onChange(e);
-                // Limpiar el error de contraseña cuando el usuario empiece a escribir
-                if (hasPasswordError) {
-                  setHasPasswordError(false);
+                // Limpiar el error de credenciales cuando el usuario empiece a escribir
+                if (hasCredentialsError) {
+                  setHasCredentialsError(false);
                 }
               }}
               sx={{
-                ...(hasPasswordError && {
+                ...(hasCredentialsError && {
                   '& .MuiOutlinedInput-root': {
                     '& fieldset': {
                       borderColor: '#dc2626 !important',

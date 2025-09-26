@@ -231,51 +231,35 @@ class ApiService {
             throw new Error('Sesión expirada. Por favor, inicia sesión nuevamente.');
           }
           
-          // Para el endpoint de login, manejar errores específicos
+          // Para el endpoint de login, usar mensaje genérico de seguridad
           if (endpoint === '/auth/login') {
-            console.log('🔑 Error en login endpoint, analizando mensaje...');
-            // Revisar el mensaje específico del backend
-            const errorMessage = errorData.error || errorData.message || '';
-            console.log('🔑 Backend error message:', errorMessage);
-            
-            if (errorMessage.includes('Usuario no encontrado') || 
-                errorMessage.includes('usuario no existe') ||
-                errorMessage.includes('not found') ||
-                errorMessage.includes('No existe')) {
-              throw new Error('El usuario no existe');
-            } else if (errorMessage.includes('Contraseña incorrecta') || 
-                       errorMessage.includes('password') || 
-                       errorMessage.includes('contraseña') ||
-                       errorMessage.includes('Credenciales inválidas')) {
-              throw new Error('Contraseña incorrecta');
-            } else {
-              throw new Error('El usuario no existe');
-            }
+            console.log('🔑 Error en login endpoint, usando mensaje genérico de seguridad');
+            throw new Error('Credenciales incorrectas');
           }
           
           throw new Error(errorData.error || 'Credenciales incorrectas');
         } else if (response.status === 404) {
           if (endpoint === '/auth/login') {
-            throw new Error('El usuario no existe');
+            throw new Error('Credenciales incorrectas');
           }
           throw new Error('Usuario no registrado');
         } else if (response.status === 500) {
           if (endpoint === '/auth/login') {
-            throw new Error('El usuario no existe');
+            throw new Error('Credenciales incorrectas');
           }
           throw new Error('Error del servidor. Intenta de nuevo.');
         } else if (response.status === 400) {
           // Errores de validación o datos incorrectos
           const errorMessage = errorData.error || errorData.message || '';
           if (endpoint === '/auth/login') {
-            throw new Error('El usuario no existe');
+            throw new Error('Credenciales incorrectas');
           }
           throw new Error(errorMessage || 'Datos inválidos');
         }
 
-        // Error genérico para otros códigos de estado - para login siempre decir que no existe
+        // Error genérico para otros códigos de estado - para login siempre usar mensaje genérico
         if (endpoint === '/auth/login') {
-          throw new Error('El usuario no existe');
+          throw new Error('Credenciales incorrectas');
         }
         
         const errorMessage = errorData.error || errorData.message || `Error ${response.status}`;

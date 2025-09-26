@@ -15,10 +15,121 @@ import Fade from "@mui/material/Fade";
 import Grid from "@mui/material/Grid";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
+import LinearProgress from "@mui/material/LinearProgress";
 import { styled } from "@mui/material/styles";
 import { Icon } from "./";
 import { apiService } from "../services/api";
 import { email, object, string, type infer as zodInfer } from "zod";
+
+// Función para validar fortaleza de contraseña según NIST
+const validatePassword = (password: string) => {
+  if (!password) return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
+  
+  const length = password.length;
+  const hasLowercase = /[a-z]/.test(password);
+  const hasUppercase = /[A-Z]/.test(password);
+  const hasNumbers = /\d/.test(password);
+  const hasSymbols = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+  
+  if (length >= 1 && length <= 4) {
+    return { 
+      strength: 'very-weak', 
+      score: 20, 
+      message: 'Muy débil - Usa al menos 8 caracteres',
+      color: '#ef4444'
+    };
+  } else if (length >= 4 && length <= 11) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'good', 
+        score: 70, 
+        message: 'Buena - Cumple los requisitos básicos',
+        color: '#FFD731'
+      };
+    } else {
+      return { 
+        strength: 'weak', 
+        score: 40, 
+        message: 'Débil - Falta mayúsculas, minúsculas, números o símbolos',
+        color: '#f97316'
+      };
+    }
+  } else if (length >= 12 && length <= 15) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'strong', 
+        score: 85, 
+        message: 'Fuerte - Excelente longitud y complejidad',
+        color: '#22c55e'
+      };
+    } else {
+      return { 
+        strength: 'decent', 
+        score: 60, 
+        message: 'Decente - Buena longitud, falta complejidad',
+        color: '#eab308'
+      };
+    }
+  } else if (length >= 16) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'very-strong', 
+        score: 100, 
+        message: 'Muy fuerte - Cumple todos los requisitos',
+        color: '#22c55e'
+      };
+    } else {
+      return { 
+        strength: 'decent', 
+        score: 70, 
+        message: 'Buena longitud - Falta mayúsculas, minúsculas, números o símbolos',
+        color: '#eab308'
+      };
+    }
+  }
+  
+  return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
+};
+
+// Componente para mostrar la fortaleza de la contraseña
+const PasswordStrengthIndicator = ({ password }: { password: string }) => {
+  const { score, message, color } = validatePassword(password);
+  
+  if (!password) return null;
+  
+  return (
+    <Box sx={{ mt: 1 }}>
+      <LinearProgress
+        variant="determinate"
+        value={score}
+        sx={{
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: '#f1f5f9',
+          '& .MuiLinearProgress-bar': {
+            backgroundColor: color,
+            borderRadius: 4,
+          },
+        }}
+      />
+      <Typography
+        variant="caption"
+        sx={{
+          display: 'block',
+          mt: 0.5,
+          color: color,
+          fontWeight: 500,
+          fontSize: '0.75rem',
+        }}
+      >
+        {message}
+      </Typography>
+    </Box>
+  );
+};
 
 // Esquemas de validación para cada paso
 const stepOneSchema = object({
@@ -30,7 +141,25 @@ const stepTwoSchema = object({
 });
 
 const stepThreeSchema = object({
-  newPassword: string().min(6, "La contraseña debe tener al menos 6 caracteres"),
+  newPassword: string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .max(64, "La contraseña no puede exceder 64 caracteres")
+    .refine(
+      (password) => /[a-z]/.test(password),
+      { message: "Debe contener al menos una letra minúscula" }
+    )
+    .refine(
+      (password) => /[A-Z]/.test(password),
+      { message: "Debe contener al menos una letra mayúscula" }
+    )
+    .refine(
+      (password) => /\d/.test(password),
+      { message: "Debe contener al menos un número" }
+    )
+    .refine(
+      (password) => /[!@#$%^&*(),.?":{}|<>]/.test(password),
+      { message: "Debe contener al menos un símbolo (!@#$%^&*(),.?\":{}|<>)" }
+    ),
   confirmPassword: string(),
 }).refine((data) => data.newPassword === data.confirmPassword, {
   message: "Las contraseñas no coinciden",
@@ -365,6 +494,8 @@ export default function PasswordRecoveryForm() {
                 {...stepThreeForm.register("newPassword")}
                 error={!!stepThreeForm.formState.errors.newPassword}
                 helperText={stepThreeForm.formState.errors.newPassword?.message}
+                inputProps={{ maxLength: 64 }}
+                placeholder="Mínimo 8 caracteres"
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -379,8 +510,21 @@ export default function PasswordRecoveryForm() {
                     </InputAdornment>
                   ),
                 }}
-                sx={{ mb: 2 }}
+                sx={{ mb: 1 }}
               />
+              <PasswordStrengthIndicator password={stepThreeForm.watch("newPassword") || ""} />
+              <Typography
+                variant="caption"
+                sx={{
+                  display: 'block',
+                  mt: 1,
+                  color: '#64748b',
+                  fontSize: '0.75rem',
+                  lineHeight: 1.2,
+                }}
+              >
+                Debe incluir: mayúsculas, minúsculas, números y símbolos (!@#$%^&*(),.?":{}|&lt;&gt;)
+              </Typography>
               
               <StyledTextField
                 fullWidth
@@ -390,6 +534,7 @@ export default function PasswordRecoveryForm() {
                 {...stepThreeForm.register("confirmPassword")}
                 error={!!stepThreeForm.formState.errors.confirmPassword}
                 helperText={stepThreeForm.formState.errors.confirmPassword?.message}
+                sx={{ mt: 2 }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
