@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
@@ -19,6 +20,7 @@ import Checkbox from "@mui/material/Checkbox";
 import { styled } from "@mui/material/styles";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DeleteIcon from "@mui/icons-material/Delete";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { AuthLayout, ProtectedRoute } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 
@@ -109,6 +111,7 @@ export default function AdminDeletePage() {
 }
 
 function AdminDeleteContent() {
+  const router = useRouter();
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAdmins, setSelectedAdmins] = useState<number[]>([]);
@@ -220,8 +223,8 @@ function AdminDeleteContent() {
               ))}
             </Grid>
 
-            {/* Delete Button */}
-            <Box sx={{ display: "flex", justifyContent: "center" }}>
+            {/* Action Buttons */}
+            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
               <AnimatedButton
                 variant="contained"
                 startIcon={<DeleteIcon />}
@@ -230,6 +233,29 @@ function AdminDeleteContent() {
               >
                 Eliminar Seleccionados
               </AnimatedButton>
+              
+              <Button
+                variant="contained"
+                startIcon={<ArrowBackIcon />}
+                onClick={() => router.push("/panelroot")}
+                sx={{
+                  borderRadius: "12px",
+                  padding: "8px 24px",
+                  textTransform: "none",
+                  fontSize: "1rem",
+                  fontWeight: "500",
+                  background: "linear-gradient(135deg, #1e40af 0%, #3b82f6 100%)",
+                  color: "white",
+                  transition: "all 0.3s ease",
+                  "&:hover": {
+                    background: "linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)",
+                    transform: "translateY(-1px)",
+                    boxShadow: "0 4px 12px rgba(59, 130, 246, 0.4)",
+                  },
+                }}
+              >
+                Volver al Panel Root
+              </Button>
             </Box>
           </StyledPaper>
         </Fade>

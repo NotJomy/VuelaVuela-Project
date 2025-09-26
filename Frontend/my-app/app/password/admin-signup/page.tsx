@@ -145,7 +145,8 @@ const PasswordStrengthIndicator = ({ password }: { password: string }) => {
 };
 
 const today = new Date();
-const maxDate = today.toISOString().split('T')[0];
+const maxDate18 = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+const maxDate = maxDate18.toISOString().split('T')[0];
 const minDate = new Date(today.getFullYear() - 100, today.getMonth(), today.getDate()).toISOString().split('T')[0];
 
 const formSchema = object({
@@ -164,10 +165,10 @@ const formSchema = object({
     (val: string) => {
       if (!val) return false;
       const date = new Date(val);
-      return date <= today && date >= new Date(minDate);
+      return date <= maxDate18 && date >= new Date(minDate);
     },
     {
-      message: `Ingrese una fecha de nacimiento válida`
+      message: `El administrador debe ser mayor de 18 años`
     }
   ),
   birthCountry: string().min(2, "Seleccione su país de nacimiento"),
@@ -972,48 +973,6 @@ function AdminSignupForm() {
                       padding: 0,
                     }}
                   >
-                  {/* DEBUG: Botones de prueba - Remover en producción */}
-                  <Box sx={{ mb: 2, p: 2, backgroundColor: '#f3f4f6', borderRadius: 1 }}>
-                    <Typography variant="caption" sx={{ mb: 1, display: 'block', color: '#6b7280' }}>
-                      🔧 Pruebas de resaltado (remover en producción):
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                      <Button 
-                        size="small" 
-                        variant="outlined" 
-                        color="error"
-                        onClick={() => {
-                          setConflictFields(prev => ({ ...prev, cedula: !prev.cedula }));
-                          console.log('🔴 Toggle cédula error');
-                        }}
-                      >
-                        Toggle Cédula
-                      </Button>
-                      <Button 
-                        size="small" 
-                        variant="outlined" 
-                        color="error"
-                        onClick={() => {
-                          setConflictFields(prev => ({ ...prev, email: !prev.email }));
-                          console.log('🔴 Toggle email error');
-                        }}
-                      >
-                        Toggle Email
-                      </Button>
-                      <Button 
-                        size="small" 
-                        variant="outlined" 
-                        color="error"
-                        onClick={() => {
-                          setConflictFields(prev => ({ ...prev, username: !prev.username }));
-                          console.log('🔴 Toggle username error');
-                        }}
-                      >
-                        Toggle Username
-                      </Button>
-                    </Box>
-                  </Box>
-
                     {/* Sección 3: Datos Personales */}
                     <Box sx={{ mb: 4 }}>
                       <Typography variant="h6" align="center" sx={{ mb: 2, color: "#dc2626", fontWeight: "bold" }}>
@@ -1114,7 +1073,7 @@ function AdminSignupForm() {
                                   form.setValue("birthDate", "");
                                 }
                               }}
-                              maxDate={dayjs()}
+                              maxDate={dayjs().subtract(18, "year")}
                               minDate={dayjs().subtract(100, "year")}
                               enableAccessibleFieldDOMStructure={false}
                               slots={{
@@ -1355,7 +1314,7 @@ function AdminSignupForm() {
                             Registrando...
                           </Box>
                         ) : (
-                          "Crear Cuenta de Administrador"
+                          "Crear Administrador"
                         )}
                       </AnimatedButton>
                     </Box>

@@ -375,7 +375,6 @@ export default function LoginPage() {
                   </InputAdornment>
                 ),
               }}
-              sx={{ mb: 3 }}
             />
 
             <AnimatedButton
