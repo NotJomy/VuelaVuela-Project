@@ -133,15 +133,16 @@ const PasswordStrengthIndicator = ({ password }: { password: string }) => {
 
 // Esquemas de validación para cada paso
 const stepOneSchema = object({
-  email: email("Ingrese un email válido"),
+  email: string().trim().email("Ingrese un email válido"),
 });
 
 const stepTwoSchema = object({
-  code: string().length(6, "El código debe tener 6 dígitos").regex(/^\d{6}$/, "Solo números"),
+  code: string().trim().length(6, "El código debe tener 6 dígitos").regex(/^\d{6}$/, "Solo números"),
 });
 
 const stepThreeSchema = object({
   newPassword: string()
+    .trim()
     .min(8, "La contraseña debe tener al menos 8 caracteres")
     .max(64, "La contraseña no puede exceder 64 caracteres")
     .refine(
@@ -160,7 +161,7 @@ const stepThreeSchema = object({
       (password) => /[!@#$%^&*(),.?":{}|<>]/.test(password),
       { message: "Debe contener al menos un símbolo (!@#$%^&*(),.?\":{}|<>)" }
     ),
-  confirmPassword: string(),
+  confirmPassword: string().trim(),
 }).refine((data) => data.newPassword === data.confirmPassword, {
   message: "Las contraseñas no coinciden",
   path: ["confirmPassword"],

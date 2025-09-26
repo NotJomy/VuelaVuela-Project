@@ -19,8 +19,8 @@ import { useAuth } from "../../../src/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 
 const loginSchema = object({
-  username: string().min(1, "El usuario es requerido"),
-  password: string().min(1, "La contraseña es requerida"),
+  username: string().trim().min(1, "El usuario es requerido"),
+  password: string().trim().min(1, "La contraseña es requerida"),
 });
 
 type LoginFormData = zodInfer<typeof loginSchema>;

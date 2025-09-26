@@ -167,12 +167,15 @@ const minDate = new Date(1925, 0, 1).toISOString().split('T')[0];
 const formSchema = object({
   profileImage: string().optional(),
   firstName: string()
+    .trim()
     .min(2, "Ingrese sus nombres")
     .regex(nameRegex, "Los nombres solo pueden contener letras, espacios y acentos"),
   lastName: string()
+    .trim()
     .min(2, "Ingrese sus apellidos")
     .regex(nameRegex, "Los apellidos solo pueden contener letras, espacios y acentos"),
   cedula: string()
+    .trim()
     .min(7, "La cédula debe tener al menos 7 dígitos")
     .max(10, "La cédula debe tener máximo 10 dígitos")
     .regex(/^\d+$/, "La cédula solo puede contener números"),
@@ -186,14 +189,15 @@ const formSchema = object({
       message: `Debe ser mayor de 18 años (nacido antes de ${new Date().getFullYear() - 18}) y posterior a 1925`
     }
   ),
-  birthCountry: string().min(2, "Seleccione su país de nacimiento"),
-  birthState: string().optional(), // Ahora opcional
-  birthCity: string().optional(), // Ahora opcional
-  gender: string().min(1, "Seleccione su género"),
-  address: string().min(2, "Ingrese su dirección de facturación"),
-  email: string().email("Ingrese un email válido"),
-  username: string().min(2, "Ingrese un nombre de usuario"),
+  birthCountry: string().trim().min(2, "Seleccione su país de nacimiento"),
+  birthState: string().trim().optional(), // Ahora opcional
+  birthCity: string().trim().optional(), // Ahora opcional
+  gender: string().trim().min(1, "Seleccione su género"),
+  address: string().trim().min(2, "Ingrese su dirección de facturación"),
+  email: string().trim().email("Ingrese un email válido"),
+  username: string().trim().min(2, "Ingrese un nombre de usuario"),
   password: string()
+    .trim()
     .min(8, "La contraseña debe tener al menos 8 caracteres")
     .max(64, "La contraseña no puede exceder 64 caracteres")
     .refine(
