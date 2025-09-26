@@ -570,7 +570,10 @@ export default function Home() {
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 <Chip
                   avatar={
-                    <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a" }}>
+                    <Avatar 
+                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+                      sx={{ bgcolor: "#fbbf24", color: "#1e3a8a" }}
+                    >
                       {user.usuario?.charAt(0).toUpperCase() || "U"}
                     </Avatar>
                   }
@@ -639,7 +642,10 @@ export default function Home() {
             {isAuthenticated && user ? (
               <Chip
                 avatar={
-                  <Avatar sx={{ bgcolor: "#fbbf24", color: "#1e3a8a", width: 24, height: 24, fontSize: "0.8rem" }}>
+                  <Avatar 
+                    src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+                    sx={{ bgcolor: "#fbbf24", color: "#1e3a8a", width: 24, height: 24, fontSize: "0.8rem" }}
+                  >
                     {user.usuario?.charAt(0).toUpperCase() || "U"}
                   </Avatar>
                 }
@@ -791,6 +797,7 @@ export default function Home() {
                 <Box key="user-header" sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                     <Avatar 
+                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
                       sx={{ 
                         bgcolor: isRoot ? "#dc2626" : isAdmin ? "#7c3aed" : "#058ED0", 
                         width: 48, 
@@ -1087,6 +1094,7 @@ export default function Home() {
                   {/* User Info */}
                   <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
                     <Avatar 
+                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
                       sx={{ 
                         bgcolor: "#fbbf24", 
                         color: "#1e3a8a",

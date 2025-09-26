@@ -2,6 +2,43 @@ import * as ClienteModel from "../models/clienteModel.js";
 import * as ValidationModel from "../models/validationModel.js";
 import bcrypt from 'bcryptjs';
 
+// Función helper para convertir imagen bytea a base64
+const convertImageToBase64 = (imageData) => {
+  if (!imageData) return null;
+  
+  try {
+    // Si ya es un string (base64), devolverlo
+    if (typeof imageData === 'string') {
+      console.log('🖼️ Imagen ya es string, usando tal como está');
+      return imageData;
+    }
+    
+    // Si es un Buffer, convertir a base64
+    if (Buffer.isBuffer(imageData)) {
+      console.log('🖼️ Imagen es Buffer, convirtiendo a base64');
+      return imageData.toString('base64');
+    }
+    
+    // Si es un array de bytes (como puede venir de PostgreSQL bytea)
+    if (Array.isArray(imageData)) {
+      console.log('🖼️ Imagen es Array, convirtiendo a Buffer y luego base64');
+      return Buffer.from(imageData).toString('base64');
+    }
+    
+    // Si es un objeto con data (como puede venir de PostgreSQL)
+    if (imageData && imageData.data && Array.isArray(imageData.data)) {
+      console.log('🖼️ Imagen tiene propiedad data, convirtiendo a base64');
+      return Buffer.from(imageData.data).toString('base64');
+    }
+    
+    console.log('🖼️ Formato de imagen no reconocido:', typeof imageData, imageData);
+    return null;
+  } catch (error) {
+    console.error('❌ Error convirtiendo imagen a base64:', error);
+    return null;
+  }
+};
+
 // Login de cliente
 export const loginCliente = async (req, res) => {
   try {
@@ -156,6 +193,10 @@ export const createCliente = async (req, res) => {
     console.log("📦 Datos finales para crear cliente:", JSON.stringify(clienteData, null, 2));
 
     const nuevoCliente = await ClienteModel.createCliente(clienteData);
+
+    // Convertir imagen a base64 usando función helper para la respuesta
+    nuevoCliente.imagen = convertImageToBase64(nuevoCliente.imagen);
+    console.log('🖼️ Imagen procesada para respuesta de registro:', nuevoCliente.imagen ? 'Sí tiene imagen' : 'No tiene imagen');
 
     res.status(201).json(nuevoCliente);
   } catch (error) {

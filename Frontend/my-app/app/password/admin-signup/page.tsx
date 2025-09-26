@@ -157,7 +157,8 @@ const formSchema = object({
     .min(2, "Ingrese sus apellidos")
     .regex(nameRegex, "Los apellidos solo pueden contener letras, espacios y acentos"),
   cedula: string()
-    .min(6, "La cédula debe tener al menos 6 dígitos")
+    .min(7, "La cédula debe tener al menos 7 dígitos")
+    .max(10, "La cédula debe tener máximo 10 dígitos")
     .regex(/^\d+$/, "La cédula solo puede contener números"),
   birthDate: string().refine(
     (val: string) => {
@@ -308,8 +309,8 @@ function AdminSignupForm() {
   // Función para permitir solo números en el campo de cédula
   const handleCedulaChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
-    // Solo permitir números
-    const numericValue = value.replace(/\D/g, '');
+    // Solo permitir números y máximo 10 dígitos
+    const numericValue = value.replace(/\D/g, '').slice(0, 10);
     form.setValue("cedula", numericValue);
   };
 
