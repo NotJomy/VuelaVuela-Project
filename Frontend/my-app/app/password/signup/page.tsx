@@ -24,6 +24,7 @@ import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
 import Avatar from "@mui/material/Avatar";
 import { apiService, type RegistrationData } from "../../../src/services/api";
+import { registerClientWithErrorHandling } from "../../../src/services/registration";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import LinearProgress from "@mui/material/LinearProgress";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
@@ -307,12 +308,21 @@ export default function SignupForm() {
     setIsClient(true);
   }, []);
 
+  // Función para limpiar errores de conflicto cuando el usuario modifica un campo
+  const clearConflictError = (field: keyof typeof conflictFields) => {
+    if (conflictFields[field]) {
+      setConflictFields(prev => ({ ...prev, [field]: false }));
+    }
+  };
+
   // Función para permitir solo números en el campo de cédula
   const handleCedulaChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     // Solo permitir números y máximo 10 dígitos
     const numericValue = value.replace(/\D/g, '').slice(0, 10);
     form.setValue("cedula", numericValue);
+    // Limpiar error de conflicto cuando el usuario modifica el campo
+    clearConflictError('cedula');
   };
 
   // Función para permitir solo letras en nombres y apellidos
@@ -461,58 +471,57 @@ export default function SignupForm() {
       console.log("📤 Datos preparados para envío:", registrationData);
       console.log("🖼️ Archivo de imagen:", profileImageFile);
 
-      // Call the API to register client
-      const result = await apiService.registerClient(
+      // Usar el nuevo servicio de registro con manejo mejorado de errores
+      const result = await registerClientWithErrorHandling(
         registrationData, 
         profileImageFile || undefined
       );
 
       console.log("✅ Respuesta del servidor:", result);
 
-      if (result.success) {
-        setSuccessMessage("¡Registro completado exitosamente! Iniciando sesión...");
-        setShowAlert(true);
+      // Si llegamos aquí, el registro fue exitoso
+      setSuccessMessage("¡Registro completado exitosamente! Iniciando sesión...");
+      setShowAlert(true);
+      
+      try {
+        // Intentar hacer login automático con las credenciales recién creadas
+        console.log("🔄 Iniciando sesión automática...");
         
-        try {
-          // Intentar hacer login automático con las credenciales recién creadas
-          console.log("🔄 Iniciando sesión automática...");
-          
-          const loginData = {
-            usuario: values.username,
-            contrasena: values.password,
-          };
+        const loginData = {
+          usuario: values.username,
+          contrasena: values.password,
+        };
 
-          const loginResponse = await apiService.login(loginData);
+        const loginResponse = await apiService.login(loginData);
+        
+        if (loginResponse.success && loginResponse.cliente) {
+          console.log("✅ Login automático exitoso:", loginResponse);
           
-          if (loginResponse.success && loginResponse.cliente) {
-            console.log("✅ Login automático exitoso:", loginResponse);
-            
-            // Iniciar sesión con los datos del cliente
-            login(loginResponse.cliente);
-            
-            // Reset form
-            form.reset();
-            setProfileImage(null);
-            setProfileImageFile(null);
-            
-            // Redireccionar al home después del login
-            setTimeout(() => {
-              router.push("/");
-            }, 1500);
-          } else {
-            // Si falla el login automático, redireccionar al login manual
-            console.warn("⚠️ Login automático falló, redirigiendo al login");
-            setTimeout(() => {
-              router.push("/password/login");
-            }, 3000);
-          }
-        } catch (loginError) {
-          console.error("❌ Error en login automático:", loginError);
+          // Iniciar sesión con los datos del cliente
+          login(loginResponse.cliente);
+          
+          // Reset form
+          form.reset();
+          setProfileImage(null);
+          setProfileImageFile(null);
+          
+          // Redireccionar al home después del login
+          setTimeout(() => {
+            router.push("/");
+          }, 1500);
+        } else {
           // Si falla el login automático, redireccionar al login manual
+          console.warn("⚠️ Login automático falló, redirigiendo al login");
           setTimeout(() => {
             router.push("/password/login");
           }, 3000);
         }
+      } catch (loginError) {
+        console.error("❌ Error en login automático:", loginError);
+        // Si falla el login automático, redireccionar al login manual
+        setTimeout(() => {
+          router.push("/password/login");
+        }, 3000);
       }
       
     } catch (error) {
@@ -532,6 +541,8 @@ export default function SignupForm() {
       // Verificar si el error tiene la propiedad apiResponse (implementación futura)
       const apiResponse = (error as any).apiResponse;
       console.log('🔍 Respuesta API estructurada:', apiResponse);
+      console.log('🔍 Detalles disponibles en apiResponse:', apiResponse?.details);
+      console.log('🔍 Es array apiResponse.details?', Array.isArray(apiResponse?.details));
       
       // Resetear conflictos
       setConflictFields({ cedula: false, email: false, username: false });
@@ -1179,7 +1190,7 @@ export default function SignupForm() {
                           error={!!form.formState.errors.cedula || conflictFields.cedula}
                           helperText={
                             conflictFields.cedula 
-                              ? "Esta cédula ya está registrada" 
+                              ? "⚠️ Esta cédula ya está registrada en el sistema" 
                               : form.formState.errors.cedula?.message
                           }
                           placeholder="Solo números"
@@ -1189,6 +1200,7 @@ export default function SignupForm() {
                                 '& fieldset': {
                                   borderColor: '#dc2626 !important',
                                   borderWidth: '2px !important',
+                                  animation: 'shake 0.5s ease-in-out',
                                 },
                                 '&:hover fieldset': {
                                   borderColor: '#dc2626 !important',
@@ -1196,6 +1208,11 @@ export default function SignupForm() {
                                 '&.Mui-focused fieldset': {
                                   borderColor: '#dc2626 !important',
                                 },
+                                backgroundColor: '#fef2f2',
+                              },
+                              '& .MuiFormHelperText-root': {
+                                color: '#dc2626 !important',
+                                fontWeight: 'bold',
                               },
                             }),
                           }}
@@ -1343,7 +1360,7 @@ export default function SignupForm() {
                           error={!!form.formState.errors.email || conflictFields.email}
                           helperText={
                             conflictFields.email 
-                              ? "Este correo electrónico ya está registrado" 
+                              ? "⚠️ Este correo electrónico ya está registrado en el sistema" 
                               : form.formState.errors.email?.message
                           }
                           placeholder="Ingrese su correo electrónico"
@@ -1353,6 +1370,7 @@ export default function SignupForm() {
                                 '& fieldset': {
                                   borderColor: '#dc2626 !important',
                                   borderWidth: '2px !important',
+                                  animation: 'shake 0.5s ease-in-out',
                                 },
                                 '&:hover fieldset': {
                                   borderColor: '#dc2626 !important',
@@ -1360,6 +1378,11 @@ export default function SignupForm() {
                                 '&.Mui-focused fieldset': {
                                   borderColor: '#dc2626 !important',
                                 },
+                                backgroundColor: '#fef2f2',
+                              },
+                              '& .MuiFormHelperText-root': {
+                                color: '#dc2626 !important',
+                                fontWeight: 'bold',
                               },
                             }),
                           }}
@@ -1398,7 +1421,7 @@ export default function SignupForm() {
                           error={!!form.formState.errors.username || conflictFields.username}
                           helperText={
                             conflictFields.username 
-                              ? "Este nombre de usuario ya está registrado" 
+                              ? "⚠️ Este nombre de usuario ya está registrado en el sistema" 
                               : form.formState.errors.username?.message
                           }
                           placeholder="Ingrese su nombre de usuario"
@@ -1408,6 +1431,7 @@ export default function SignupForm() {
                                 '& fieldset': {
                                   borderColor: '#dc2626 !important',
                                   borderWidth: '2px !important',
+                                  animation: 'shake 0.5s ease-in-out',
                                 },
                                 '&:hover fieldset': {
                                   borderColor: '#dc2626 !important',
@@ -1415,6 +1439,11 @@ export default function SignupForm() {
                                 '&.Mui-focused fieldset': {
                                   borderColor: '#dc2626 !important',
                                 },
+                                backgroundColor: '#fef2f2',
+                              },
+                              '& .MuiFormHelperText-root': {
+                                color: '#dc2626 !important',
+                                fontWeight: 'bold',
                               },
                             }),
                           }}

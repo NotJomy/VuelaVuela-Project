@@ -1054,5 +1054,26 @@ class ApiService {
 
 }
 
+// Función helper para crear errores que preserven la respuesta del backend
+const createEnhancedError = (responseText: string, status: number): Error => {
+  let errorData;
+  try {
+    errorData = JSON.parse(responseText);
+    console.log('❌ Error parseado como JSON:', errorData);
+  } catch (parseError) {
+    console.log('❌ No se pudo parsear como JSON, usando texto plano');
+    errorData = { message: responseText || `HTTP ${status}` };
+  }
+  
+  // Crear error personalizado que preserve la estructura del backend
+  const customError = new Error(errorData.message || errorData.error || `Error ${status}`);
+  // Añadir la respuesta completa del API al error
+  (customError as any).apiResponse = errorData;
+  (customError as any).statusCode = status;
+  
+  console.log('🚨 Error personalizado creado con apiResponse:', (customError as any).apiResponse);
+  return customError;
+};
+
 export const apiService = new ApiService();
 export default apiService;
