@@ -56,17 +56,27 @@ export default function PanelRootPage() {
   const { user, isRoot, isAdmin, isCliente, logout } = useAuth();
   const router = useRouter();
 
+  // Redireccionar usuarios no-root a la página principal
+  React.useEffect(() => {
+    if (user && !isRoot) {
+      console.log('❌ Acceso denegado: Usuario no es root, redirigiendo a home');
+      router.replace('/');
+      return;
+    }
+  }, [user, isRoot, router]);
+
   const handleLogout = () => {
     logout();
     router.push('/password/login');
   };
 
-  if (!user) {
+  // No mostrar nada mientras se redirecciona o si no hay usuario
+  if (!user || !isRoot) {
     return null;
   }
 
   return (
-    <ProtectedRoute requireAuth={true} allowedRoles={['root', 'admin', 'cliente']}>
+    <ProtectedRoute requireAuth={true} allowedRoles={['root']}>
       <GradientBackground>
         <MainContainer sx={{ maxWidth: 1200, mx: 'auto' }}>
           {/* Header */}

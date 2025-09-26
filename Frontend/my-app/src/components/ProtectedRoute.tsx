@@ -86,52 +86,17 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
-  // Verificar roles si está autenticado
+  // Verificar roles si está autenticado y redireccionar automáticamente
+  React.useEffect(() => {
+    if (isAuthenticated && user && !allowedRoles.includes(user.rol)) {
+      console.log(`❌ Acceso denegado para ${user.usuario} (rol: ${user.rol}) - Redirigiendo a home`);
+      router.replace('/');
+    }
+  }, [isAuthenticated, user, allowedRoles, router]);
+
+  // Si el usuario no tiene el rol correcto, no mostrar nada mientras redirecciona
   if (isAuthenticated && user && !allowedRoles.includes(user.rol)) {
-    return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: '50vh',
-          p: 3,
-        }}
-      >
-        <StyledPaper>
-          <SecurityIcon sx={{ fontSize: 60, color: '#f59e0b', mb: 2 }} />
-          <Typography variant="h5" sx={{ mb: 2, fontWeight: 'bold' }}>
-            Acceso Denegado
-          </Typography>
-          <Typography variant="body1" sx={{ mb: 2, color: '#64748b' }}>
-            No tienes permisos para acceder a esta página
-          </Typography>
-          <Box sx={{ mb: 3 }}>
-            <Typography variant="body2" sx={{ color: '#6b7280' }}>
-              <strong>Tu rol actual:</strong> {user.rol}
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#6b7280' }}>
-              <strong>Roles permitidos:</strong> {allowedRoles.join(', ')}
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#6b7280' }}>
-              <strong>Usuario:</strong> {user.usuario}
-            </Typography>
-          </Box>
-          <Button
-            variant="contained"
-            onClick={() => router.back()}
-            sx={{
-              background: 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #4b5563 0%, #374151 100%)',
-              },
-            }}
-          >
-            Volver Atrás
-          </Button>
-        </StyledPaper>
-      </Box>
-    );
+    return null;
   }
 
   // Si todo está bien, mostrar el contenido
