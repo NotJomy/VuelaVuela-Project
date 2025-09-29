@@ -5,6 +5,7 @@ import "./mobile-scroll.css";
 import { AuthProvider } from "../src/contexts/AuthContext";
 import ThemeProvider from "../src/providers/ThemeProvider";
 import { RootRouteGuard } from "../src/components";
+import ProfileCompletionGuard from "../src/hooks/useProfileCompletion";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,7 +36,9 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             <RootRouteGuard>
-              {children}
+              <ProfileCompletionGuard>
+                {children}
+              </ProfileCompletionGuard>
             </RootRouteGuard>
           </AuthProvider>
         </ThemeProvider>

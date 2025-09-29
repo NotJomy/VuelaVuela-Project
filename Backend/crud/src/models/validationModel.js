@@ -67,9 +67,10 @@ export const checkUsernameExists = async (username) => {
 };
 
 // Verificar si una cédula ya existe en cualquiera de las dos tablas
-export const checkCedulaExists = async (cedula) => {
+export const checkCedulaExists = async (cedula, excludeAdminId = null) => {
   console.log('🔍 === Verificando cédula duplicada ===');
   console.log('🆔 Cédula a verificar:', cedula);
+  console.log('🚫 Excluir admin ID:', excludeAdminId);
   
   // Buscar en tabla Cliente
   const clienteQuery = `SELECT 'cliente' as tabla, cedula FROM Cliente WHERE cedula = $1`;
@@ -80,9 +81,16 @@ export const checkCedulaExists = async (cedula) => {
     return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
   }
   
-  // Buscar en tabla Administrador
-  const adminQuery = `SELECT 'administrador' as tabla, cedula FROM Administrador WHERE cedula = $1`;
-  const adminResult = await pool.query(adminQuery, [cedula]);
+  // Buscar en tabla Administrador (excluyendo el admin especificado si se proporciona)
+  let adminQuery = `SELECT 'administrador' as tabla, cedula, idadmin FROM Administrador WHERE cedula = $1`;
+  let adminParams = [cedula];
+  
+  if (excludeAdminId) {
+    adminQuery += ` AND idadmin != $2`;
+    adminParams.push(excludeAdminId);
+  }
+  
+  const adminResult = await pool.query(adminQuery, adminParams);
   
   if (adminResult.rows.length > 0) {
     console.log('❌ Cédula ya existe en tabla Administrador');
@@ -94,66 +102,73 @@ export const checkCedulaExists = async (cedula) => {
 };
 
 // Función integral para verificar todos los campos únicos
-export const validateUniqueFields = async (email, username, cedula) => {
+export const validateUniqueFields = async (email, username, cedula, excludeAdminId = null) => {
   console.log('🛡️ === VALIDACIÓN INTEGRAL DE CAMPOS ÚNICOS ===');
+  console.log('🚫 Excluir admin ID:', excludeAdminId);
   
   const errors = [];
   
-  // Verificar email
-  const emailCheck = await checkEmailExists(email);
-  if (emailCheck.exists) {
-    let message;
-    if (emailCheck.table === 'root') {
-      message = 'El correo electrónico ya está registrado como SUPER ADMINISTRADOR (ROOT)';
-    } else if (emailCheck.table === 'administrador') {
-      message = 'El correo electrónico ya está registrado como administrador';
-    } else {
-      message = 'El correo electrónico ya está registrado como cliente';
+  // Verificar email (solo si se proporciona)
+  if (email) {
+    const emailCheck = await checkEmailExists(email);
+    if (emailCheck.exists) {
+      let message;
+      if (emailCheck.table === 'root') {
+        message = 'El correo electrónico ya está registrado como SUPER ADMINISTRADOR (ROOT)';
+      } else if (emailCheck.table === 'administrador') {
+        message = 'El correo electrónico ya está registrado como administrador';
+      } else {
+        message = 'El correo electrónico ya está registrado como cliente';
+      }
+      
+      errors.push({
+        field: 'email',
+        message: message,
+        table: emailCheck.table
+      });
     }
-    
-    errors.push({
-      field: 'email',
-      message: message,
-      table: emailCheck.table
-    });
   }
   
-  // Verificar username
-  const usernameCheck = await checkUsernameExists(username);
-  if (usernameCheck.exists) {
-    let message;
-    if (usernameCheck.table === 'root') {
-      message = 'El nombre de usuario ya está registrado como SUPER ADMINISTRADOR (ROOT)';
-    } else if (usernameCheck.table === 'administrador') {
-      message = 'El nombre de usuario ya está registrado como administrador';
-    } else {
-      message = 'El nombre de usuario ya está registrado como cliente';
+  // Verificar username (solo si se proporciona)
+  if (username) {
+    const usernameCheck = await checkUsernameExists(username);
+    if (usernameCheck.exists) {
+      let message;
+      if (usernameCheck.table === 'root') {
+        message = 'El nombre de usuario ya está registrado como SUPER ADMINISTRADOR (ROOT)';
+      } else if (usernameCheck.table === 'administrador') {
+        message = 'El nombre de usuario ya está registrado como administrador';
+      } else {
+        message = 'El nombre de usuario ya está registrado como cliente';
+      }
+      
+      errors.push({
+        field: 'username',
+        message: message,
+        table: usernameCheck.table
+      });
     }
-    
-    errors.push({
-      field: 'username',
-      message: message,
-      table: usernameCheck.table
-    });
   }
   
-  // Verificar cédula
-  const cedulaCheck = await checkCedulaExists(cedula);
-  if (cedulaCheck.exists) {
-    let message;
-    if (cedulaCheck.table === 'root') {
-      message = 'La cédula ya está registrada como SUPER ADMINISTRADOR (ROOT)';
-    } else if (cedulaCheck.table === 'administrador') {
-      message = 'La cédula ya está registrada como administrador';
-    } else {
-      message = 'La cédula ya está registrada como cliente';
+  // Verificar cédula (solo si se proporciona)
+  if (cedula) {
+    const cedulaCheck = await checkCedulaExists(cedula, excludeAdminId);
+    if (cedulaCheck.exists) {
+      let message;
+      if (cedulaCheck.table === 'root') {
+        message = 'La cédula ya está registrada como SUPER ADMINISTRADOR (ROOT)';
+      } else if (cedulaCheck.table === 'administrador') {
+        message = 'La cédula ya está registrada como administrador';
+      } else {
+        message = 'La cédula ya está registrada como cliente';
+      }
+      
+      errors.push({
+        field: 'cedula',
+        message: message,
+        table: cedulaCheck.table
+      });
     }
-    
-    errors.push({
-      field: 'cedula',
-      message: message,
-      table: cedulaCheck.table
-    });
   }
   
   return {

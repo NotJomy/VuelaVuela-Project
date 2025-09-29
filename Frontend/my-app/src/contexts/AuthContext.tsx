@@ -34,9 +34,10 @@ interface AuthContextType {
   isRoot: boolean;
   isAdmin: boolean;
   isCliente: boolean;
-  login: (userData: any) => void; // Acepta cualquier tipo de datos de usuario
+  login: (userData: any) => Promise<void>; // Acepta cualquier tipo de datos de usuario
   logout: () => void;
   loading: boolean;
+  checkProfileCompletion: () => Promise<boolean>; // Nueva función para verificar perfil
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -156,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token]);
 
-  const login = (loginData: any) => {
+  const login = async (loginData: any) => {
     try {
       console.log('✅ Login iniciado con datos:', loginData);
       
@@ -169,9 +170,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!decodedData) {
           throw new Error('Token JWT inválido');
         }
-        userData = decodedData;
+        
+        // Para administradores, necesitamos obtener el idadmin del backend
+        if (decodedData.rol === 'admin') {
+          console.log('🔍 Admin detectado, obteniendo datos completos del backend...');
+          
+          try {
+            // Hacer petición para obtener datos completos del admin
+            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admins`, {
+              headers: {
+                'Authorization': `Bearer ${loginData}`
+              }
+            });
+            
+            if (response.ok) {
+              const admins = await response.json();
+              // Buscar el admin actual por usuario
+              const currentAdmin = admins.find((admin: any) => admin.usuario === decodedData.usuario);
+              
+              if (currentAdmin) {
+                console.log('✅ Datos completos del admin obtenidos:', currentAdmin);
+                userData = {
+                  id: currentAdmin.idadmin,
+                  idadmin: currentAdmin.idadmin,
+                  usuario: currentAdmin.usuario,
+                  rol: 'admin',
+                  tabla: 'administrador',
+                  nombre: currentAdmin.nombre,
+                  apellido: currentAdmin.apellido,
+                  correo: currentAdmin.correo,
+                  cedula: currentAdmin.cedula,
+                  // Agregar otros campos si están disponibles
+                };
+              } else {
+                console.error('❌ No se encontró el admin en la base de datos');
+                userData = decodedData;
+              }
+            } else {
+              console.error('❌ Error obteniendo datos del admin:', response.status);
+              userData = decodedData;
+            }
+          } catch (error) {
+            console.error('❌ Error en petición de datos admin:', error);
+            userData = decodedData;
+          }
+        } else {
+          userData = decodedData;
+        }
+        
         setToken(loginData); // Mantener el token JWT real
         localStorage.setItem('vuelavuela_token', loginData); // Guardar el token JWT real
+        localStorage.setItem('token', loginData); // También guardar en 'token' para compatibilidad
         // También guardar los datos del usuario para persistencia
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
@@ -250,6 +299,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(userData);
       console.log('✅ Usuario autenticado:', userData);
       
+      // Trigger inmediato para verificación de perfil si es admin
+      if (userData.rol === 'admin' && userData.idadmin) {
+        console.log('🔄 Admin logueado, programando verificación de perfil inmediata');
+        setTimeout(() => {
+          console.log('⚡ Trigger verificación de perfil post-login');
+        }, 300);
+      }
+      
     } catch (error) {
       console.error('❌ Error en login:', error);
       throw error;
@@ -265,6 +322,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     // Redirigir al home
     router.push('/');
+  };
+
+  // Función para verificar si un administrador requiere completar su perfil
+  const checkProfileCompletion = async (): Promise<boolean> => {
+    console.log('🔍 Verificando completitud del perfil para:', { user: user?.usuario, rol: user?.rol, idadmin: user?.idadmin });
+    
+    if (!user || user.rol !== 'admin' || !user.idadmin) {
+      console.log('❌ Usuario no es admin o no tiene idadmin');
+      return false;
+    }
+
+    try {
+      const authToken = token || localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+      console.log('🔑 Token para verificación:', authToken ? 'Token encontrado' : 'No hay token');
+      
+      if (!authToken) {
+        console.log('❌ No se encontró token de autenticación');
+        return false;
+      }
+
+      console.log('📡 Haciendo petición a:', `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`);
+      
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`, {
+        headers: {
+          'Authorization': `Bearer ${authToken}`
+        }
+      });
+
+      console.log('📡 Respuesta del servidor:', { status: response.status, ok: response.ok });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('📦 Datos de completitud:', data);
+        return data.requiere_completar_perfil;
+      } else {
+        const errorText = await response.text();
+        console.error('❌ Error en respuesta:', errorText);
+      }
+    } catch (error) {
+      console.error('❌ Error verificando completitud del perfil:', error);
+    }
+
+    return false;
   };
 
   // Computed properties para roles
@@ -283,6 +383,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     logout,
     loading,
+    checkProfileCompletion,
   };
 
   return (

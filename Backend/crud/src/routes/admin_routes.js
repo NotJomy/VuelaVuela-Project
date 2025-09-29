@@ -8,6 +8,8 @@ import {
   updateAdmin,
   deleteAdmin,
   changeAdminPassword,
+  checkProfileCompletion,
+  completeProfile,
 } from "../controllers/admin_controller.js";
 
 const router = express.Router();
@@ -30,5 +32,11 @@ router.delete("/:id", verifyToken, requireRoot, deleteAdmin);
 
 // Cambiar contraseña - ROOT y ADMIN (pueden cambiar su propia contraseña)
 router.put("/:id/change-password", verifyToken, requireAdminOrRoot, changeAdminPassword);
+
+// Verificar si requiere completar perfil - ADMIN puede verificar su propio perfil
+router.get("/:id/profile-completion", verifyToken, requireAdminOrRoot, checkProfileCompletion);
+
+// Completar perfil (primera vez) - ADMIN puede completar su propio perfil
+router.put("/:id/complete-profile", upload.single("imagen"), verifyToken, requireAdminOrRoot, completeProfile);
 
 export default router;

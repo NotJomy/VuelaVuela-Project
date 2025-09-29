@@ -114,11 +114,11 @@ export default function LoginPage() {
         if (response.token && response.userType) {
           // Login de ROOT o ADMIN con token JWT
           console.log("🔑 Login con token JWT para:", response.userType);
-          login(response.token);
+          await login(response.token);
         } else if (response.cliente) {
           // Login de CLIENTE con datos completos
           console.log("👤 Login de cliente con datos completos");
-          login(response.cliente);
+          await login(response.cliente);
         } else {
           console.warn("⚠️ Respuesta de login no reconocida:", response);
           throw new Error("Formato de respuesta de login no válido");

@@ -498,7 +498,7 @@ export default function SignupForm() {
           console.log("✅ Login automático exitoso:", loginResponse);
           
           // Iniciar sesión con los datos del cliente
-          login(loginResponse.cliente);
+          await login(loginResponse.cliente);
           
           // Reset form
           form.reset();

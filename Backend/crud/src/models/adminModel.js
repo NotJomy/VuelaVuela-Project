@@ -16,12 +16,28 @@ export const createAdmin = async (admin) => {
     estado,
     ciudad,
     imagen,
+    requiere_completar_perfil = false,
   } = admin;
+
+  // Primero, verificar si la columna requiere_completar_perfil existe, si no, agregarla
+  try {
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                       WHERE table_name = 'administrador' AND column_name = 'requiere_completar_perfil') THEN
+          ALTER TABLE Administrador ADD COLUMN requiere_completar_perfil BOOLEAN DEFAULT false;
+        END IF;
+      END $$;
+    `);
+  } catch (error) {
+    console.log('Columna requiere_completar_perfil ya existe o error al agregar:', error.message);
+  }
 
   const query = `INSERT INTO Administrador (
     cedula, usuario, nombre, apellido, correo, contrasena, fechaNacimiento, genero,
-    direccionFacturacion, pais, estado, ciudad, imagen
-  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`;
+    direccionFacturacion, pais, estado, ciudad, imagen, requiere_completar_perfil
+  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`;
 
   const result = await pool.query(query, [
     cedula,
@@ -37,6 +53,7 @@ export const createAdmin = async (admin) => {
     estado,
     ciudad,
     imagen,
+    requiere_completar_perfil,
   ]);
 
   return result.rows[0];
@@ -46,6 +63,72 @@ export const createAdmin = async (admin) => {
 export const getAllAdmins = async () => {
   const result = await pool.query("SELECT * FROM Administrador");
   return result.rows;
+};
+
+// Verificar si un admin requiere completar su perfil
+export const requiresProfileCompletion = async (idadmin) => {
+  try {
+    console.log("🔍 AdminModel: Verificando perfil para idadmin:", idadmin);
+    const result = await pool.query(
+      "SELECT requiere_completar_perfil FROM Administrador WHERE idadmin = $1",
+      [idadmin]
+    );
+    
+    console.log("📊 AdminModel: Resultado de la consulta:", result.rows);
+    
+    if (result.rows.length === 0) {
+      console.log("❌ AdminModel: No se encontró administrador con ID:", idadmin);
+      return false;
+    }
+    
+    const requiresCompletion = result.rows[0].requiere_completar_perfil === true;
+    console.log("✅ AdminModel: ¿Requiere completar perfil?", requiresCompletion);
+    return requiresCompletion;
+  } catch (error) {
+    // Si la columna no existe, asumir que no requiere completar perfil
+    console.log('Error verificando perfil incompleto, asumiendo completo:', error.message);
+    return false;
+  }
+};
+
+// Completar perfil del administrador (primera vez)
+export const completeAdminProfile = async (idadmin, profileData) => {
+  const {
+    cedula,
+    nombre,
+    apellido,
+    fechaNacimiento,
+    genero,
+    direccionFacturacion,
+    pais,
+    estado,
+    ciudad,
+    contrasena, // Nueva contraseña (opcional)
+    imagen,
+  } = profileData;
+
+  let query = `
+    UPDATE Administrador 
+    SET cedula = $2, nombre = $3, apellido = $4, fechaNacimiento = $5, 
+        genero = $6, direccionFacturacion = $7, pais = $8, estado = $9, 
+        ciudad = $10, requiere_completar_perfil = false, imagen = $11
+  `;
+  
+  let values = [
+    idadmin, cedula, nombre, apellido, fechaNacimiento,
+    genero, direccionFacturacion, pais, estado, ciudad, imagen
+  ];
+
+  // Si se proporciona nueva contraseña, incluirla en la actualización
+  if (contrasena) {
+    query += `, contrasena = $12 WHERE idadmin = $1 RETURNING *`;
+    values.push(contrasena);
+  } else {
+    query += ` WHERE idadmin = $1 RETURNING *`;
+  }
+
+  const result = await pool.query(query, values);
+  return result.rows[0];
 };
 
 // Obtener por ID
