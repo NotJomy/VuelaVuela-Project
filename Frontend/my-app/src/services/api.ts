@@ -16,6 +16,8 @@ export interface LoginResponse {
   // Para root/admin
   token?: string;
   userType?: 'root' | 'admin' | 'cliente';
+  // Para admin - incluir datos completos del admin
+  admin?: Admin;
 }
 
 // Datos para crear admin

@@ -301,10 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // Trigger inmediato para verificación de perfil si es admin
       if (userData.rol === 'admin' && userData.idadmin) {
-        console.log('🔄 Admin logueado, programando verificación de perfil inmediata');
-        setTimeout(() => {
-          console.log('⚡ Trigger verificación de perfil post-login');
-        }, 300);
+        console.log('🔄 Admin logueado, perfil establecido correctamente');
       }
       
     } catch (error) {
@@ -330,7 +327,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     if (!user || user.rol !== 'admin' || !user.idadmin) {
       console.log('❌ Usuario no es admin o no tiene idadmin');
-      return false;
+      
+      // Si no hay usuario pero podría estar cargando, esperar un poco
+      if (!user) {
+        console.log('⏳ Usuario no está cargado, esperando...');
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // Volver a verificar después del delay
+        if (!user) {
+          console.log('❌ Usuario sigue sin estar disponible después del delay');
+          return false;
+        }
+      } else {
+        return false;
+      }
     }
 
     try {
@@ -347,10 +357,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return true;
       }
 
-      console.log('� Token JWT encontrado para verificación');
-      console.log('�📡 Haciendo petición a:', `${process.env.NEXT_PUBLIC_API_URL}/admin/${user.idadmin}/profile-completion`);
+      console.log('🔄 Token JWT encontrado para verificación');
+      console.log('📡 Haciendo petición a:', `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`);
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/${user.idadmin}/profile-completion`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`, {
         headers: {
           'Authorization': `Bearer ${authToken}`,
           'Content-Type': 'application/json'

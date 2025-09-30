@@ -173,7 +173,7 @@ export default function ProfileSetupPage() {
         
         setBackendStatus('online');
 
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admin/${user.idadmin}/profile-completion`, {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user.idadmin}/profile-completion`, {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token')}`
           }
@@ -339,7 +339,7 @@ export default function ProfileSetupPage() {
         formDataToSend.append('imagen', imageFile);
       }
 
-      console.log('📡 Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admin/${user?.idadmin}/complete-profile`);
+      console.log('📡 Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`);
       
       // Verificar token disponible
       const availableToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
@@ -359,7 +359,7 @@ export default function ProfileSetupPage() {
         console.log('💡 Para admins logueados directamente, el backend puede requerir un enfoque diferente');
       }
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admin/${user?.idadmin}/complete-profile`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`, {
         method: 'PUT',
         headers: headers,
         body: formDataToSend
@@ -380,7 +380,7 @@ export default function ProfileSetupPage() {
         console.error('❌ Server returned non-JSON response:', responseText.substring(0, 500) + '...');
         
         if (response.status === 404) {
-          throw new Error('Ruta no encontrada en el servidor (404). Verifica que la ruta /api/admin/:id/complete-profile esté correctamente configurada en el backend.');
+          throw new Error('Ruta no encontrada en el servidor (404). Verifica que la ruta /api/admins/:id/complete-profile esté correctamente configurada en el backend.');
         } else {
           throw new Error('El servidor devolvió una respuesta inválida. Esto generalmente indica que el backend no está ejecutándose correctamente en http://localhost:4000');
         }
@@ -388,6 +388,11 @@ export default function ProfileSetupPage() {
 
       if (response.ok) {
         const data = await response.json();
+        
+        // 🔥 LIMPIAR FLAG DE PERFIL TEMPORAL AL COMPLETAR EXITOSAMENTE
+        console.log('✅ Perfil completado exitosamente - limpiando flag de datos temporales');
+        localStorage.removeItem('admin_needs_profile_completion');
+        
         setShowSuccess(true);
         setTimeout(() => {
           // Redirigir al perfil normal después del éxito
@@ -449,19 +454,8 @@ export default function ProfileSetupPage() {
   }
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        position: "relative",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <GradientBackground>
-        <Box />
-      </GradientBackground>
+    <GradientBackground>
       <FloatingElements currentPage="signup" />
-
       <Container maxWidth="md" sx={{ py: 4, position: "relative", zIndex: 2 }}>
         <Fade in={!loading} timeout={800}>
           <StyledPaper elevation={0}>
@@ -847,6 +841,6 @@ export default function ProfileSetupPage() {
           {errorMessage}
         </Alert>
       </Snackbar>
-    </Box>
+    </GradientBackground>
   );
 }

@@ -19,4 +19,5 @@ export { default as AuthForm } from './AuthForm';
 export { default as PasswordRecovery } from './PasswordRecovery';
 export { default as ProtectedRoute } from './ProtectedRoute';
 export { default as RootRouteGuard } from './RootRouteGuard';
+export { default as AdminProfileGuard } from './AdminProfileGuard';
 export { default as Icon } from './Icons';

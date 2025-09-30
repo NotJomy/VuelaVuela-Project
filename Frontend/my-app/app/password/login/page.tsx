@@ -77,7 +77,7 @@ export default function LoginPage() {
   const [showAlert, setShowAlert] = useState(false);
   const [hasCredentialsError, setHasCredentialsError] = useState(false);
   
-  const { login } = useAuth();
+  const { login, checkProfileCompletion } = useAuth();
   const router = useRouter();
 
   const {
@@ -114,7 +114,19 @@ export default function LoginPage() {
         if (response.token && response.userType) {
           // Login de ROOT o ADMIN con token JWT
           console.log("🔑 Login con token JWT para:", response.userType);
-          await login(response.token);
+          
+          if (response.userType === 'admin' && response.admin) {
+            // Para admin, pasar los datos completos del admin pero también guardar el token
+            console.log("👨‍💼 Pasando datos completos del admin al contexto");
+            // Primero guardar el token JWT manualmente
+            localStorage.setItem('vuelavuela_token', response.token);
+            localStorage.setItem('token', response.token);
+            // Luego hacer login con los datos del admin
+            await login(response.admin);
+          } else {
+            // Para root, pasar solo el token
+            await login(response.token);
+          }
         } else if (response.cliente) {
           // Login de CLIENTE con datos completos
           console.log("👤 Login de cliente con datos completos");
@@ -122,6 +134,38 @@ export default function LoginPage() {
         } else {
           console.warn("⚠️ Respuesta de login no reconocida:", response);
           throw new Error("Formato de respuesta de login no válido");
+        }
+        
+        // 🔥 VERIFICAR SI EL ADMIN NECESITA COMPLETAR PERFIL (solo para admins)
+        if (response.userType === 'admin' && response.admin) {
+          console.log("🔍 Verificando datos temporales del admin...");
+          
+          // Verificar directamente los datos temporales desde la respuesta
+          const admin = response.admin;
+          const hasTemporaryData = 
+            admin.nombre?.includes('ADMIN_') || 
+            admin.apellido === 'TEMPORAL' ||
+            admin.direccionFacturacion?.includes('TEMPORAL');
+
+          console.log("📊 Verificación directa de datos temporales:", {
+            nombre: admin.nombre,
+            apellido: admin.apellido,
+            direccion: admin.direccionFacturacion,
+            tieneTemporales: hasTemporaryData
+          });
+          
+          if (hasTemporaryData) {
+            console.log("🚨 Admin con datos temporales detectado - redirigiendo a profile setup");
+            setSuccessMessage("¡Login exitoso! Redirigiendo para completar perfil...");
+            setShowAlert(true);
+            
+            setTimeout(() => {
+              router.push('/profile/setup');
+            }, 1500);
+            return; // Salir temprano para evitar otras redirecciones
+          } else {
+            console.log("✅ Admin no tiene datos temporales, continuando flujo normal");
+          }
         }
         
         setSuccessMessage("¡Login exitoso! Redirigiendo...");
