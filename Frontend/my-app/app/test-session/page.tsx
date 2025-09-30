@@ -42,7 +42,7 @@ export default function SessionTestPage() {
     try {
       addTestResult('🔄 Iniciando llamada API para probar expiración...');
       
-      const response = await fetch('http://localhost:3001/api/admin', {
+      const response = await fetch('http://localhost:4000/api/admin', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token')}`,

@@ -8,7 +8,7 @@ const app = express();
 
 // CORS configuration - debe ir antes de otras configuraciones
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://192.168.56.1:3000'], // Ajusta según tus necesidades
+  origin: ['http://localhost:3000', 'http://localhost:3001', 'http://192.168.56.1:3000'], // Ajusta según tus necesidades
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
@@ -17,9 +17,65 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Middleware de logging para debug
+app.use((req, res, next) => {
+  console.log(`📡 ${req.method} ${req.path} - Origin: ${req.get('Origin')} - User-Agent: ${req.get('User-Agent')?.substring(0, 50)}...`);
+  console.log(`🔑 Headers: ${JSON.stringify(req.headers, null, 2)}`);
+  if (req.body && Object.keys(req.body).length > 0) {
+    console.log(`📦 Body: ${JSON.stringify(req.body, null, 2)}`);
+  }
+  next();
+});
+
+// Ruta de prueba simple
+app.get("/api/test", (req, res) => {
+  console.log("✅ Ruta de prueba llamada correctamente");
+  res.json({ message: "Servidor funcionando correctamente", timestamp: new Date().toISOString() });
+});
+
 app.use("/api", routes);
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
+
+// Mejorar el manejo de errores del servidor
+const server = app.listen(PORT, (err) => {
+  if (err) {
+    console.error('❌ Error al iniciar el servidor:', err);
+    process.exit(1);
+  }
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}/api`);
+  console.log(`🔧 Servidor también accesible en http://0.0.0.0:${PORT}/api`);
+  console.log(`🌐 Servidor escuchando en todas las interfaces del puerto ${PORT}`);
+});
+
+server.on('error', (err) => {
+  console.error('❌ Error al iniciar el servidor:', err);
+  if (err.code === 'EADDRINUSE') {
+    console.error(`❌ Puerto ${PORT} ya está en uso`);
+  }
+});
+
+server.on('listening', () => {
+  console.log('✅ Servidor escuchando correctamente en el puerto', PORT);
+  console.log('📡 Intentando realizar auto-test...');
+  
+  // Auto-test interno
+  setTimeout(() => {
+    import('http').then(http => {
+      const req = http.request({
+        hostname: 'localhost',
+        port: PORT,
+        path: '/api/test',
+        method: 'GET'
+      }, (res) => {
+        console.log('✅ Auto-test exitoso, servidor respondiendo correctamente');
+      });
+      
+      req.on('error', (err) => {
+        console.error('❌ Auto-test falló:', err.message);
+      });
+      
+      req.end();
+    });
+  }, 1000);
 });

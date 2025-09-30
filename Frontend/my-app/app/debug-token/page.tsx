@@ -38,7 +38,7 @@ export default function DebugTokenPage() {
       console.log('✅ Token found, testing API call...');
       
       // Test simple que solo verifica headers
-      const response = await fetch('http://localhost:3001/api/admin', {
+      const response = await fetch('http://localhost:4000/api/admin', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,

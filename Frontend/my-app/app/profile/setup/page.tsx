@@ -150,6 +150,7 @@ export default function ProfileSetupPage() {
   const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
   useEffect(() => {
     const checkProfileCompletion = async () => {
@@ -159,9 +160,22 @@ export default function ProfileSetupPage() {
       }
 
       try {
-        const response = await fetch(`http://localhost:3001/api/admin/${user.idadmin}/profile-completion`, {
+        // Verificar primero si el backend está disponible
+        const healthCheck = await fetch('http://localhost:4000/api', {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        
+        if (!healthCheck.ok) {
+          setBackendStatus('offline');
+          throw new Error('Backend no está disponible');
+        }
+        
+        setBackendStatus('online');
+
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admin/${user.idadmin}/profile-completion`, {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
+            'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token')}`
           }
         });
 
@@ -177,7 +191,12 @@ export default function ProfileSetupPage() {
         setLoading(false);
       } catch (error) {
         console.error('Error verificando estado del perfil:', error);
-        setErrorMessage('Error verificando el estado del perfil');
+        setBackendStatus('offline');
+        if (error instanceof Error && error.message.includes('Backend no está disponible')) {
+          setErrorMessage('🚫 No se puede conectar con el servidor backend. Asegúrese de que esté ejecutándose en http://localhost:4000');
+        } else {
+          setErrorMessage('Error verificando el estado del perfil');
+        }
         setShowError(true);
         setLoading(false);
       }
@@ -282,6 +301,30 @@ export default function ProfileSetupPage() {
     setSaving(true);
 
     try {
+      // Primero verificar si el backend está disponible
+      console.log('🔍 Verificando conectividad con el backend...');
+      try {
+        const healthCheck = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}`, {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+          }
+        });
+        
+        console.log('✅ Health check response:', {
+          status: healthCheck.status,
+          statusText: healthCheck.statusText,
+          headers: Object.fromEntries(healthCheck.headers.entries())
+        });
+        
+        if (!healthCheck.ok) {
+          throw new Error('Backend no disponible');
+        }
+      } catch (connectivityError) {
+        console.error('❌ Error de conectividad:', connectivityError);
+        throw new Error('No se puede conectar con el servidor backend. Asegúrese de que esté ejecutándose en http://localhost:4000');
+      }
+
       const formDataToSend = new FormData();
       
       // Agregar datos del formulario
@@ -296,13 +339,52 @@ export default function ProfileSetupPage() {
         formDataToSend.append('imagen', imageFile);
       }
 
-      const response = await fetch(`http://localhost:3001/api/admin/${user?.idadmin}/complete-profile`, {
+      console.log('📡 Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admin/${user?.idadmin}/complete-profile`);
+      
+      // Verificar token disponible
+      const availableToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+      console.log('🔑 Token disponible:', availableToken ? 'Sí' : 'No');
+      console.log('� Tipo de token:', availableToken?.includes('.') ? 'JWT válido' : 'Token local/falso');
+      console.log('�👤 User ID:', user?.idadmin);
+      
+      // Preparar headers
+      const headers: any = {};
+      
+      // Solo agregar Authorization si tenemos un token JWT válido
+      if (availableToken && availableToken.includes('.') && availableToken !== 'admin_authenticated' && availableToken !== 'cliente_authenticated') {
+        headers['Authorization'] = `Bearer ${availableToken}`;
+        console.log('✅ Usando token JWT para autenticación');
+      } else {
+        console.log('⚠️ No hay token JWT válido - intentando solicitud sin token');
+        console.log('💡 Para admins logueados directamente, el backend puede requerir un enfoque diferente');
+      }
+      
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admin/${user?.idadmin}/complete-profile`, {
         method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
+        headers: headers,
         body: formDataToSend
       });
+
+      // Verificar si la respuesta es realmente JSON
+      const contentType = response.headers.get('content-type');
+      console.log('🔍 Respuesta completa:', {
+        status: response.status,
+        statusText: response.statusText,
+        contentType: contentType,
+        headers: Object.fromEntries(response.headers.entries())
+      });
+      
+      if (!contentType || !contentType.includes('application/json')) {
+        // Si no es JSON, obtener el texto para debug
+        const responseText = await response.text();
+        console.error('❌ Server returned non-JSON response:', responseText.substring(0, 500) + '...');
+        
+        if (response.status === 404) {
+          throw new Error('Ruta no encontrada en el servidor (404). Verifica que la ruta /api/admin/:id/complete-profile esté correctamente configurada en el backend.');
+        } else {
+          throw new Error('El servidor devolvió una respuesta inválida. Esto generalmente indica que el backend no está ejecutándose correctamente en http://localhost:4000');
+        }
+      }
 
       if (response.ok) {
         const data = await response.json();
@@ -312,12 +394,38 @@ export default function ProfileSetupPage() {
           router.push("/profile");
         }, 2000);
       } else {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Error completando el perfil');
+        let errorData;
+        try {
+          errorData = await response.json();
+        } catch (jsonError) {
+          console.error('❌ No se pudo parsear error response como JSON');
+          if (response.status === 404) {
+            throw new Error('El servidor devolvió una respuesta inesperada (404). Verifica que el backend esté funcionando correctamente.');
+          } else {
+            throw new Error(`Error ${response.status}: ${response.statusText}`);
+          }
+        }
+        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
       }
     } catch (error) {
-      console.error('Error:', error);
-      setErrorMessage(error instanceof Error ? error.message : 'Error completando el perfil');
+      console.error('❌ Error completo:', error);
+      
+      // Determinar el tipo de error más específicamente
+      let userMessage = 'Error completando el perfil';
+      
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        userMessage = '🚫 Error de conectividad: No se puede conectar con el servidor backend. Asegúrese de que esté ejecutándose en http://localhost:4000 y que no haya problemas de red.';
+      } else if (error instanceof Error) {
+        if (error.message.includes('Backend no disponible') || error.message.includes('No se puede conectar')) {
+          userMessage = `🚫 ${error.message}`;
+        } else if (error.message.includes('respuesta inválida')) {
+          userMessage = `⚠️ ${error.message}`;
+        } else {
+          userMessage = error.message;
+        }
+      }
+      
+      setErrorMessage(userMessage);
       setShowError(true);
     } finally {
       setSaving(false);
@@ -377,6 +485,24 @@ export default function ProfileSetupPage() {
               <Typography variant="body1" color="text.secondary">
                 Actualice sus datos personales para completar la configuración de su cuenta
               </Typography>
+              
+              {/* Backend Status Indicator */}
+              {backendStatus !== 'checking' && (
+                <Box sx={{ mt: 2, mb: 2 }}>
+                  <Alert 
+                    severity={backendStatus === 'online' ? 'success' : 'error'}
+                    variant="outlined"
+                    sx={{ maxWidth: 400, mx: 'auto' }}
+                  >
+                    <Typography variant="body2">
+                      {backendStatus === 'online' 
+                        ? '🟢 Conectado al servidor backend' 
+                        : '🔴 Sin conexión al servidor backend (localhost:4000)'
+                      }
+                    </Typography>
+                  </Alert>
+                </Box>
+              )}
             </Box>
 
             {/* Warning Alert */}
@@ -665,21 +791,34 @@ export default function ProfileSetupPage() {
               <Button
                 variant="contained"
                 onClick={handleSubmit}
-                disabled={saving}
+                disabled={saving || backendStatus === 'offline'}
                 startIcon={saving ? <CircularProgress size={20} /> : <Icon name="CheckCircle" />}
                 sx={{
-                  background: "linear-gradient(45deg, #058ED0, #0369a1)",
+                  background: backendStatus === 'offline' 
+                    ? "linear-gradient(45deg, #9e9e9e, #757575)" 
+                    : "linear-gradient(45deg, #058ED0, #0369a1)",
                   color: "white",
                   fontWeight: "bold",
                   px: 4,
                   py: 1.5,
                   fontSize: "1rem",
                   "&:hover": {
-                    background: "linear-gradient(45deg, #0369a1, #1e40af)",
+                    background: backendStatus === 'offline' 
+                      ? "linear-gradient(45deg, #9e9e9e, #757575)" 
+                      : "linear-gradient(45deg, #0369a1, #1e40af)",
                   },
+                  "&:disabled": {
+                    background: "linear-gradient(45deg, #9e9e9e, #757575)",
+                    color: "white",
+                  }
                 }}
               >
-                {saving ? "Guardando..." : "Completar Perfil"}
+                {saving 
+                  ? "Guardando..." 
+                  : backendStatus === 'offline' 
+                    ? "Sin conexión al servidor" 
+                    : "Completar Perfil"
+                }
               </Button>
             </Stack>
           </StyledPaper>

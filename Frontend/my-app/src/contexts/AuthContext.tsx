@@ -334,19 +334,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const authToken = token || localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
-      console.log('🔑 Token para verificación:', authToken ? 'Token encontrado' : 'No hay token');
+      // Buscar el token JWT real en diferentes ubicaciones
+      let authToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
       
-      if (!authToken) {
-        console.log('❌ No se encontró token de autenticación');
-        return false;
+      // Si no hay token JWT válido, no podemos hacer la verificación con el backend actual
+      // Esto indica que el admin se logueó de manera directa, no desde root
+      if (!authToken || !authToken.includes('.') || authToken === 'admin_authenticated') {
+        console.log('⚠️ No se encontró token JWT válido. Admin puede haber sido logueado directamente.');
+        console.log('🔄 Para admins logueados directamente, asumimos que requieren completar perfil');
+        // Para admins logueados directamente (sin token JWT de root), 
+        // asumimos que requieren completar el perfil si están en esta página
+        return true;
       }
 
-      console.log('📡 Haciendo petición a:', `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`);
+      console.log('� Token JWT encontrado para verificación');
+      console.log('�📡 Haciendo petición a:', `${process.env.NEXT_PUBLIC_API_URL}/admin/${user.idadmin}/profile-completion`);
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/${user.idadmin}/profile-completion`, {
         headers: {
-          'Authorization': `Bearer ${authToken}`
+          'Authorization': `Bearer ${authToken}`,
+          'Content-Type': 'application/json'
         }
       });
 
@@ -358,10 +365,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return data.requiere_completar_perfil;
       } else {
         const errorText = await response.text();
-        console.error('❌ Error en respuesta:', errorText);
+        console.error('❌ Error en respuesta:', response.status, errorText);
+        
+        // Si es un error 401/403, probablemente el token no es válido
+        if (response.status === 401 || response.status === 403) {
+          console.log('🔄 Token no válido para el backend, asumiendo que requiere completar perfil');
+          return true;
+        }
       }
     } catch (error) {
       console.error('❌ Error verificando completitud del perfil:', error);
+      // En caso de error de red, asumimos que requiere completar el perfil
+      console.log('🔄 Error de conectividad, asumiendo que requiere completar perfil');
+      return true;
     }
 
     return false;
