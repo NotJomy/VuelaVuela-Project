@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../../src/contexts/AuthContext";
+import { Country, State, City } from "country-state-city";
 import {
   Box,
   Container,
@@ -21,6 +22,7 @@ import {
   CircularProgress,
   Fade,
   Stack,
+  Autocomplete,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
@@ -40,6 +42,48 @@ const StyledPaper = styled(Paper)(({ theme }) => ({
 }));
 
 const HighlightedTextField = styled(TextField, {
+  shouldForwardProp: (prop) => prop !== 'highlighted',
+})<{ highlighted?: boolean }>(({ theme, highlighted }) => ({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: highlighted ? "rgba(255, 193, 7, 0.1)" : "white",
+    borderRadius: "12px",
+    boxShadow: highlighted 
+      ? "0 4px 20px rgba(255, 193, 7, 0.3)" 
+      : "0 2px 8px rgba(0, 0, 0, 0.1)",
+    "& fieldset": {
+      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.23)",
+      borderWidth: highlighted ? "2px" : "1px",
+    },
+    "&:hover fieldset": {
+      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.5)",
+      borderWidth: highlighted ? "2px" : "1px",
+    },
+    "&.Mui-focused fieldset": {
+      borderColor: highlighted ? "#ff9800" : "#058ED0",
+      borderWidth: "2px",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: highlighted ? "#f57f17" : "#374151",
+    fontWeight: highlighted ? "600" : "500",
+    "&.Mui-focused": {
+      color: highlighted ? "#ff9800" : "#058ED0",
+    },
+  },
+  ...(highlighted && {
+    animation: "pulse 2s ease-in-out infinite",
+    "@keyframes pulse": {
+      "0%, 100%": {
+        transform: "scale(1)",
+      },
+      "50%": {
+        transform: "scale(1.02)",
+      },
+    },
+  }),
+}));
+
+const StyledAutocomplete = styled(Autocomplete, {
   shouldForwardProp: (prop) => prop !== 'highlighted',
 })<{ highlighted?: boolean }>(({ theme, highlighted }) => ({
   "& .MuiOutlinedInput-root": {
@@ -125,8 +169,8 @@ const StyledFormControl = styled(FormControl, {
 
 export default function ProfileSetupPage() {
   const router = useRouter();
-  const { user, logout } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const { user, isAuthenticated, loading } = useAuth();
+  const [pageLoading, setPageLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   
   // Form data
@@ -151,10 +195,18 @@ export default function ProfileSetupPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
   const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  
+  // Estados para country-state-city
+  const [countries, setCountries] = useState<any[]>([]);
+  const [states, setStates] = useState<any[]>([]);
+  const [cities, setCities] = useState<any[]>([]);
+  const [selectedCountry, setSelectedCountry] = useState<any>(null);
+  const [selectedState, setSelectedState] = useState<any>(null);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
     const checkProfileCompletion = async () => {
-      if (!user || user.rol !== 'admin') {
+      if (!isAuthenticated || !user || user.rol !== 'admin') {
         router.push("/password/login");
         return;
       }
@@ -173,7 +225,7 @@ export default function ProfileSetupPage() {
         
         setBackendStatus('online');
 
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user.idadmin}/profile-completion`, {
+              const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`, {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token')}`
           }
@@ -188,7 +240,7 @@ export default function ProfileSetupPage() {
           }
         }
 
-        setLoading(false);
+        setPageLoading(false);
       } catch (error) {
         console.error('Error verificando estado del perfil:', error);
         setBackendStatus('offline');
@@ -198,12 +250,79 @@ export default function ProfileSetupPage() {
           setErrorMessage('Error verificando el estado del perfil');
         }
         setShowError(true);
-        setLoading(false);
+        setPageLoading(false);
       }
     };
 
     checkProfileCompletion();
-  }, [user, router]);
+  }, [user, isAuthenticated, router]);
+
+  // Asegurar que estamos en el cliente para evitar problemas de hidratación
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  // Cargar países al inicializar el componente
+  useEffect(() => {
+    if (isClient) {
+      const allCountries = Country.getAllCountries();
+      setCountries(allCountries);
+      
+      // Buscar Colombia como país por defecto
+      const colombia = allCountries.find(country => country.name === 'Colombia');
+      if (colombia && !selectedCountry) {
+        setSelectedCountry(colombia);
+        setFormData(prev => ({ ...prev, pais: colombia.name }));
+      }
+    }
+  }, [isClient, selectedCountry]);
+
+  // Actualizar estados cuando cambia el país
+  useEffect(() => {
+    if (selectedCountry) {
+      const countryStates = State.getStatesOfCountry(selectedCountry.isoCode);
+      setStates(countryStates);
+      setCities([]); // Limpiar ciudades cuando cambia el país
+      setSelectedState(null);
+      
+      // Si no hay estados disponibles, limpiar campos
+      if (countryStates.length === 0) {
+        setFormData(prev => ({ ...prev, estado: '', ciudad: '' }));
+      } else {
+        setFormData(prev => ({ ...prev, estado: '', ciudad: '' }));
+      }
+    } else {
+      setStates([]);
+      setCities([]);
+      setSelectedState(null);
+      setFormData(prev => ({ ...prev, estado: '', ciudad: '' }));
+    }
+  }, [selectedCountry]);
+
+  // Actualizar ciudades cuando cambia el estado
+  useEffect(() => {
+    if (selectedState && selectedCountry) {
+      const stateCities = City.getCitiesOfState(selectedCountry.isoCode, selectedState.isoCode);
+      setCities(stateCities);
+      
+      // Si no hay ciudades disponibles, limpiar campo
+      if (stateCities.length === 0) {
+        setFormData(prev => ({ ...prev, ciudad: '' }));
+      } else {
+        setFormData(prev => ({ ...prev, ciudad: '' }));
+      }
+    } else if (selectedCountry && states.length === 0) {
+      // Si el país no tiene estados, cargar ciudades directamente
+      const countryCities = City.getCitiesOfCountry(selectedCountry.isoCode) || [];
+      setCities(countryCities);
+      
+      if (countryCities.length === 0) {
+        setFormData(prev => ({ ...prev, ciudad: '' }));
+      } else {
+        setFormData(prev => ({ ...prev, ciudad: '' }));
+      }
+    }
+  }, [selectedState, selectedCountry, states]);
 
   const handleInputChange = (field: string, value: string) => {
     // Limpiar error de validación previo
@@ -284,6 +403,16 @@ export default function ProfileSetupPage() {
     if (!formData.direccionFacturacion.trim()) errors.direccionFacturacion = 'Dirección es requerida';
     if (!formData.pais.trim()) errors.pais = 'País es requerido';
     
+    // Validar estado solo si el país tiene estados disponibles
+    if (states.length > 0 && !formData.estado.trim()) {
+      errors.estado = 'Estado/Provincia es requerido';
+    }
+    
+    // Validar ciudad solo si hay ciudades disponibles
+    if (cities.length > 0 && !formData.ciudad.trim()) {
+      errors.ciudad = 'Ciudad es requerida';
+    }
+    
     if (formData.nuevaContrasena && formData.nuevaContrasena.length < 6) {
       errors.nuevaContrasena = 'La contraseña debe tener al menos 6 caracteres';
     }
@@ -339,13 +468,13 @@ export default function ProfileSetupPage() {
         formDataToSend.append('imagen', imageFile);
       }
 
-      console.log('📡 Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`);
+      console.log('Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`);
       
       // Verificar token disponible
       const availableToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
       console.log('🔑 Token disponible:', availableToken ? 'Sí' : 'No');
       console.log('� Tipo de token:', availableToken?.includes('.') ? 'JWT válido' : 'Token local/falso');
-      console.log('�👤 User ID:', user?.idadmin);
+      console.log('�👤 User ID:',         user?.idadmin);
       
       // Preparar headers
       const headers: any = {};
@@ -437,7 +566,7 @@ export default function ProfileSetupPage() {
     }
   };
 
-  if (loading) {
+  if (loading || pageLoading) {
     return (
       <Box
         sx={{
@@ -528,7 +657,7 @@ export default function ProfileSetupPage() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="AccountCircle" />
+                        <Icon name="Badge" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                   }}
@@ -544,7 +673,7 @@ export default function ProfileSetupPage() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Person" />
+                        <Icon name="Person" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                   }}
@@ -563,7 +692,7 @@ export default function ProfileSetupPage() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Person" />
+                        <Icon name="Person" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                   }}
@@ -581,7 +710,7 @@ export default function ProfileSetupPage() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="CalendarToday" />
+                        <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                   }}
@@ -597,7 +726,7 @@ export default function ProfileSetupPage() {
                   error={!!validationErrors.genero}
                   startAdornment={
                     <InputAdornment position="start">
-                      <Icon name="Wc" />
+                      <Icon name="Wc" sx={{ color: "#64748b" }} />
                     </InputAdornment>
                   }
                 >
@@ -626,65 +755,133 @@ export default function ProfileSetupPage() {
                 error={!!validationErrors.direccionFacturacion}
                 helperText={validationErrors.direccionFacturacion || "Ingrese su dirección real"}
                 highlighted={true}
-                multiline
-                rows={2}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="LocationOn" />
+                      <Icon name="Home" sx={{ color: "#64748b" }} />
                     </InputAdornment>
                   ),
                 }}
               />
 
               <Box sx={{ display: 'flex', gap: 2 }}>
-                <HighlightedTextField
+                <StyledAutocomplete
                   fullWidth
-                  label="País"
-                  value={formData.pais}
-                  onChange={(e) => handleInputChange('pais', e.target.value)}
-                  error={!!validationErrors.pais}
-                  helperText={validationErrors.pais}
-                  highlighted={false}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Public" />
-                      </InputAdornment>
-                    ),
+                  options={countries}
+                  autoHighlight
+                  getOptionLabel={(option: any) => option?.name || ''}
+                  value={selectedCountry}
+                  onChange={(_, newValue: any) => {
+                    setSelectedCountry(newValue);
+                    handleInputChange('pais', newValue?.name || '');
                   }}
+                  highlighted={!formData.pais.trim()}
+                  renderInput={(params) => (
+                    <HighlightedTextField
+                      {...params}
+                      label="País"
+                      placeholder="Escribe para buscar..."
+                      variant="outlined"
+                      error={!!validationErrors.pais}
+                      helperText={validationErrors.pais}
+                      highlighted={!formData.pais.trim()}
+                      InputProps={{
+                        ...params.InputProps,
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="Public" sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  )}
                 />
-                <HighlightedTextField
+                <StyledAutocomplete
                   fullWidth
-                  label="Estado/Provincia"
-                  value={formData.estado}
-                  onChange={(e) => handleInputChange('estado', e.target.value)}
-                  highlighted={true}
-                  helperText="Ingrese su estado o provincia real"
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="LocationCity" />
-                      </InputAdornment>
-                    ),
+                  options={states}
+                  autoHighlight
+                  getOptionLabel={(option: any) => option?.name || ''}
+                  value={selectedState}
+                  onChange={(_, newValue: any) => {
+                    setSelectedState(newValue);
+                    handleInputChange('estado', newValue?.name || '');
                   }}
+                  disabled={!selectedCountry}
+                  highlighted={!formData.estado.trim()}
+                  renderInput={(params) => (
+                    <HighlightedTextField
+                      {...params}
+                      label={`Estado/Provincia${states.length === 0 && selectedCountry ? ' (No disponible)' : ''}`}
+                      placeholder={
+                        !selectedCountry 
+                          ? "Selecciona el país primero" 
+                          : states.length === 0 
+                            ? "Este país no tiene estados/provincias" 
+                            : "Escribe para buscar..."
+                      }
+                      variant="outlined"
+                      highlighted={!formData.estado.trim()}
+                      helperText={
+                        states.length === 0 && selectedCountry 
+                          ? "Este país no requiere estado/provincia" 
+                          : "Ingrese su estado o provincia real"
+                      }
+                      InputProps={{
+                        ...params.InputProps,
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="LocationCity" sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  )}
                 />
               </Box>
 
-              <HighlightedTextField
+              <StyledAutocomplete
                 fullWidth
-                label="Ciudad"
-                value={formData.ciudad}
-                onChange={(e) => handleInputChange('ciudad', e.target.value)}
-                highlighted={true}
-                helperText="Ingrese su ciudad real"
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="LocationOn" />
-                    </InputAdornment>
-                  ),
+                options={cities}
+                autoHighlight
+                getOptionLabel={(option: any) => option?.name || ''}
+                value={cities.find((city: any) => city.name === formData.ciudad) || null}
+                onChange={(_, newValue: any) => {
+                  handleInputChange('ciudad', newValue?.name || '');
                 }}
+                disabled={!selectedState && states.length > 0}
+                highlighted={!formData.ciudad.trim()}
+                renderInput={(params) => (
+                  <HighlightedTextField
+                    {...params}
+                    label={`Ciudad${cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? ' (No disponible)' : ''}`}
+                    placeholder={
+                      !selectedCountry 
+                        ? "Selecciona el país primero"
+                        : states.length === 0 
+                          ? "Este país no tiene ciudades específicas"
+                          : !selectedState 
+                            ? "Selecciona el estado primero" 
+                            : cities.length === 0 
+                              ? "Este estado no tiene ciudades específicas"
+                              : "Escribe para buscar..."
+                    }
+                    variant="outlined"
+                    highlighted={!formData.ciudad.trim()}
+                    helperText={
+                      cities.length === 0 && (selectedState || states.length === 0) && selectedCountry 
+                        ? "Esta ubicación no requiere ciudad específica" 
+                        : "Ingrese su ciudad real"
+                    }
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="LocationOn" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
               />
 
               {/* Security Info */}
@@ -715,7 +912,7 @@ export default function ProfileSetupPage() {
                 >
                   {formData.nombre && formData.apellido 
                     ? `${formData.nombre.charAt(0)}${formData.apellido.charAt(0)}`.toUpperCase()
-                    : user?.usuario?.charAt(0).toUpperCase()
+                    : user?.nombre?.charAt(0).toUpperCase()
                   }
                 </Avatar>
                 
@@ -757,7 +954,7 @@ export default function ProfileSetupPage() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Lock" />
+                        <Icon name="Lock" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                   }}
@@ -774,7 +971,7 @@ export default function ProfileSetupPage() {
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Lock" />
+                        <Icon name="Lock" sx={{ color: "#64748b" }} />
                       </InputAdornment>
                     ),
                   }}
