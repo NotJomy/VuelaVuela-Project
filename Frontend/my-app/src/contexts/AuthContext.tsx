@@ -367,19 +367,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Función para verificar si un administrador requiere completar su perfil
   const checkProfileCompletion = async (): Promise<boolean> => {
-    console.log('🔍 Verificando completitud del perfil para:', { user: user?.usuario, rol: user?.rol, idadmin: user?.idadmin });
-    
     if (!user || user.rol !== 'admin' || !user.idadmin) {
-      console.log('❌ Usuario no es admin o no tiene idadmin');
-      
       // Si no hay usuario pero podría estar cargando, esperar un poco
       if (!user) {
-        console.log('⏳ Usuario no está cargado, esperando...');
         await new Promise(resolve => setTimeout(resolve, 100));
         
         // Volver a verificar después del delay
         if (!user) {
-          console.log('❌ Usuario sigue sin estar disponible después del delay');
           return false;
         }
       } else {
@@ -394,47 +388,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Si no hay token JWT válido, no podemos hacer la verificación con el backend actual
       // Esto indica que el admin se logueó de manera directa, no desde root
       if (!authToken || !authToken.includes('.') || authToken === 'admin_authenticated') {
-        console.log('⚠️ No se encontró token JWT válido. Admin puede haber sido logueado directamente.');
-        console.log('🔄 Para admins logueados directamente, asumimos que requieren completar perfil');
         // Para admins logueados directamente (sin token JWT de root), 
         // asumimos que requieren completar el perfil si están en esta página
         return true;
       }
 
-      console.log('🔄 Token JWT encontrado para verificación');
-      console.log('📡 Haciendo petición a:', `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`);
+      const apiUrl = `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`;
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`, {
+      const response = await fetch(apiUrl, {
         headers: {
           'Authorization': `Bearer ${authToken}`,
           'Content-Type': 'application/json'
         }
       });
 
-      console.log('📡 Respuesta del servidor:', { status: response.status, ok: response.ok });
-
       if (response.ok) {
         const data = await response.json();
-        console.log('📦 Datos de completitud:', data);
         return data.requiere_completar_perfil;
       } else {
-        const errorText = await response.text();
-        console.error('❌ Error en respuesta:', response.status, errorText);
-        
         // Si es un error 401/403, probablemente el token no es válido
         if (response.status === 401 || response.status === 403) {
-          console.log('🔄 Token no válido para el backend, asumiendo que requiere completar perfil');
           return true;
         }
+        
+        return true;
       }
     } catch (error) {
       console.error('❌ Error verificando completitud del perfil:', error);
       // En caso de error de red, asumimos que requiere completar el perfil
-      console.log('🔄 Error de conectividad, asumiendo que requiere completar perfil');
       return true;
     }
-
-    return false;
   };
 
   // Computed properties para roles

@@ -5,167 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { Country, State, City } from "country-state-city";
 import {
-  Box,
-  Container,
-  Paper,
-  Typography,
-  TextField,
-  Button,
-  Avatar,
-  Alert,
-  Snackbar,
-  InputAdornment,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Select,
-  CircularProgress,
-  Fade,
-  Stack,
-  Autocomplete,
-} from "@mui/material";
-import { styled } from "@mui/material/styles";
-import { Icon } from "../../../src/components";
-import GradientBackground from "../../../src/components/GradientBackground";
-import FloatingElements from "../../../src/components/FloatingElements";
-
-// Styled components
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(4),
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "24px",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.1)",
-  position: "relative",
-  overflow: "visible",
-}));
-
-const HighlightedTextField = styled(TextField, {
-  shouldForwardProp: (prop) => prop !== 'highlighted',
-})<{ highlighted?: boolean }>(({ theme, highlighted }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: highlighted ? "rgba(255, 193, 7, 0.1)" : "white",
-    borderRadius: "12px",
-    boxShadow: highlighted 
-      ? "0 4px 20px rgba(255, 193, 7, 0.3)" 
-      : "0 2px 8px rgba(0, 0, 0, 0.1)",
-    "& fieldset": {
-      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.23)",
-      borderWidth: highlighted ? "2px" : "1px",
-    },
-    "&:hover fieldset": {
-      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.5)",
-      borderWidth: highlighted ? "2px" : "1px",
-    },
-    "&.Mui-focused fieldset": {
-      borderColor: highlighted ? "#ff9800" : "#058ED0",
-      borderWidth: "2px",
-    },
-  },
-  "& .MuiInputLabel-root": {
-    color: highlighted ? "#f57f17" : "#374151",
-    fontWeight: highlighted ? "600" : "500",
-    "&.Mui-focused": {
-      color: highlighted ? "#ff9800" : "#058ED0",
-    },
-  },
-  ...(highlighted && {
-    animation: "pulse 2s ease-in-out infinite",
-    "@keyframes pulse": {
-      "0%, 100%": {
-        transform: "scale(1)",
-      },
-      "50%": {
-        transform: "scale(1.02)",
-      },
-    },
-  }),
-}));
-
-const StyledAutocomplete = styled(Autocomplete, {
-  shouldForwardProp: (prop) => prop !== 'highlighted',
-})<{ highlighted?: boolean }>(({ theme, highlighted }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: highlighted ? "rgba(255, 193, 7, 0.1)" : "white",
-    borderRadius: "12px",
-    boxShadow: highlighted 
-      ? "0 4px 20px rgba(255, 193, 7, 0.3)" 
-      : "0 2px 8px rgba(0, 0, 0, 0.1)",
-    "& fieldset": {
-      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.23)",
-      borderWidth: highlighted ? "2px" : "1px",
-    },
-    "&:hover fieldset": {
-      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.5)",
-      borderWidth: highlighted ? "2px" : "1px",
-    },
-    "&.Mui-focused fieldset": {
-      borderColor: highlighted ? "#ff9800" : "#058ED0",
-      borderWidth: "2px",
-    },
-  },
-  "& .MuiInputLabel-root": {
-    color: highlighted ? "#f57f17" : "#374151",
-    fontWeight: highlighted ? "600" : "500",
-    "&.Mui-focused": {
-      color: highlighted ? "#ff9800" : "#058ED0",
-    },
-  },
-  ...(highlighted && {
-    animation: "pulse 2s ease-in-out infinite",
-    "@keyframes pulse": {
-      "0%, 100%": {
-        transform: "scale(1)",
-      },
-      "50%": {
-        transform: "scale(1.02)",
-      },
-    },
-  }),
-}));
-
-const StyledFormControl = styled(FormControl, {
-  shouldForwardProp: (prop) => prop !== 'highlighted',
-})<{ highlighted?: boolean }>(({ theme, highlighted }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: highlighted ? "rgba(255, 193, 7, 0.1)" : "white",
-    borderRadius: "12px",
-    boxShadow: highlighted 
-      ? "0 4px 20px rgba(255, 193, 7, 0.3)" 
-      : "0 2px 8px rgba(0, 0, 0, 0.1)",
-    "& fieldset": {
-      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.23)",
-      borderWidth: highlighted ? "2px" : "1px",
-    },
-    "&:hover fieldset": {
-      borderColor: highlighted ? "#ffc107" : "rgba(0, 0, 0, 0.5)",
-      borderWidth: highlighted ? "2px" : "1px",
-    },
-    "&.Mui-focused fieldset": {
-      borderColor: highlighted ? "#ff9800" : "#058ED0",
-      borderWidth: "2px",
-    },
-  },
-  "& .MuiInputLabel-root": {
-    color: highlighted ? "#f57f17" : "#374151",
-    fontWeight: highlighted ? "600" : "500",
-    "&.Mui-focused": {
-      color: highlighted ? "#ff9800" : "#058ED0",
-    },
-  },
-  ...(highlighted && {
-    animation: "pulse 2s ease-in-out infinite",
-    "@keyframes pulse": {
-      "0%, 100%": {
-        transform: "scale(1)",
-      },
-      "50%": {
-        transform: "scale(1.02)",
-      },
-    },
-  }),
-}));
+  Icon
+} from "../../../src/components";
 
 export default function ProfileSetupPage() {
   const router = useRouter();
@@ -352,6 +193,21 @@ export default function ProfileSetupPage() {
       }
     }
   }, [selectedState, selectedCountry, states]);
+
+  // Auto-hide notifications
+  useEffect(() => {
+    if (showSuccess) {
+      const timer = setTimeout(() => setShowSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [showSuccess]);
+
+  useEffect(() => {
+    if (showError) {
+      const timer = setTimeout(() => setShowError(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [showError]);
 
   const handleInputChange = (field: string, value: string) => {
     // Limpiar error de validación previo
@@ -565,395 +421,447 @@ export default function ProfileSetupPage() {
 
   if (loading || pageLoading) {
     return (
-      <Box
-        sx={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)",
-        }}
-      >
-        <CircularProgress size={60} sx={{ color: "white" }} />
-      </Box>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sky-500 via-blue-600 to-blue-800">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white"></div>
+      </div>
     );
   }
 
   return (
-    <GradientBackground>
-      <FloatingElements currentPage="signup" />
-      <Container maxWidth="md" sx={{ py: 4, position: "relative", zIndex: 2 }}>
-        <StyledPaper>
-          <Typography
-            variant="h4"
-            gutterBottom
-            sx={{
-              fontWeight: "bold",
-              color: "#1e293b",
-              textAlign: "center",
-              mb: 4,
-            }}
-          >
-            Completar Perfil de Administrador
-          </Typography>
+    <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-800 relative overflow-hidden">
+      {/* Floating elements background */}
+      <div className="absolute inset-0 opacity-10">
+        <div className="absolute top-20 left-10 w-32 h-32 bg-white rounded-full animate-pulse"></div>
+        <div className="absolute top-40 right-20 w-24 h-24 bg-white rounded-full animate-bounce delay-300"></div>
+        <div className="absolute bottom-32 left-1/4 w-20 h-20 bg-white rounded-full animate-pulse delay-700"></div>
+        <div className="absolute bottom-20 right-1/3 w-28 h-28 bg-white rounded-full animate-bounce delay-1000"></div>
+      </div>
 
+      {/* Main content */}
+      <div className="relative z-10 container mx-auto px-4 py-8 max-w-4xl">
+        <div className="bg-white/95 backdrop-blur-lg rounded-3xl border border-white/20 shadow-2xl p-8 relative overflow-visible">
+          {/* Title */}
+          <h1 className="text-4xl font-bold text-slate-800 text-center mb-8">
+            Completar Perfil de Administrador
+          </h1>
+
+          {/* Backend offline alert */}
           {backendStatus === 'offline' && (
-            <Alert 
-              severity="error" 
-              sx={{ mb: 3 }}
-              action={
-                <Button 
-                  color="inherit" 
-                  size="small" 
-                  onClick={() => window.location.reload()}
-                >
-                  Reintentar
-                </Button>
-              }
-            >
-              🚫 Backend no disponible. Asegúrese de que el servidor esté ejecutándose en http://localhost:4000
-            </Alert>
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between">
+              <div className="flex items-center text-red-800">
+                <span className="text-lg mr-2">🚫</span>
+                Backend no disponible. Asegúrese de que el servidor esté ejecutándose en http://localhost:4000
+              </div>
+              <button 
+                onClick={() => window.location.reload()}
+                className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-800 text-sm rounded-lg transition-colors"
+              >
+                Reintentar
+              </button>
+            </div>
           )}
 
-          <Box component="form" sx={{ mt: 3 }}>
-            <Stack spacing={3}>
-              {/* Avatar Upload */}
-              <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
-                <Box sx={{ position: "relative" }}>
-                  <Avatar
-                    src={imagePreview || undefined}
-                    sx={{
-                      width: 120,
-                      height: 120,
-                      bgcolor: "#0ea5e9",
-                      cursor: "pointer",
-                      border: "4px solid white",
-                      boxShadow: "0 8px 24px rgba(0, 0, 0, 0.15)",
-                    }}
-                    onClick={() => document.getElementById("avatar-upload")?.click()}
-                  >
+          {/* Form */}
+          <form className="space-y-6">
+            {/* Avatar Upload */}
+            <div className="flex justify-center mb-8">
+              <div className="relative">
+                <div 
+                  className="w-32 h-32 bg-sky-500 rounded-full border-4 border-white shadow-xl cursor-pointer flex items-center justify-center text-white text-2xl hover:bg-sky-600 transition-colors"
+                  onClick={() => document.getElementById("avatar-upload")?.click()}
+                >
+                  {imagePreview ? (
+                    <img src={imagePreview} alt="Preview" className="w-full h-full rounded-full object-cover" />
+                  ) : (
                     <Icon name="Camera" />
-                  </Avatar>
-                  <input
-                    id="avatar-upload"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    style={{ display: "none" }}
-                  />
-                </Box>
-              </Box>
-
-              {/* Información Personal */}
-              <Typography variant="h6" sx={{ color: "#1e293b", fontWeight: "600", mt: 3 }}>
-                📋 Información Personal
-              </Typography>
-
-              <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                <HighlightedTextField
-                  fullWidth
-                  label="Cédula"
-                  value={formData.cedula}
-                  onChange={(e) => handleInputChange('cedula', e.target.value)}
-                  error={!!validationErrors.cedula}
-                  helperText={validationErrors.cedula}
-                  highlighted={!!validationErrors.cedula}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Badge" />
-                      </InputAdornment>
-                    ),
-                  }}
+                  )}
+                </div>
+                <input
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="hidden"
                 />
-                <HighlightedTextField
-                  fullWidth
-                  label="Nombre"
-                  value={formData.nombre}
-                  onChange={(e) => handleInputChange('nombre', e.target.value)}
-                  error={!!validationErrors.nombre}
-                  helperText={validationErrors.nombre}
-                  highlighted={!!validationErrors.nombre}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="User" />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Stack>
+              </div>
+            </div>
 
-              <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                <HighlightedTextField
-                  fullWidth
-                  label="Apellido"
-                  value={formData.apellido}
-                  onChange={(e) => handleInputChange('apellido', e.target.value)}
-                  error={!!validationErrors.apellido}
-                  helperText={validationErrors.apellido}
-                  highlighted={!!validationErrors.apellido}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="User" />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-                <HighlightedTextField
-                  fullWidth
-                  label="Fecha de Nacimiento"
-                  type="date"
-                  value={formData.fechaNacimiento}
-                  onChange={(e) => handleInputChange('fechaNacimiento', e.target.value)}
-                  error={!!validationErrors.fechaNacimiento}
-                  helperText={validationErrors.fechaNacimiento}
-                  highlighted={!!validationErrors.fechaNacimiento}
-                  InputLabelProps={{ shrink: true }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Calendar" />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Stack>
+            {/* Personal Information Section */}
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-slate-800 flex items-center">
+                <span className="mr-2">📋</span>
+                Información Personal
+              </h2>
 
-              <StyledFormControl 
-                fullWidth 
-                error={!!validationErrors.genero}
-                highlighted={!!validationErrors.genero}
-              >
-                <InputLabel>Género</InputLabel>
-                <Select
-                  value={formData.genero}
-                  label="Género"
-                  onChange={(e) => handleInputChange('genero', e.target.value)}
-                  startAdornment={
-                    <InputAdornment position="start">
-                      <Icon name="Users" />
-                    </InputAdornment>
-                  }
-                >
-                  <MenuItem value="Masculino">Masculino</MenuItem>
-                  <MenuItem value="Femenino">Femenino</MenuItem>
-                  <MenuItem value="Otro">Otro</MenuItem>
-                </Select>
+              {/* Cedula and Name */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Cédula</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="Badge" />
+                    </div>
+                    <input
+                      type="text"
+                      value={formData.cedula}
+                      onChange={(e) => handleInputChange('cedula', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.cedula
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                      placeholder="Ingrese su cédula"
+                    />
+                  </div>
+                  {validationErrors.cedula && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.cedula}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Nombre</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="User" />
+                    </div>
+                    <input
+                      type="text"
+                      value={formData.nombre}
+                      onChange={(e) => handleInputChange('nombre', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.nombre
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                      placeholder="Ingrese su nombre"
+                    />
+                  </div>
+                  {validationErrors.nombre && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.nombre}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Lastname and Birth Date */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Apellido</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="User" />
+                    </div>
+                    <input
+                      type="text"
+                      value={formData.apellido}
+                      onChange={(e) => handleInputChange('apellido', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.apellido
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                      placeholder="Ingrese su apellido"
+                    />
+                  </div>
+                  {validationErrors.apellido && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.apellido}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Fecha de Nacimiento</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="Calendar" />
+                    </div>
+                    <input
+                      type="date"
+                      value={formData.fechaNacimiento}
+                      onChange={(e) => handleInputChange('fechaNacimiento', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.fechaNacimiento
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                    />
+                  </div>
+                  {validationErrors.fechaNacimiento && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.fechaNacimiento}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Gender */}
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-slate-700">Género</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <Icon name="Users" />
+                  </div>
+                  <select
+                    value={formData.genero}
+                    onChange={(e) => handleInputChange('genero', e.target.value)}
+                    className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                      validationErrors.genero
+                        ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                        : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                    } shadow-sm focus:ring-0 focus:outline-none`}
+                  >
+                    <option value="">Seleccione un género</option>
+                    <option value="Masculino">Masculino</option>
+                    <option value="Femenino">Femenino</option>
+                    <option value="Otro">Otro</option>
+                  </select>
+                </div>
                 {validationErrors.genero && (
-                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
-                    {validationErrors.genero}
-                  </Typography>
+                  <p className="text-sm text-red-600 mt-1">{validationErrors.genero}</p>
                 )}
-              </StyledFormControl>
+              </div>
+            </div>
 
-              {/* Información de Ubicación */}
-              <Typography variant="h6" sx={{ color: "#1e293b", fontWeight: "600", mt: 3 }}>
-                📍 Información de Ubicación
-              </Typography>
+            {/* Location Information Section */}
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-slate-800 flex items-center mt-8">
+                <span className="mr-2">📍</span>
+                Información de Ubicación
+              </h2>
 
-              <HighlightedTextField
-                fullWidth
-                label="Dirección de Facturación"
-                value={formData.direccionFacturacion}
-                onChange={(e) => handleInputChange('direccionFacturacion', e.target.value)}
-                error={!!validationErrors.direccionFacturacion}
-                helperText={validationErrors.direccionFacturacion}
-                highlighted={!!validationErrors.direccionFacturacion}
-                multiline
-                rows={2}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="Place" />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-
-              {isClient && (
-                <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                  <StyledAutocomplete
-                    fullWidth
-                    options={countries}
-                    getOptionLabel={(option: any) => option.name || ''}
-                    value={selectedCountry}
-                    onChange={(event, newValue: any) => {
-                      setSelectedCountry(newValue);
-                      handleInputChange('pais', newValue?.name || '');
-                    }}
-                    highlighted={!!validationErrors.pais}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        label="País"
-                        error={!!validationErrors.pais}
-                        helperText={validationErrors.pais}
-                        InputProps={{
-                          ...params.InputProps,
-                          startAdornment: (
-                            <InputAdornment position="start">
-                              <Icon name="Public" />
-                            </InputAdornment>
-                          ),
-                        }}
-                      />
-                    )}
+              {/* Address */}
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-slate-700">Dirección de Facturación</label>
+                <div className="relative">
+                  <div className="absolute top-3 left-3 flex items-start pointer-events-none">
+                    <Icon name="Place" />
+                  </div>
+                  <textarea
+                    value={formData.direccionFacturacion}
+                    onChange={(e) => handleInputChange('direccionFacturacion', e.target.value)}
+                    rows={3}
+                    className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all resize-none ${
+                      validationErrors.direccionFacturacion
+                        ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                        : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                    } shadow-sm focus:ring-0 focus:outline-none`}
+                    placeholder="Ingrese su dirección de facturación"
                   />
+                </div>
+                {validationErrors.direccionFacturacion && (
+                  <p className="text-sm text-red-600 mt-1">{validationErrors.direccionFacturacion}</p>
+                )}
+              </div>
 
+              {/* Country and State */}
+              {isClient && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Country */}
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-slate-700">País</label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <Icon name="Public" />
+                      </div>
+                      <select
+                        value={selectedCountry?.isoCode || ''}
+                        onChange={(e) => {
+                          const country = countries.find(c => c.isoCode === e.target.value);
+                          setSelectedCountry(country);
+                          handleInputChange('pais', country?.name || '');
+                        }}
+                        className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                          validationErrors.pais
+                            ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                            : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                        } shadow-sm focus:ring-0 focus:outline-none`}
+                      >
+                        <option value="">Seleccione un país</option>
+                        {countries.map((country) => (
+                          <option key={country.isoCode} value={country.isoCode}>
+                            {country.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {validationErrors.pais && (
+                      <p className="text-sm text-red-600 mt-1">{validationErrors.pais}</p>
+                    )}
+                  </div>
+
+                  {/* State */}
                   {states.length > 0 && (
-                    <StyledAutocomplete
-                      fullWidth
-                      options={states}
-                      getOptionLabel={(option: any) => option.name || ''}
-                      value={selectedState}
-                      onChange={(event, newValue: any) => {
-                        setSelectedState(newValue);
-                        handleInputChange('estado', newValue?.name || '');
-                      }}
-                      highlighted={!!validationErrors.estado}
-                      renderInput={(params) => (
-                        <TextField
-                          {...params}
-                          label="Estado/Provincia"
-                          error={!!validationErrors.estado}
-                          helperText={validationErrors.estado}
-                          InputProps={{
-                            ...params.InputProps,
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="LocationOn" />
-                              </InputAdornment>
-                            ),
+                    <div className="space-y-1">
+                      <label className="block text-sm font-medium text-slate-700">Estado/Provincia</label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Icon name="LocationOn" />
+                        </div>
+                        <select
+                          value={selectedState?.isoCode || ''}
+                          onChange={(e) => {
+                            const state = states.find(s => s.isoCode === e.target.value);
+                            setSelectedState(state);
+                            handleInputChange('estado', state?.name || '');
                           }}
-                        />
+                          className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                            validationErrors.estado
+                              ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                              : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                          } shadow-sm focus:ring-0 focus:outline-none`}
+                        >
+                          <option value="">Seleccione un estado</option>
+                          {states.map((state) => (
+                            <option key={state.isoCode} value={state.isoCode}>
+                              {state.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {validationErrors.estado && (
+                        <p className="text-sm text-red-600 mt-1">{validationErrors.estado}</p>
                       )}
-                    />
+                    </div>
                   )}
-                </Stack>
+                </div>
               )}
 
+              {/* City */}
               {isClient && cities.length > 0 && (
-                <StyledAutocomplete
-                  fullWidth
-                  options={cities}
-                  getOptionLabel={(option: any) => option.name || ''}
-                  value={cities.find(city => city.name === formData.ciudad) || null}
-                  onChange={(event, newValue: any) => {
-                    handleInputChange('ciudad', newValue?.name || '');
-                  }}
-                  highlighted={!!validationErrors.ciudad}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Ciudad"
-                      error={!!validationErrors.ciudad}
-                      helperText={validationErrors.ciudad}
-                      InputProps={{
-                        ...params.InputProps,
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Icon name="Business" />
-                          </InputAdornment>
-                        ),
-                      }}
-                    />
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Ciudad</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="Business" />
+                    </div>
+                    <select
+                      value={formData.ciudad}
+                      onChange={(e) => handleInputChange('ciudad', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.ciudad
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                    >
+                      <option value="">Seleccione una ciudad</option>
+                      {cities.map((city) => (
+                        <option key={city.name} value={city.name}>
+                          {city.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {validationErrors.ciudad && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.ciudad}</p>
                   )}
-                />
+                </div>
               )}
+            </div>
 
-              {/* Cambio de Contraseña (Opcional) */}
-              <Typography variant="h6" sx={{ color: "#1e293b", fontWeight: "600", mt: 3 }}>
-                🔐 Cambio de Contraseña (Opcional)
-              </Typography>
+            {/* Password Section */}
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-slate-800 flex items-center mt-8">
+                <span className="mr-2">🔐</span>
+                Cambio de Contraseña (Opcional)
+              </h2>
 
-              <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                <HighlightedTextField
-                  fullWidth
-                  label="Nueva Contraseña"
-                  type="password"
-                  value={formData.nuevaContrasena}
-                  onChange={(e) => handleInputChange('nuevaContrasena', e.target.value)}
-                  error={!!validationErrors.nuevaContrasena}
-                  helperText={validationErrors.nuevaContrasena || "Dejar vacío para mantener la contraseña actual"}
-                  highlighted={!!validationErrors.nuevaContrasena}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Lock" />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-                <HighlightedTextField
-                  fullWidth
-                  label="Confirmar Nueva Contraseña"
-                  type="password"
-                  value={formData.confirmarContrasena}
-                  onChange={(e) => handleInputChange('confirmarContrasena', e.target.value)}
-                  error={!!validationErrors.confirmarContrasena}
-                  helperText={validationErrors.confirmarContrasena}
-                  highlighted={!!validationErrors.confirmarContrasena}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="Lock" />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Stack>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Nueva Contraseña</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="Lock" />
+                    </div>
+                    <input
+                      type="password"
+                      value={formData.nuevaContrasena}
+                      onChange={(e) => handleInputChange('nuevaContrasena', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.nuevaContrasena
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                      placeholder="Dejar vacío para mantener la actual"
+                    />
+                  </div>
+                  {validationErrors.nuevaContrasena && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.nuevaContrasena}</p>
+                  )}
+                  <p className="text-xs text-gray-500">Dejar vacío para mantener la contraseña actual</p>
+                </div>
 
-              {/* Botón de Envío */}
-              <Fade in={true} timeout={1000}>
-                <Button
-                  variant="contained"
-                  size="large"
-                  onClick={handleSubmit}
-                  disabled={saving || backendStatus === 'offline'}
-                  sx={{
-                    mt: 4,
-                    py: 2,
-                    background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)",
-                    borderRadius: "12px",
-                    fontSize: "1.1rem",
-                    fontWeight: "600",
-                    textTransform: "none",
-                    boxShadow: "0 8px 24px rgba(14, 165, 233, 0.25)",
-                    "&:hover": {
-                      background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
-                      boxShadow: "0 12px 32px rgba(14, 165, 233, 0.35)",
-                      transform: "translateY(-2px)",
-                    },
-                    "&:disabled": {
-                      background: "rgba(0, 0, 0, 0.12)",
-                      color: "rgba(0, 0, 0, 0.26)",
-                    },
-                  }}
-                  startIcon={
-                    saving ? (
-                      <CircularProgress size={20} color="inherit" />
-                    ) : (
-                      <Icon name="CheckCircle" />
-                    )
-                  }
-                >
-                  {saving ? "Completando Perfil..." : "Completar Perfil"}
-                </Button>
-              </Fade>
-            </Stack>
-          </Box>
-        </StyledPaper>
-      </Container>
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-slate-700">Confirmar Nueva Contraseña</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Icon name="Lock" />
+                    </div>
+                    <input
+                      type="password"
+                      value={formData.confirmarContrasena}
+                      onChange={(e) => handleInputChange('confirmarContrasena', e.target.value)}
+                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
+                        validationErrors.confirmarContrasena
+                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
+                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
+                      } shadow-sm focus:ring-0 focus:outline-none`}
+                      placeholder="Confirme la nueva contraseña"
+                    />
+                  </div>
+                  {validationErrors.confirmarContrasena && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.confirmarContrasena}</p>
+                  )}
+                </div>
+              </div>
+            </div>
 
-      <Snackbar open={showSuccess} autoHideDuration={3000} onClose={() => setShowSuccess(false)}>
-        <Alert severity="success">¡Perfil completado exitosamente!</Alert>
-      </Snackbar>
+            {/* Submit Button */}
+            <div className="pt-6">
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={saving || backendStatus === 'offline'}
+                className="w-full flex items-center justify-center px-8 py-4 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 disabled:from-gray-400 disabled:to-gray-500 text-white font-semibold text-lg rounded-2xl shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-200 disabled:transform-none disabled:cursor-not-allowed"
+              >
+                {saving ? (
+                  <>
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-2"></div>
+                    Completando Perfil...
+                  </>
+                ) : (
+                  <>
+                    <Icon name="CheckCircle" />
+                    <span className="ml-2">Completar Perfil</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
 
-      <Snackbar open={showError} autoHideDuration={6000} onClose={() => setShowError(false)}>
-        <Alert severity="error">{errorMessage}</Alert>
-      </Snackbar>
-    </GradientBackground>
+      {/* Success/Error Notifications */}
+      {showSuccess && (
+        <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center">
+          <Icon name="CheckCircle" />
+          <span className="ml-2">¡Perfil completado exitosamente!</span>
+          <button 
+            onClick={() => setShowSuccess(false)}
+            className="ml-4 text-white hover:text-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {showError && (
+        <div className="fixed top-4 right-4 z-50 bg-red-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center">
+          <Icon name="Info" />
+          <span className="ml-2">{errorMessage}</span>
+          <button 
+            onClick={() => setShowError(false)}
+            className="ml-4 text-white hover:text-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

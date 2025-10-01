@@ -79,7 +79,7 @@ const StyledAppBar = styled(AppBar)(({ theme }) => ({
 
 export default function ManageFlightsPage() {
   const router = useRouter();
-  const { user, isAdmin, isRoot } = useAuth();
+  const { user, isAdmin, isRoot, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
@@ -95,6 +95,10 @@ export default function ManageFlightsPage() {
 
   // Verificar acceso de admin
   useEffect(() => {
+    if (authLoading) {
+      return;
+    }
+    
     if (!user) {
       router.push("/password/login");
       return;
@@ -104,7 +108,7 @@ export default function ManageFlightsPage() {
       router.push("/dashboard");
       return;
     }
-  }, [user, isAdmin, isRoot, router]);
+  }, [user, isAdmin, isRoot, authLoading, router]);
 
   // Cargar vuelos al iniciar
   useEffect(() => {
@@ -130,12 +134,12 @@ export default function ManageFlightsPage() {
 
   // Filtrar vuelos por código
   const filteredFlights = flights.filter(flight =>
-    flight.codigoVuelo.toLowerCase().includes(searchCode.toLowerCase())
+    flight.codigoVuelo && flight.codigoVuelo.toLowerCase().includes(searchCode.toLowerCase())
   );
 
   const handleFlightSelect = (flight: Flight) => {
     setSelectedFlight(flight);
-    setNewPrice(flight.costo.toString());
+    setNewPrice((flight.costo || 0).toString());
     setEditingPrice(false);
   };
 
@@ -181,7 +185,7 @@ export default function ManageFlightsPage() {
 
   const handleCancelEdit = () => {
     setEditingPrice(false);
-    setNewPrice(selectedFlight?.costo.toString() || "");
+    setNewPrice((selectedFlight?.costo || 0).toString());
   };
 
   const handleDeleteFlight = async () => {
@@ -246,6 +250,17 @@ export default function ManageFlightsPage() {
         return status;
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Verificando autenticación...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user || (!isAdmin && !isRoot)) {
     return null;
@@ -360,15 +375,15 @@ export default function ManageFlightsPage() {
                           <Box sx={{ display: "flex", justifyContent: "between", alignItems: "flex-start", mb: 2 }}>
                             <Box>
                               <Typography variant="h6" sx={{ fontWeight: 600, color: "#1976d2" }}>
-                                {flight.codigoVuelo}
+                                {flight.codigoVuelo || 'Código no disponible'}
                               </Typography>
                               <Typography variant="body2" sx={{ color: "#64748b" }}>
-                                {flight.aerolinea}
+                                {flight.aerolinea || 'Aerolínea no especificada'}
                               </Typography>
                             </Box>
                             <Chip
-                              label={getStatusText(flight.estado)}
-                              color={getStatusColor(flight.estado) as any}
+                              label={getStatusText(flight.estado || 'disponible')}
+                              color={getStatusColor(flight.estado || 'disponible') as any}
                               size="small"
                             />
                           </Box>
@@ -376,16 +391,16 @@ export default function ManageFlightsPage() {
                           <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
                             <Icon name="FlightTakeoff" sx={{ fontSize: 16, mr: 1, color: "#64748b" }} />
                             <Typography variant="body2" sx={{ color: "#64748b" }}>
-                              {flight.origen} → {flight.destino}
+                              {flight.origen || 'N/A'} → {flight.destino || 'N/A'}
                             </Typography>
                           </Box>
                           
                           <Box sx={{ display: "flex", justifyContent: "between" }}>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>
-                              {flight.fechaSalida} - {flight.horaSalida}
+                              {flight.fechaSalida || 'N/A'} - {flight.horaSalida || 'N/A'}
                             </Typography>
                             <Typography variant="body1" sx={{ fontWeight: 600, color: "#1976d2" }}>
-                              ${flight.costo}
+                              ${flight.costo || 0}
                             </Typography>
                           </Box>
                         </CardContent>
@@ -409,14 +424,14 @@ export default function ManageFlightsPage() {
 
                       <Box sx={{ mb: 3 }}>
                         <Typography variant="h5" sx={{ fontWeight: 700, color: "#1976d2", mb: 1 }}>
-                          {selectedFlight.codigoVuelo}
+                          {selectedFlight.codigoVuelo || 'Código no disponible'}
                         </Typography>
                         <Typography variant="body1" sx={{ color: "#64748b", mb: 2 }}>
-                          {selectedFlight.aerolinea}
+                          {selectedFlight.aerolinea || 'Aerolínea no especificada'}
                         </Typography>
                         <Chip
-                          label={getStatusText(selectedFlight.estado)}
-                          color={getStatusColor(selectedFlight.estado) as any}
+                          label={getStatusText(selectedFlight.estado || 'disponible')}
+                          color={getStatusColor(selectedFlight.estado || 'disponible') as any}
                         />
                       </Box>
 
@@ -431,37 +446,37 @@ export default function ManageFlightsPage() {
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Origen</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.origen}
+                              {selectedFlight.origen || 'N/A'}
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Destino</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.destino}
+                              {selectedFlight.destino || 'N/A'}
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Fecha Salida</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.fechaSalida}
+                              {selectedFlight.fechaSalida || 'N/A'}
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Hora Salida</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.horaSalida}
+                              {selectedFlight.horaSalida || 'N/A'}
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Fecha Llegada</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.fechaLlegada}
+                              {selectedFlight.fechaLlegada || 'N/A'}
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Hora Llegada</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.horaLlegada}
+                              {selectedFlight.horaLlegada || 'N/A'}
                             </Typography>
                           </Box>
                         </Box>
@@ -478,19 +493,19 @@ export default function ManageFlightsPage() {
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Duración</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.duracion} min
+                              {selectedFlight.duracion || 0} min
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Capacidad</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.asientosTotales}
+                              {selectedFlight.asientosTotales || 0}
                             </Typography>
                           </Box>
                           <Box>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>Disponibles</Typography>
                             <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.asientosDisponibles}
+                              {selectedFlight.asientosDisponibles || 0}
                             </Typography>
                           </Box>
                         </Box>
@@ -533,7 +548,7 @@ export default function ManageFlightsPage() {
                         ) : (
                           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             <Typography variant="h5" sx={{ fontWeight: 700, color: "#1976d2" }}>
-                              ${selectedFlight.costo}
+                              ${selectedFlight.costo || 0}
                             </Typography>
                             <Button
                               variant="outlined"

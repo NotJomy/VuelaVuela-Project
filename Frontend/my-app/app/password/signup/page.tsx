@@ -7,30 +7,22 @@ import { object, string, type infer as zodInfer } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Country, State, City } from "country-state-city";
 import TextField from "@mui/material/TextField";
-import Button from "@mui/material/Button";
-import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
-import Container from "@mui/material/Container";
-import Paper from "@mui/material/Paper";
 import Autocomplete from "@mui/material/Autocomplete";
 import InputAdornment from "@mui/material/InputAdornment";
 import IconButton from "@mui/material/IconButton";
-import Fade from "@mui/material/Fade";
-import Grid from "@mui/material/Grid";
 import MenuItem from "@mui/material/MenuItem";
-import Alert from "@mui/material/Alert";
-import Snackbar from "@mui/material/Snackbar";
-import { styled } from "@mui/material/styles";
-import { Icon } from "../../../src/components";
 import Avatar from "@mui/material/Avatar";
-import { apiService, type RegistrationData } from "../../../src/services/api";
-import { registerClientWithErrorHandling } from "../../../src/services/registration";
-import { useAuth } from "../../../src/contexts/AuthContext";
 import LinearProgress from "@mui/material/LinearProgress";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { styled } from "@mui/material/styles";
 import dayjs from "dayjs";
+import { Icon } from "../../../src/components";
+import { apiService, type RegistrationData } from "../../../src/services/api";
+import { registerClientWithErrorHandling } from "../../../src/services/registration";
+import { useAuth } from "../../../src/contexts/AuthContext";
+import { TailwindStyles, cn, getInputClasses, getHelperTextClasses, getProgressBarClasses } from "../../../src/styles/tailwind-components";
 
 // Función para validar nombres (solo letras, espacios, acentos y ñ)
 const nameRegex = /^[a-zA-ZÀ-ÿ\u00f1\u00d1\s]+$/;
@@ -115,7 +107,7 @@ const PasswordStrengthIndicator = ({ password }: { password: string }) => {
   if (!password) return null;
   
   return (
-    <Box sx={{ mt: 1 }}>
+    <div className="mt-2">
       <LinearProgress
         variant="determinate"
         value={score}
@@ -129,19 +121,13 @@ const PasswordStrengthIndicator = ({ password }: { password: string }) => {
           },
         }}
       />
-      <Typography
-        variant="caption"
-        sx={{
-          display: 'block',
-          mt: 0.5,
-          color: color,
-          fontWeight: 500,
-          fontSize: '0.75rem',
-        }}
+      <p 
+        className="text-sm mt-1 font-medium block"
+        style={{ color }}
       >
         {message}
-      </Typography>
-    </Box>
+      </p>
+    </div>
   );
 };
 
@@ -221,7 +207,7 @@ const formSchema = object({
 
 type FormSchema = zodInfer<typeof formSchema>;
 
-// Styled components for better visual appeal
+// Styled components for better visual appeal with MUI
 const StyledTextField = styled(TextField)(({ theme }) => ({
   "& .MuiOutlinedInput-root": {
     backgroundColor: "rgba(248, 250, 252, 0.8)",
@@ -256,26 +242,6 @@ const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) =
   } = props;
   return <StyledTextField {...filteredProps} ref={ref} />;
 });
-
-const AnimatedButton = styled(Button)(({ theme }) => ({
-  borderRadius: "12px",
-  padding: "12px 32px",
-  textTransform: "none",
-  fontSize: "1.1rem",
-  fontWeight: "600",
-  background: "linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    background: "linear-gradient(135deg, #1e40af 0%, #2563eb 100%)",
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 25px rgba(30, 58, 138, 0.4)",
-  },
-  "&:disabled": {
-    background: "linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)",
-    transform: "none",
-    boxShadow: "none",
-  },
-}));
 
 export default function SignupForm() {
   const router = useRouter();
@@ -414,6 +380,14 @@ export default function SignupForm() {
       form.setValue("birthCity", "");
     }
   }, [selectedState, selectedCountry, states, form]);
+
+  // Auto-hide notifications
+  useEffect(() => {
+    if (showAlert) {
+      const timer = setTimeout(() => setShowAlert(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [showAlert]);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -740,390 +714,225 @@ export default function SignupForm() {
   })();
 
   return (
-    <Box
-      className="mobile-scroll-container"
-      sx={{
-        minHeight: "100vh",
-        width: "100vw",
+    <div 
+      className={cn(
+        TailwindStyles.gradientBackground,
+        "mobile-scroll-container"
+      )}
+      style={{
         backgroundImage: "url('/imagen_registro.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "10px",
-        // Cambios para mejorar el scrolling móvil
-        position: "relative", // Cambio de fixed a relative
-        overflowY: "auto", // Asegurar scroll vertical
-        overflowX: "hidden", // Evitar scroll horizontal
-        // Estilos específicos para móvil
-        '@media (max-width: 768px)': {
-          padding: "5px",
-          alignItems: "flex-start", // Alinear arriba en móvil
-          paddingTop: "20px",
-        },
-        "&::before": {
-          content: '""',
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: `
-            linear-gradient(135deg, rgba(14, 165, 233, 0.3) 0%, rgba(2, 132, 199, 0.3) 25%, rgba(3, 105, 161, 0.3) 75%, rgba(7, 89, 133, 0.3) 100%),
-            radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.1) 0%, transparent 50%),
-            radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
-            radial-gradient(circle at 40% 40%, rgba(120, 119, 198, 0.1) 0%, transparent 50%)
-          `,
-          pointerEvents: "none",
-        },
       }}
     >
+      {/* Background overlay */}
+      <div className={TailwindStyles.backgroundOverlay} />
+
       {/* Main Content Container */}
-      <Container
-        maxWidth="lg"
-        sx={{
-          zIndex: 1,
-          position: "relative",
-          width: "90%",
-          maxWidth: "1200px",
-          // Mejoras para móvil
-          '@media (max-width: 768px)': {
-            width: "95%",
-            padding: "0 10px",
-          },
-          '@media (max-width: 480px)': {
-            width: "98%",
-            padding: 0,
-          },
-        }}
-      >
-        <Fade in timeout={1500}>
-          <Paper
-            elevation={24}
-            sx={{
-              background: "rgba(255, 255, 255, 0.95)",
-              backdropFilter: "blur(20px)",
-              borderRadius: "24px",
-              padding: { xs: "20px 15px", sm: "25px 30px", md: "30px 40px" },
-              border: "1px solid rgba(255, 255, 255, 0.2)",
-              boxShadow: `
-                0 32px 64px rgba(0, 0, 0, 0.2),
-                0 16px 32px rgba(0, 0, 0, 0.15),
-                inset 0 1px 0 rgba(255, 255, 255, 0.3)
-              `,
-              // Mejoras para responsive
-              width: "100%",
-              maxWidth: "100%",
-              minHeight: "auto",
-              height: "fit-content",
-              overflow: "visible",
-              '@media (max-width: 768px)': {
-                padding: "15px 12px",
-                borderRadius: "16px",
-                margin: "5px 0",
-              },
-              '@media (max-width: 480px)': {
-                padding: "12px 8px",
-                borderRadius: "12px",
-                margin: "2px 0",
-              },
-            }}
-          >
-            {/* Logo Section */}
-            <Box
-              sx={{
-                mb: 4,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 2,
-              }}
-            >
-              {/* Logo with Icon and Text */}
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 2,
-                }}
-              >
-                <Box
-                  component="img"
-                  src="/vvicon.png"
-                  alt="VuelaVuela Icon"
-                  sx={{
-                    width: 50,
-                    height: 50,
-                    objectFit: "contain",
-                    // Ocultar en dispositivos móviles
-                    display: { xs: "none", sm: "block" },
-                  }}
-                />
-                <Typography
-                  variant="h4"
-                  sx={{
-                    color: "#1e293b",
-                    fontWeight: 800,
-                    fontSize: { xs: "1.8rem", sm: "2.2rem" },
-                    letterSpacing: "0.02em",
-                    textShadow: "0 2px 4px rgba(0, 0, 0, 0.1)",
-                  }}
-                >
-                  VUELAVUELA
-                </Typography>
-              </Box>
-              <Typography
-                variant="body1"
-                sx={{
-                  color: "#64748b",
-                  textAlign: "center",
-                  fontSize: "1.1rem",
-                }}
-              >
-                Crea tu cuenta y comienza a volar
-              </Typography>
-            </Box>
-            <Grid 
-              container 
-              spacing={{ xs: 2, sm: 3 }}
-              sx={{
-                width: "100%",
-                margin: 0,
-                minHeight: "auto",
-                height: "fit-content",
-                alignItems: "stretch",
-                justifyContent: "center",
-                '@media (max-width: 768px)': {
-                  flexDirection: "column",
-                  spacing: 1,
-                },
-              }}
-            >
-              {/* Left Column: Profile Image and Location Info */}
-              <Grid 
-                size={{ xs: 12, sm: 6 }}
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  minHeight: "auto",
-                  height: "fit-content",
-                  padding: { xs: "0 5px", sm: "0 10px" },
-                }}
-              >
-                {/* Profile Image Upload */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    mb: 4,
-                    gap: 2,
-                  }}
-                >
-                  <Typography
-                    variant="h6"
+      <div className={TailwindStyles.mainContainer}>
+        <div className={cn(TailwindStyles.glassPaper, TailwindStyles.fadeIn)}>
+          {/* Logo Section */}
+          <div className={TailwindStyles.logoContainer}>
+            <div className="flex items-center gap-4">
+              <img
+                src="/vvicon.png"
+                alt="VuelaVuela Icon"
+                className={TailwindStyles.logoIcon}
+              />
+              <h1 className={TailwindStyles.logoText}>
+                VUELAVUELA
+              </h1>
+            </div>
+            <p className={TailwindStyles.logoSubtext}>
+              Crea tu cuenta y comienza a volar
+            </p>
+          </div>
+          
+          {/* Main Grid Container */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mb-6">
+            {/* Left Column: Profile Image and Location Info */}
+            <div className="flex flex-col space-y-6">
+              {/* Profile Image Upload */}
+              <div className="flex flex-col items-center space-y-4">
+                <h3 className={TailwindStyles.sectionTitle}>
+                  Foto de Perfil
+                </h3>
+                <div className="relative inline-block">
+                  <Avatar
+                    src={profileImage || undefined}
                     sx={{
-                      color: "#374151",
-                      fontWeight: "600",
-                      mb: 1,
+                      width: 120,
+                      height: 120,
+                      border: "4px solid #e5e7eb",
+                      boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
+                      transition: "all 0.3s ease",
+                      "&:hover": {
+                        boxShadow: "0 6px 20px rgba(5, 142, 208, 0.25)",
+                        borderColor: "#058ED0",
+                      },
                     }}
                   >
-                    Foto de Perfil
-                  </Typography>
-                  <Box
-                    sx={{
-                      position: "relative",
-                      display: "inline-block",
-                    }}
-                  >
-                    <Avatar
-                      src={profileImage || undefined}
+                    <Icon name="PhotoCamera" sx={{ fontSize: 40, color: "#9ca3af" }} />
+                  </Avatar>
+                  <input
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    id="profile-image-upload"
+                    type="file"
+                    onChange={handleImageUpload}
+                  />
+                  <label htmlFor="profile-image-upload">
+                    <IconButton
+                      component="span"
                       sx={{
-                        width: 120,
-                        height: 120,
-                        border: "4px solid #e5e7eb",
-                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
-                        transition: "all 0.3s ease",
+                        position: "absolute",
+                        bottom: -5,
+                        right: -5,
+                        backgroundColor: "#058ED0",
+                        color: "white",
+                        width: 40,
+                        height: 40,
+                        boxShadow: "0 2px 8px rgba(5, 142, 208, 0.4)",
                         "&:hover": {
-                          boxShadow: "0 6px 20px rgba(5, 142, 208, 0.25)",
-                          borderColor: "#058ED0",
+                          backgroundColor: "#0369a1",
+                          transform: "scale(1.1)",
                         },
                       }}
                     >
-                      <Icon name="PhotoCamera" sx={{ fontSize: 40, color: "#9ca3af" }} />
-                    </Avatar>
-                    <input
-                      accept="image/*"
-                      style={{ display: "none" }}
-                      id="profile-image-upload"
-                      type="file"
-                      onChange={handleImageUpload}
-                    />
-                    <label htmlFor="profile-image-upload">
-                      <IconButton
-                        component="span"
-                        sx={{
-                          position: "absolute",
-                          bottom: -5,
-                          right: -5,
-                          backgroundColor: "#058ED0",
-                          color: "white",
-                          width: 40,
-                          height: 40,
-                          boxShadow: "0 2px 8px rgba(5, 142, 208, 0.4)",
-                          "&:hover": {
-                            backgroundColor: "#0369a1",
-                            transform: "scale(1.1)",
-                          },
-                        }}
-                      >
-                        <Icon name="PhotoCamera" sx={{ fontSize: 20 }} />
-                      </IconButton>
-                    </label>
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "#64748b",
-                      textAlign: "center",
-                      fontSize: "0.9rem",
+                      <Icon name="PhotoCamera" sx={{ fontSize: 20 }} />
+                    </IconButton>
+                  </label>
+                </div>
+                <p className="text-sm text-slate-600 text-center">
+                  Haz clic en el ícono para subir una foto (máx. 5MB)
+                </p>
+              </div>
+
+              {/* Sección 1: Información de Nacimiento */}
+              <div className={TailwindStyles.formSection}>
+                <h3 className={TailwindStyles.sectionTitle}>
+                  Información de Nacimiento
+                </h3>
+                <div className={TailwindStyles.verticalSpacing}>
+                  {/* País de nacimiento */}
+                  <Autocomplete
+                    options={countries}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.name}
+                    value={selectedCountry}
+                    onChange={(_, newValue: any) => {
+                      setSelectedCountry(newValue);
+                      form.setValue("birthCountry", newValue?.name || "");
                     }}
-                  >
-                    Haz clic en el ícono para subir una foto (máx. 5MB)
-                  </Typography>
-                </Box>
-
-                {/* Sección 1: Información de Nacimiento */}
-                <Box sx={{ mb: 4 }}>
-                  <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold"}}>
-                    Información de Nacimiento
-                  </Typography>
-                  <Grid container spacing={3}>
-                    <Grid size={{ xs: 12 }}>
-                      <Autocomplete
-                        options={countries}
-                        autoHighlight
-                        getOptionLabel={(option) => option.name}
-                        value={selectedCountry}
-                        onChange={(_, newValue) => {
-                          setSelectedCountry(newValue);
-                          form.setValue("birthCountry", newValue?.name || "");
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label="País de nacimiento"
+                        placeholder="Escribe para buscar..."
+                        variant="outlined"
+                        error={!!form.formState.errors.birthCountry}
+                        helperText={form.formState.errors.birthCountry?.message}
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Public" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
                         }}
-                        renderInput={(params) => (
-                          <StyledTextField
-                            {...params}
-                            label="País de nacimiento"
-                            placeholder="Escribe para buscar..."
-                            variant="outlined"
-                            error={!!form.formState.errors.birthCountry}
-                            helperText={form.formState.errors.birthCountry?.message}
-                            InputProps={{
-                              ...params.InputProps,
-                              startAdornment: (
-                                <InputAdornment position="start">
-                                  <Icon name="Public" sx={{ color: "#64748b" }} />
-                                </InputAdornment>
-                              ),
-                            }}
-                          />
-                        )}
                       />
-                    </Grid>
+                    )}
+                  />
 
-                    <Grid size={{ xs: 12 }}>
-                      <Autocomplete
-                        options={states}
-                        autoHighlight
-                        getOptionLabel={(option) => option.name}
-                        value={selectedState}
-                        onChange={(_, newValue) => {
-                          setSelectedState(newValue);
-                          form.setValue("birthState", newValue?.name || "");
+                  {/* Estado/Provincia */}
+                  <Autocomplete
+                    options={states}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.name}
+                    value={selectedState}
+                    onChange={(_, newValue: any) => {
+                      setSelectedState(newValue);
+                      form.setValue("birthState", newValue?.name || "");
+                    }}
+                    disabled={!selectedCountry}
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label={`Estado/Provincia${states.length === 0 && selectedCountry ? ' (No disponible)' : ''}`}
+                        placeholder={
+                          !selectedCountry 
+                            ? "Selecciona el país primero" 
+                            : states.length === 0 
+                              ? "Este país no tiene estados/provincias" 
+                              : "Escribe para buscar..."
+                        }
+                        variant="outlined"
+                        error={!!form.formState.errors.birthState}
+                        helperText={
+                          form.formState.errors.birthState?.message || 
+                          (states.length === 0 && selectedCountry ? "Este país no requiere estado/provincia" : "")
+                        }
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="LocationOn" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
                         }}
-                        disabled={!selectedCountry}
-                        renderInput={(params) => (
-                          <StyledTextField
-                            {...params}
-                            label={`Estado/Provincia${states.length === 0 && selectedCountry ? ' (No disponible)' : ''}`}
-                            placeholder={
-                              !selectedCountry 
-                                ? "Selecciona el país primero" 
-                                : states.length === 0 
-                                  ? "Este país no tiene estados/provincias" 
+                      />
+                    )}
+                  />
+
+                  {/* Ciudad */}
+                  <Autocomplete
+                    options={cities}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.name}
+                    value={cities.find(city => city.name === form.watch("birthCity")) || null}
+                    onChange={(_, newValue: any) => {
+                      form.setValue("birthCity", newValue?.name || "");
+                    }}
+                    disabled={!selectedState && states.length > 0}
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label={`Ciudad${cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? ' (No disponible)' : ''}`}
+                        placeholder={
+                          !selectedCountry 
+                            ? "Selecciona el país primero"
+                            : states.length === 0 
+                              ? "Este país no tiene ciudades específicas"
+                              : !selectedState 
+                                ? "Selecciona el estado primero" 
+                                : cities.length === 0 
+                                  ? "Este estado no tiene ciudades específicas"
                                   : "Escribe para buscar..."
-                            }
-                            variant="outlined"
-                            error={!!form.formState.errors.birthState}
-                            helperText={
-                              form.formState.errors.birthState?.message || 
-                              (states.length === 0 && selectedCountry ? "Este país no requiere estado/provincia" : "")
-                            }
-                            InputProps={{
-                              ...params.InputProps,
-                              startAdornment: (
-                                <InputAdornment position="start">
-                                  <Icon name="LocationOn" sx={{ color: "#64748b" }} />
-                                </InputAdornment>
-                              ),
-                            }}
-                          />
-                        )}
-                      />
-                    </Grid>
-
-                    <Grid size={{ xs: 12 }}>
-                      <Autocomplete
-                        options={cities}
-                        autoHighlight
-                        getOptionLabel={(option) => option.name}
-                        value={cities.find(city => city.name === form.watch("birthCity")) || null}
-                        onChange={(_, newValue) => {
-                          form.setValue("birthCity", newValue?.name || "");
+                        }
+                        variant="outlined"
+                        error={!!form.formState.errors.birthCity}
+                        helperText={
+                          form.formState.errors.birthCity?.message || 
+                          (cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? "Esta ubicación no requiere ciudad específica" : "")
+                        }
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="LocationCity" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
                         }}
-                        disabled={!selectedState && states.length > 0}
-                        renderInput={(params) => (
-                          <StyledTextField
-                            {...params}
-                            label={`Ciudad${cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? ' (No disponible)' : ''}`}
-                            placeholder={
-                              !selectedCountry 
-                                ? "Selecciona el país primero"
-                                : states.length === 0 
-                                  ? "Este país no tiene ciudades específicas"
-                                  : !selectedState 
-                                    ? "Selecciona el estado primero" 
-                                    : cities.length === 0 
-                                      ? "Este estado no tiene ciudades específicas"
-                                      : "Escribe para buscar..."
-                            }
-                            variant="outlined"
-                            error={!!form.formState.errors.birthCity}
-                            helperText={
-                              form.formState.errors.birthCity?.message || 
-                              (cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? "Esta ubicación no requiere ciudad específica" : "")
-                            }
-                            InputProps={{
-                              ...params.InputProps,
-                              startAdornment: (
-                                <InputAdornment position="start">
-                                  <Icon name="LocationCity" sx={{ color: "#64748b" }} />
-                                </InputAdornment>
-                              ),
-                            }}
-                          />
-                        )}
                       />
-                    </Grid>
-                  </Grid>
-                </Box>
+                    )}
+                  />
+                </div>
+              </div>
 
-                {/* Sección 2: Dirección de Facturación */}
-                <Box sx={{ mb: 4 }}>
-                  <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold" }}>
-                    Dirección de Facturación
-                  </Typography>
+              {/* Sección 2: Dirección de Facturación */}
+              <div className={TailwindStyles.formSection}>
+                <h3 className={TailwindStyles.sectionTitle}>
+                  Dirección de Facturación
+                </h3>
+                <div className={TailwindStyles.verticalSpacing}>
                   <StyledTextField
                     fullWidth
                     label="Dirección de Facturación"
@@ -1140,458 +949,396 @@ export default function SignupForm() {
                       ),
                     }}
                   />
-                </Box>
-              </Grid>
+                </div>
+              </div>
+            </div>
 
-              {/* Right Column: Personal Data and Access Data */}
-              <Grid 
-                size={{ xs: 12, sm: 6 }}
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  minHeight: "auto",
-                  height: "fit-content",
-                  padding: { xs: "0 5px", sm: "0 10px" },
-                }}
+            {/* Right Column: Personal Data and Access Data */}
+            <div className="flex flex-col">
+              <form
+                id="signup-form"
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="space-y-6"
               >
-                {/* Registration Form */}
-                <Box
-                  component="form"
-                  onSubmit={form.handleSubmit(onSubmit)}
-                  sx={{
-                    width: "100%",
-                    minHeight: "auto",
-                    height: "fit-content",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: { xs: 1.5, sm: 2 },
-                    overflow: "visible",
-                    padding: 0,
-                  }}
-                >
-                  {/* Sección 3: Datos Personales */}
-                  <Box sx={{ mb: 4 }}>
-                    <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold" }}>
-                      Datos Personales
-                    </Typography>
-                    <Grid container spacing={3}>
-                      <Grid size={{ xs: 12 }}>
-                        <StyledTextField
-                          fullWidth
-                          label="Cédula"
-                          variant="outlined"
-                          value={form.watch("cedula") || ""}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                            handleCedulaChange(e);
-                            if (conflictFields.cedula) {
-                              setConflictFields(prev => ({ ...prev, cedula: false }));
+                {/* Sección 3: Datos Personales */}
+                <div className={TailwindStyles.formSection}>
+                  <h3 className={TailwindStyles.sectionTitle}>
+                    Datos Personales
+                  </h3>
+                  <div className={TailwindStyles.verticalSpacing}>
+                    {/* Cédula */}
+                    <div className="mb-4">
+                      <StyledTextField
+                      fullWidth
+                      label="Cédula"
+                      variant="outlined"
+                      value={form.watch("cedula") || ""}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                        handleCedulaChange(e);
+                        if (conflictFields.cedula) {
+                          setConflictFields(prev => ({ ...prev, cedula: false }));
+                        }
+                      }}
+                      error={!!form.formState.errors.cedula || conflictFields.cedula}
+                      helperText={
+                        conflictFields.cedula 
+                          ? "⚠️ Esta cédula ya está registrada en el sistema" 
+                          : form.formState.errors.cedula?.message
+                      }
+                      placeholder="Solo números"
+                      sx={{
+                        ...(conflictFields.cedula && {
+                          '& .MuiOutlinedInput-root': {
+                            '& fieldset': {
+                              borderColor: '#dc2626 !important',
+                              borderWidth: '2px !important',
+                              animation: 'shake 0.5s ease-in-out',
+                            },
+                            '&:hover fieldset': {
+                              borderColor: '#dc2626 !important',
+                            },
+                            '&.Mui-focused fieldset': {
+                              borderColor: '#dc2626 !important',
+                            },
+                            backgroundColor: '#fef2f2',
+                          },
+                          '& .MuiFormHelperText-root': {
+                            color: '#dc2626 !important',
+                            fontWeight: 'bold',
+                          },
+                        }),
+                      }}
+                      inputProps={{
+                        inputMode: 'numeric',
+                        pattern: '[0-9]*'
+                      }}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="Badge" sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                    </div>
+
+                    {/* Nombres y Apellidos */}
+                    <div className={TailwindStyles.formGrid}>
+                      <StyledTextField 
+                        fullWidth
+                        label="Nombres"
+                        variant="outlined"
+                        value={form.watch("firstName") || ""}
+                        onChange={(e) => handleNameChange(e, "firstName")}
+                        error={!!form.formState.errors.firstName}
+                        helperText={form.formState.errors.firstName?.message}
+                        placeholder="Solo letras y espacios"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Person" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+
+                      <StyledTextField
+                        fullWidth
+                        label="Apellidos"
+                        variant="outlined"
+                        value={form.watch("lastName") || ""}
+                        onChange={(e) => handleNameChange(e, "lastName")}
+                        error={!!form.formState.errors.lastName}
+                        helperText={form.formState.errors.lastName?.message}
+                        placeholder="Solo letras y espacios"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Person" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+                    </div>
+
+                    {/* Fecha de Nacimiento y Género */}
+                    <div className={TailwindStyles.formGrid}>
+                      <LocalizationProvider dateAdapter={AdapterDayjs}>
+                        <DatePicker
+                          label="Fecha de Nacimiento"
+                          value={form.watch("birthDate") ? dayjs(form.watch("birthDate")) : null}
+                          onChange={(newValue: dayjs.Dayjs | null) => {
+                            if (newValue) {
+                              form.setValue("birthDate", newValue.format("YYYY-MM-DD"));
+                            } else {
+                              form.setValue("birthDate", "");
                             }
                           }}
-                          error={!!form.formState.errors.cedula || conflictFields.cedula}
-                          helperText={
-                            conflictFields.cedula 
-                              ? "⚠️ Esta cédula ya está registrada en el sistema" 
-                              : form.formState.errors.cedula?.message
-                          }
-                          placeholder="Solo números"
-                          sx={{
-                            ...(conflictFields.cedula && {
-                              '& .MuiOutlinedInput-root': {
-                                '& fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                  borderWidth: '2px !important',
-                                  animation: 'shake 0.5s ease-in-out',
-                                },
-                                '&:hover fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                },
-                                '&.Mui-focused fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                },
-                                backgroundColor: '#fef2f2',
+                          maxDate={dayjs(maxDate)}
+                          minDate={dayjs(minDate)}
+                          enableAccessibleFieldDOMStructure={false}
+                          slots={{
+                            textField: DatePickerTextField
+                          }}
+                          slotProps={{
+                            textField: {
+                              fullWidth: true,
+                              variant: "outlined" as const,
+                              error: !!form.formState.errors.birthDate,
+                              helperText: form.formState.errors.birthDate?.message || "Seleccione una fecha (debe ser mayor de 18 años)",
+                              placeholder: "Seleccione fecha de nacimiento",
+                              InputProps: {
+                                readOnly: true,
+                                startAdornment: (
+                                  <InputAdornment position="start">
+                                    <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                                  </InputAdornment>
+                                ),
                               },
-                              '& .MuiFormHelperText-root': {
-                                color: '#dc2626 !important',
-                                fontWeight: 'bold',
-                              },
-                            }),
-                          }}
-                          inputProps={{
-                            inputMode: 'numeric',
-                            pattern: '[0-9]*'
-                          }}
-                          InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="Badge" sx={{ color: "#64748b" }} />
-                              </InputAdornment>
-                            ),
-                          }}
-                        />
-                      </Grid>
-
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <StyledTextField 
-                          fullWidth
-                          label="Nombres"
-                          variant="outlined"
-                          value={form.watch("firstName") || ""}
-                          onChange={(e) => handleNameChange(e, "firstName")}
-                          error={!!form.formState.errors.firstName}
-                          helperText={form.formState.errors.firstName?.message}
-                          placeholder="Solo letras y espacios"
-                          InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="Person" sx={{ color: "#64748b" }} />
-                              </InputAdornment>
-                            ),
-                          }}
-                        />
-                      </Grid>
-
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <StyledTextField
-                          fullWidth
-                          label="Apellidos"
-                          variant="outlined"
-                          value={form.watch("lastName") || ""}
-                          onChange={(e) => handleNameChange(e, "lastName")}
-                          error={!!form.formState.errors.lastName}
-                          helperText={form.formState.errors.lastName?.message}
-                          placeholder="Solo letras y espacios"
-                          InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="Person" sx={{ color: "#64748b" }} />
-                              </InputAdornment>
-                            ),
-                          }}
-                        />
-                      </Grid>
-
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <LocalizationProvider dateAdapter={AdapterDayjs}>
-                          <DatePicker
-                            label="Fecha de Nacimiento"
-                            value={form.watch("birthDate") ? dayjs(form.watch("birthDate")) : null}
-                            onChange={(newValue: dayjs.Dayjs | null) => {
-                              if (newValue) {
-                                form.setValue("birthDate", newValue.format("YYYY-MM-DD"));
-                              } else {
-                                form.setValue("birthDate", "");
-                              }
-                            }}
-                            maxDate={dayjs(maxDate)}
-                            minDate={dayjs(minDate)}
-                            enableAccessibleFieldDOMStructure={false}
-                            slots={{
-                              textField: DatePickerTextField
-                            }}
-                              slotProps={{
-                                textField: {
-                                  fullWidth: true,
-                                  variant: "outlined" as const,
-                                  error: !!form.formState.errors.birthDate,
-                                  helperText: form.formState.errors.birthDate?.message || "Seleccione una fecha usando el calendario (debe ser mayor de 18 años)",
-                                  placeholder: "Seleccione fecha de nacimiento",
-                                  InputProps: {
-                                    readOnly: true,
-                                    startAdornment: (
-                                      <InputAdornment position="start">
-                                        <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
-                                      </InputAdornment>
-                                    ),
-                                  },
-                                },
-                              }}
-                          />
-                        </LocalizationProvider>
-                      </Grid>
-
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <StyledTextField
-                          fullWidth
-                          label="Género"
-                          select
-                          variant="outlined"
-                          value={form.watch("gender") || ""}
-                          onChange={(e) => form.setValue("gender", e.target.value)}
-                          error={!!form.formState.errors.gender}
-                          helperText={form.formState.errors.gender?.message}
-                          SelectProps={{
-                            displayEmpty: true,
-                            renderValue: (selected) => {
-                              if (!selected) {
-                                return <span style={{ color: "#9ca3af" }}>Seleccione su género</span>;
-                              }
-                              return selected as string;
                             },
                           }}
-                          InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="Wc" sx={{ color: "#64748b" }} />
-                              </InputAdornment>
-                            ),
-                          }}
-                        >
-                          <MenuItem value="Masculino">Masculino</MenuItem>
-                          <MenuItem value="Femenino">Femenino</MenuItem>
-                          <MenuItem value="Otro">Otro</MenuItem>
-                        </StyledTextField>
-                      </Grid>
-
-                      <Grid size={{ xs: 12 }}>
-                        <StyledTextField
-                          fullWidth
-                          label="Correo Electrónico"
-                          type="email"
-                          variant="outlined"
-                          {...form.register("email")}
-                          onChange={(e) => {
-                            // Llamar al onChange original de react-hook-form
-                            form.register("email").onChange(e);
-                            // Limpiar error de email cuando el usuario escriba
-                            if (conflictFields.email) {
-                              setConflictFields(prev => ({ ...prev, email: false }));
-                            }
-                          }}
-                          error={!!form.formState.errors.email || conflictFields.email}
-                          helperText={
-                            conflictFields.email 
-                              ? "⚠️ Este correo electrónico ya está registrado en el sistema" 
-                              : form.formState.errors.email?.message
-                          }
-                          placeholder="Ingrese su correo electrónico"
-                          sx={{
-                            ...(conflictFields.email && {
-                              '& .MuiOutlinedInput-root': {
-                                '& fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                  borderWidth: '2px !important',
-                                  animation: 'shake 0.5s ease-in-out',
-                                },
-                                '&:hover fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                },
-                                '&.Mui-focused fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                },
-                                backgroundColor: '#fef2f2',
-                              },
-                              '& .MuiFormHelperText-root': {
-                                color: '#dc2626 !important',
-                                fontWeight: 'bold',
-                              },
-                            }),
-                          }}
-                          InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="Email" sx={{ color: "#64748b" }} />
-                              </InputAdornment>
-                            ),
-                          }}
                         />
-                      </Grid>
-                    </Grid>
-                  </Box>
+                      </LocalizationProvider>
 
-                  {/* Sección 4: Datos de Acceso */}
-                  <Box sx={{ mb: 4 }}>
-                    <Typography variant="h6" align="center" sx={{ mb: 2, color: "#1976d2", fontWeight: "bold" }}>
-                      Datos de Acceso
-                    </Typography>
-                    <Grid container spacing={3}>
-                      <Grid size={{ xs: 12 }}>
-                        <StyledTextField
-                          fullWidth
-                          label="Usuario"
-                          variant="outlined"
-                          {...form.register("username")}
-                          onChange={(e) => {
-                            // Llamar al onChange original de react-hook-form
-                            form.register("username").onChange(e);
-                            // Limpiar error de username cuando el usuario escriba
-                            if (conflictFields.username) {
-                              setConflictFields(prev => ({ ...prev, username: false }));
+                      <StyledTextField
+                        fullWidth
+                        label="Género"
+                        select
+                        variant="outlined"
+                        value={form.watch("gender") || ""}
+                        onChange={(e) => form.setValue("gender", e.target.value)}
+                        error={!!form.formState.errors.gender}
+                        helperText={form.formState.errors.gender?.message}
+                        SelectProps={{
+                          displayEmpty: true,
+                          renderValue: (selected) => {
+                            if (!selected) {
+                              return <span style={{ color: "#9ca3af" }}>Seleccione su género</span>;
                             }
-                          }}
-                          error={!!form.formState.errors.username || conflictFields.username}
-                          helperText={
-                            conflictFields.username 
-                              ? "⚠️ Este nombre de usuario ya está registrado en el sistema" 
-                              : form.formState.errors.username?.message
-                          }
-                          placeholder="Ingrese su nombre de usuario"
-                          sx={{
-                            ...(conflictFields.username && {
-                              '& .MuiOutlinedInput-root': {
-                                '& fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                  borderWidth: '2px !important',
-                                  animation: 'shake 0.5s ease-in-out',
-                                },
-                                '&:hover fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                },
-                                '&.Mui-focused fieldset': {
-                                  borderColor: '#dc2626 !important',
-                                },
-                                backgroundColor: '#fef2f2',
-                              },
-                              '& .MuiFormHelperText-root': {
-                                color: '#dc2626 !important',
-                                fontWeight: 'bold',
-                              },
-                            }),
-                          }}
-                          InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Icon name="AccountCircle" sx={{ color: "#64748b" }} />
-                              </InputAdornment>
-                            ),
-                          }}
-                        />
-                      </Grid>
-
-                      <Grid size={{ xs: 12 }}>
-                        <Box>
-                          <StyledTextField
-                            fullWidth
-                            label="Contraseña"
-                            type={showPassword ? "text" : "password"}
-                            variant="outlined"
-                            {...form.register("password")}
-                            error={!!form.formState.errors.password}
-                            helperText={form.formState.errors.password?.message}
-                            inputProps={{ maxLength: 64 }}
-                            placeholder="Mínimo 8 caracteres"
-                            InputProps={{
-                              startAdornment: (
-                                <InputAdornment position="start">
-                                  <Icon name="Lock" sx={{ color: "#64748b" }} />
-                                </InputAdornment>
-                              ),
-                              endAdornment: (
-                                <InputAdornment position="end">
-                                  <IconButton
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    edge="end"
-                                    sx={{ color: "#64748b" }}
-                                  >
-                                    {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
-                                  </IconButton>
-                                </InputAdornment>
-                              ),
-                            }}
-                          />
-                          <PasswordStrengthIndicator password={form.watch("password") || ""} />
-                          <Typography
-                            variant="caption"
-                            sx={{
-                              display: 'block',
-                              mt: 1,
-                              color: '#64748b',
-                              fontSize: '0.75rem',
-                              lineHeight: 1.2,
-                            }}
-                          >
-                            Debe incluir: mayúsculas, minúsculas, números y símbolos (!@#$%^&*(),.?":{}|&lt;&gt;)
-                          </Typography>
-                        </Box>
-                      </Grid>
-                    </Grid>
-                  </Box>
-
-                  {/* Botón de envío */}
-                  <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
-                    <AnimatedButton
-                      type="submit"
-                      variant="contained"
-                      disabled={!isFormFilled || isLoading}
-                      sx={{
-                        px: 6,
-                        py: 1,
-                      }}
-                    >
-                      {isLoading ? (
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Box
-                            sx={{
-                              width: 20,
-                              height: 20,
-                              border: "2px solid transparent",
-                              borderTop: "2px solid white",
-                              borderRadius: "50%",
-                              animation: "spin 1s linear infinite",
-                            }}
-                          />
-                          Registrando...
-                        </Box>
-                      ) : (
-                        "Crear Cuenta"
-                      )}
-                    </AnimatedButton>
-                  </Box>
-
-                  {/* Texto de redirección al login */}
-                  <Box sx={{ 
-                    display: "flex", 
-                    justifyContent: "center", 
-                    mt: 2,
-                  }}>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        color: "#64748b",
-                        textAlign: "center",
-                        fontSize: "0.9rem",
-                      }}
-                    >
-                      ¿Ya tienes cuenta?{" "}
-                      <Typography
-                        component="span"
-                        sx={{
-                          color: "#1976d2",
-                          fontWeight: "600",
-                          cursor: "pointer",
-                          textDecoration: "underline",
-                          '&:hover': {
-                            color: "#1565c0",
-                            textDecoration: "underline",
+                            return selected as string;
                           },
                         }}
-                        onClick={() => router.push('/password/login')}
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Wc" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
+                        }}
                       >
-                        Inicia Sesión
-                      </Typography>
-                    </Typography>
-                  </Box>
-                </Box>
-              </Grid>
-            </Grid>
-          </Paper>
-        </Fade>
-      </Container>
+                        <MenuItem value="Masculino">Masculino</MenuItem>
+                        <MenuItem value="Femenino">Femenino</MenuItem>
+                        <MenuItem value="Otro">Otro</MenuItem>
+                      </StyledTextField>
+                    </div>
 
-      {/* Success/Error Snackbar */}
-      <Snackbar
-        open={showAlert}
-        autoHideDuration={6000}
-        onClose={() => setShowAlert(false)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setShowAlert(false)}
-          severity={successMessage ? 'success' : 'error'}
-          sx={{ width: '100%' }}
-        >
-          {successMessage || errorMessage}
-        </Alert>
-      </Snackbar>
-    </Box>
+                    {/* Email */}
+                    <div className="mb-4">
+                      <StyledTextField
+                      fullWidth
+                      label="Correo Electrónico"
+                      type="email"
+                      variant="outlined"
+                      {...form.register("email")}
+                      onChange={(e) => {
+                        form.register("email").onChange(e);
+                        if (conflictFields.email) {
+                          setConflictFields(prev => ({ ...prev, email: false }));
+                        }
+                      }}
+                      error={!!form.formState.errors.email || conflictFields.email}
+                      helperText={
+                        conflictFields.email 
+                          ? "⚠️ Este correo electrónico ya está registrado en el sistema" 
+                          : form.formState.errors.email?.message
+                      }
+                      placeholder="Ingrese su correo electrónico"
+                      sx={{
+                        ...(conflictFields.email && {
+                          '& .MuiOutlinedInput-root': {
+                            '& fieldset': {
+                              borderColor: '#dc2626 !important',
+                              borderWidth: '2px !important',
+                              animation: 'shake 0.5s ease-in-out',
+                            },
+                            '&:hover fieldset': {
+                              borderColor: '#dc2626 !important',
+                            },
+                            '&.Mui-focused fieldset': {
+                              borderColor: '#dc2626 !important',
+                            },
+                            backgroundColor: '#fef2f2',
+                          },
+                          '& .MuiFormHelperText-root': {
+                            color: '#dc2626 !important',
+                            fontWeight: 'bold',
+                          },
+                        }),
+                      }}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="Email" sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sección 4: Datos de Acceso */}
+                <div className={TailwindStyles.formSection}>
+                  <h3 className={TailwindStyles.sectionTitle}>
+                    Datos de Acceso
+                  </h3>
+                  <div className={TailwindStyles.verticalSpacing}>
+                    {/* Usuario */}
+                    <div className="mb-4">
+                      <StyledTextField
+                      fullWidth
+                      label="Usuario"
+                      variant="outlined"
+                      {...form.register("username")}
+                      onChange={(e) => {
+                        form.register("username").onChange(e);
+                        if (conflictFields.username) {
+                          setConflictFields(prev => ({ ...prev, username: false }));
+                        }
+                      }}
+                      error={!!form.formState.errors.username || conflictFields.username}
+                      helperText={
+                        conflictFields.username 
+                          ? "⚠️ Este nombre de usuario ya está registrado en el sistema" 
+                          : form.formState.errors.username?.message
+                      }
+                      placeholder="Ingrese su nombre de usuario"
+                      sx={{
+                        ...(conflictFields.username && {
+                          '& .MuiOutlinedInput-root': {
+                            '& fieldset': {
+                              borderColor: '#dc2626 !important',
+                              borderWidth: '2px !important',
+                              animation: 'shake 0.5s ease-in-out',
+                            },
+                            '&:hover fieldset': {
+                              borderColor: '#dc2626 !important',
+                            },
+                            '&.Mui-focused fieldset': {
+                              borderColor: '#dc2626 !important',
+                            },
+                            backgroundColor: '#fef2f2',
+                          },
+                          '& .MuiFormHelperText-root': {
+                            color: '#dc2626 !important',
+                            fontWeight: 'bold',
+                          },
+                        }),
+                      }}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="AccountCircle" sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                    </div>
+
+                    {/* Contraseña */}
+                    <div className="mb-4">
+                      <StyledTextField
+                        fullWidth
+                        label="Contraseña"
+                        type={showPassword ? "text" : "password"}
+                        variant="outlined"
+                        {...form.register("password")}
+                        error={!!form.formState.errors.password}
+                        helperText={form.formState.errors.password?.message}
+                        inputProps={{ maxLength: 64 }}
+                        placeholder="Mínimo 8 caracteres"
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Lock" sx={{ color: "#64748b" }} />
+                            </InputAdornment>
+                          ),
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <IconButton
+                                onClick={() => setShowPassword(!showPassword)}
+                                edge="end"
+                                sx={{ color: "#64748b" }}
+                              >
+                                {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
+                              </IconButton>
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+                      <PasswordStrengthIndicator password={form.watch("password") || ""} />
+                      <p className="text-sm text-slate-600 mt-1">
+                        Debe incluir: mayúsculas, minúsculas, números y símbolos (!@#$%^&*(),.?":{}|&lt;&gt;)
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          {/* Botón de registro y mensaje de redirección - Centrados en todo el contenedor */}
+          <div className="mt-8">
+            {/* Botón de envío */}
+            <div className="flex justify-center">
+              <button
+                type="submit"
+                form="signup-form"
+                disabled={!isFormFilled || isLoading}
+                className={TailwindStyles.primaryButton}
+              >
+                {isLoading ? (
+                  <div className="flex items-center space-x-2">
+                    <div className={cn(TailwindStyles.loadingSpinner, "w-5 h-5")} />
+                    <span>Registrando...</span>
+                  </div>
+                ) : (
+                  "Crear Cuenta"
+                )}
+              </button>
+            </div>
+
+            {/* Texto de redirección al login */}
+            <div className="flex justify-center mt-4">
+              <p className="text-sm text-slate-600 text-center">
+                ¿Ya tienes cuenta?{" "}
+                <span
+                  onClick={() => router.push('/password/login')}
+                  className="text-blue-600 font-semibold cursor-pointer hover:text-blue-800 underline"
+                >
+                  Inicia Sesión
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Success/Error Notifications */}
+      {showAlert && (
+        <div className={cn(
+          successMessage ? TailwindStyles.successNotification : TailwindStyles.errorNotification
+        )}>
+          <Icon name={successMessage ? "CheckCircle" : "Info"} />
+          <span className="ml-2">{successMessage || errorMessage}</span>
+          <button 
+            onClick={() => setShowAlert(false)}
+            className={TailwindStyles.notificationCloseButton}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

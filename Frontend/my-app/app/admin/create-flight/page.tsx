@@ -77,7 +77,7 @@ interface FlightForm {
 
 export default function CreateFlightPage() {
   const router = useRouter();
-  const { user, isAdmin, isRoot } = useAuth();
+  const { user, isAdmin, isRoot, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" as "success" | "error" });
 
@@ -100,6 +100,10 @@ export default function CreateFlightPage() {
 
   // Verificar acceso de admin
   useEffect(() => {
+    if (authLoading) {
+      return;
+    }
+    
     if (!user) {
       router.push("/password/login");
       return;
@@ -109,7 +113,7 @@ export default function CreateFlightPage() {
       router.push("/dashboard");
       return;
     }
-  }, [user, isAdmin, isRoot, router]);
+  }, [user, isAdmin, isRoot, authLoading, router]);
 
   // Generar código de vuelo automáticamente
   const generateFlightCode = () => {
@@ -198,6 +202,17 @@ export default function CreateFlightPage() {
   const handleBack = () => {
     router.push("/dashboard");
   };
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Verificando autenticación...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user || (!isAdmin && !isRoot)) {
     return null;

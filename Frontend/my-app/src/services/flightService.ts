@@ -30,6 +30,50 @@ class FlightService {
     };
   }
 
+  // Mapear los campos de la API a nuestro formato esperado
+  private mapFlightFromAPI(rawFlight: any): Flight {
+    return {
+      idVuelo: rawFlight.idvuelo,
+      codigoVuelo: rawFlight.codigovuelo,
+      origen: rawFlight.origen,
+      destino: rawFlight.destino,
+      fechaSalida: rawFlight.fechasalida,
+      horaSalida: rawFlight.horasalida,
+      fechaLlegada: rawFlight.fechallegada,
+      horaLlegada: rawFlight.horallegada,
+      duracion: rawFlight.duracion,
+      costo: parseFloat(rawFlight.costo),
+      tipo: rawFlight.tipo,
+      estado: rawFlight.estado,
+      asientosTotales: rawFlight.asientostotales,
+      asientosDisponibles: rawFlight.asientosdisponibles,
+      aerolinea: rawFlight.aerolinea,
+      created_at: rawFlight.created_at
+    };
+  }
+
+  // Mapear nuestro formato al formato esperado por la API
+  private mapFlightToAPI(flight: Partial<Flight>): any {
+    const apiData: any = {};
+    
+    if (flight.codigoVuelo !== undefined) apiData.codigoVuelo = flight.codigoVuelo;
+    if (flight.origen !== undefined) apiData.origen = flight.origen;
+    if (flight.destino !== undefined) apiData.destino = flight.destino;
+    if (flight.fechaSalida !== undefined) apiData.fechaSalida = flight.fechaSalida;
+    if (flight.horaSalida !== undefined) apiData.horaSalida = flight.horaSalida;
+    if (flight.fechaLlegada !== undefined) apiData.fechaLlegada = flight.fechaLlegada;
+    if (flight.horaLlegada !== undefined) apiData.horaLlegada = flight.horaLlegada;
+    if (flight.duracion !== undefined) apiData.duracion = flight.duracion;
+    if (flight.costo !== undefined) apiData.costo = flight.costo;
+    if (flight.tipo !== undefined) apiData.tipo = flight.tipo;
+    if (flight.estado !== undefined) apiData.estado = flight.estado;
+    if (flight.asientosTotales !== undefined) apiData.asientosTotales = flight.asientosTotales;
+    if (flight.asientosDisponibles !== undefined) apiData.asientosDisponibles = flight.asientosDisponibles;
+    if (flight.aerolinea !== undefined) apiData.aerolinea = flight.aerolinea;
+    
+    return apiData;
+  }
+
   async getAllFlights(): Promise<Flight[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/vuelos`);
@@ -38,7 +82,8 @@ class FlightService {
         throw new Error(`Error fetching flights: ${response.statusText}`);
       }
       
-      return await response.json();
+      const rawFlights = await response.json();
+      return rawFlights.map((flight: any) => this.mapFlightFromAPI(flight));
     } catch (error) {
       console.error('Error in getAllFlights:', error);
       throw error;
@@ -56,7 +101,8 @@ class FlightService {
         throw new Error(`Error fetching flight: ${response.statusText}`);
       }
       
-      return await response.json();
+      const rawFlight = await response.json();
+      return this.mapFlightFromAPI(rawFlight);
     } catch (error) {
       console.error('Error in getFlightById:', error);
       throw error;
@@ -65,10 +111,11 @@ class FlightService {
 
   async createFlight(flightData: Omit<Flight, 'idVuelo' | 'created_at'>): Promise<Flight> {
     try {
+      const apiData = this.mapFlightToAPI(flightData);
       const response = await fetch(`${API_BASE_URL}/vuelos`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
-        body: JSON.stringify(flightData)
+        body: JSON.stringify(apiData)
       });
 
       if (!response.ok) {
@@ -76,7 +123,8 @@ class FlightService {
         throw new Error(errorData.error || `Error creating flight: ${response.statusText}`);
       }
 
-      return await response.json();
+      const rawFlight = await response.json();
+      return this.mapFlightFromAPI(rawFlight);
     } catch (error) {
       console.error('Error in createFlight:', error);
       throw error;
@@ -85,10 +133,11 @@ class FlightService {
 
   async updateFlight(id: number, flightData: Partial<Omit<Flight, 'idVuelo' | 'created_at'>>): Promise<Flight> {
     try {
+      const apiData = this.mapFlightToAPI(flightData);
       const response = await fetch(`${API_BASE_URL}/vuelos/${id}`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
-        body: JSON.stringify(flightData)
+        body: JSON.stringify(apiData)
       });
 
       if (!response.ok) {
@@ -99,7 +148,8 @@ class FlightService {
         throw new Error(errorData.error || `Error updating flight: ${response.statusText}`);
       }
 
-      return await response.json();
+      const rawFlight = await response.json();
+      return this.mapFlightFromAPI(rawFlight);
     } catch (error) {
       console.error('Error in updateFlight:', error);
       throw error;
@@ -121,7 +171,8 @@ class FlightService {
         throw new Error(errorData.error || `Error deleting flight: ${response.statusText}`);
       }
 
-      return await response.json();
+      const rawFlight = await response.json();
+      return this.mapFlightFromAPI(rawFlight);
     } catch (error) {
       console.error('Error in deleteFlight:', error);
       throw error;

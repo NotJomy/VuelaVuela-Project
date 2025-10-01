@@ -1,0 +1,374 @@
+// Archivo de componentes de estilo reutilizables usando Tailwind CSS
+// Inspirado en los patrones de Material-UI pero usando utility-first classes
+
+export const TailwindStyles = {
+  // === CONTAINERS Y LAYOUTS ===
+  gradientBackground: `
+    min-h-screen w-full bg-cover bg-center bg-no-repeat
+    flex items-center justify-center p-2.5
+    relative overflow-y-auto overflow-x-hidden
+    md:p-4
+  `,
+
+  // Overlay para fondos con imagen
+  backgroundOverlay: `
+    absolute inset-0 
+    bg-gradient-to-br from-sky-500/30 via-blue-600/30 to-blue-800/30
+    pointer-events-none
+  `,
+
+  // Container principal responsive
+  mainContainer: `
+    relative z-10 w-full max-w-7xl mx-auto
+    px-2 md:px-4
+  `,
+
+  // Paper/Card principal con glassmorphism
+  glassPaper: `
+    bg-white/95 backdrop-blur-xl rounded-3xl
+    p-4 md:p-8 lg:p-10
+    border border-white/20
+    shadow-2xl shadow-black/20
+    w-full max-w-full min-h-fit h-fit overflow-visible
+    md:rounded-3xl
+  `,
+
+  // === INPUTS Y FORMULARIOS ===
+  // Input base con iconos
+  inputContainer: `
+    relative space-y-1
+  `,
+
+  inputField: `
+    w-full px-4 py-3 pl-12 rounded-xl border-2
+    bg-slate-50/80 border-gray-200
+    transition-all duration-300 ease-in-out
+    hover:bg-slate-50 hover:border-gray-300 hover:-translate-y-0.5
+    hover:shadow-lg hover:shadow-sky-200/50
+    focus:bg-white focus:border-sky-500 focus:outline-none
+    focus:shadow-xl focus:shadow-sky-200/25
+    placeholder:text-gray-400
+  `,
+
+  inputFieldError: `
+    border-red-400 bg-red-50 shadow-lg shadow-red-200/50
+    animate-pulse
+    focus:border-red-500
+  `,
+
+  inputFieldConflict: `
+    border-red-600 bg-red-50 shadow-lg shadow-red-200/50
+    animate-pulse border-2
+    focus:border-red-600
+  `,
+
+  // Iconos dentro de inputs
+  inputIcon: `
+    absolute left-3 top-1/2 -translate-y-1/2
+    text-slate-600 pointer-events-none z-10
+  `,
+
+  // Labels
+  inputLabel: `
+    block text-sm font-medium text-slate-700 mb-1
+  `,
+
+  // Helper text normal
+  helperText: `
+    text-sm text-gray-600 mt-1
+  `,
+
+  // Helper text de error
+  helperTextError: `
+    text-sm text-red-600 mt-1 font-medium
+  `,
+
+  // Helper text de conflicto
+  helperTextConflict: `
+    text-sm text-red-600 mt-1 font-bold
+  `,
+
+  // === BOTONES ===
+  // Botón primario con gradiente
+  primaryButton: `
+    px-8 py-3 bg-gradient-to-r from-blue-800 to-blue-900
+    hover:from-blue-900 hover:to-blue-950
+    disabled:from-gray-400 disabled:to-gray-500
+    text-white font-semibold text-lg rounded-xl
+    shadow-lg hover:shadow-xl
+    transform hover:-translate-y-1 transition-all duration-200
+    disabled:transform-none disabled:cursor-not-allowed
+    focus:outline-none focus:ring-4 focus:ring-blue-300
+  `,
+
+  // Botón secundario
+  secondaryButton: `
+    px-6 py-2.5 border-2 border-sky-500 text-sky-600
+    hover:bg-sky-500 hover:text-white
+    rounded-lg font-medium transition-all duration-200
+    focus:outline-none focus:ring-4 focus:ring-sky-300
+  `,
+
+  // === TIPOGRAFÍA ===
+  // Título principal
+  mainTitle: `
+    text-3xl md:text-4xl font-bold text-slate-800 text-center
+    tracking-tight drop-shadow-sm
+  `,
+
+  // Subtítulo
+  subtitle: `
+    text-lg text-slate-600 text-center
+  `,
+
+  // Título de sección
+  sectionTitle: `
+    text-xl font-semibold text-blue-600 text-center mb-4
+    font-bold
+  `,
+
+  // === AVATARES Y IMÁGENES ===
+  // Avatar container
+  avatarContainer: `
+    relative inline-block
+  `,
+
+  // Avatar principal
+  avatar: `
+    w-32 h-32 rounded-full border-4 border-gray-200
+    shadow-lg transition-all duration-300
+    hover:shadow-xl hover:shadow-sky-200/25 hover:border-sky-500
+    object-cover
+  `,
+
+  // Avatar placeholder
+  avatarPlaceholder: `
+    w-32 h-32 rounded-full border-4 border-gray-200
+    shadow-lg transition-all duration-300
+    hover:shadow-xl hover:shadow-sky-200/25 hover:border-sky-500
+    bg-sky-500 flex items-center justify-center text-white text-2xl
+    cursor-pointer
+  `,
+
+  // Botón de editar avatar
+  avatarEditButton: `
+    absolute -bottom-1 -right-1 w-10 h-10
+    bg-sky-600 hover:bg-blue-700 text-white
+    rounded-full flex items-center justify-center
+    shadow-lg hover:shadow-xl transition-all duration-200
+    hover:scale-110 cursor-pointer
+  `,
+
+  // === GRIDS Y LAYOUTS ===
+  // Grid responsive para formularios
+  formGrid: `
+    grid grid-cols-1 md:grid-cols-2 gap-4
+  `,
+
+  formGridSingle: `
+    grid grid-cols-1 gap-4
+  `,
+
+  // === SECCIONES ===
+  // Sección del formulario
+  formSection: `
+    space-y-4 mb-6
+  `,
+
+  // === NOTIFICACIONES ===
+  // Notificación de éxito
+  successNotification: `
+    fixed top-4 right-4 z-50 bg-green-500 text-white
+    px-6 py-4 rounded-lg shadow-lg flex items-center
+    animate-slide-in-right
+  `,
+
+  // Notificación de error
+  errorNotification: `
+    fixed top-4 right-4 z-50 bg-red-500 text-white
+    px-6 py-4 rounded-lg shadow-lg flex items-center
+    animate-slide-in-right
+  `,
+
+  // Botón cerrar notificación
+  notificationCloseButton: `
+    ml-4 text-white hover:text-gray-200 cursor-pointer
+    transition-colors duration-200
+  `,
+
+  // === LOADING Y ESTADOS ===
+  // Spinner loading
+  loadingSpinner: `
+    animate-spin rounded-full border-b-2 border-white
+  `,
+
+  loadingSpinnerPrimary: `
+    animate-spin rounded-full border-b-2 border-sky-500
+  `,
+
+  // Loading container
+  loadingContainer: `
+    min-h-screen flex items-center justify-center
+    bg-gradient-to-br from-sky-500 via-blue-600 to-blue-800
+  `,
+
+  // === PROGRESS BARS ===
+  // Progress bar container
+  progressContainer: `
+    w-full bg-gray-200 rounded-lg h-2 mt-2
+  `,
+
+  // Progress bar fill
+  progressBar: `
+    h-2 rounded-lg transition-all duration-300 ease-out
+  `,
+
+  // === SELECTS Y DROPDOWNS ===
+  // Select field
+  selectField: `
+    w-full px-4 py-3 pl-12 rounded-xl border-2
+    bg-slate-50/80 border-gray-200
+    transition-all duration-300 ease-in-out
+    hover:bg-slate-50 hover:border-gray-300 hover:-translate-y-0.5
+    hover:shadow-lg hover:shadow-sky-200/50
+    focus:bg-white focus:border-sky-500 focus:outline-none
+    focus:shadow-xl focus:shadow-sky-200/25
+    cursor-pointer
+  `,
+
+  // === RESPONSIVE UTILITIES ===
+  // Contenedor móvil
+  mobileContainer: `
+    md:hidden w-full px-2
+  `,
+
+  // Contenedor desktop
+  desktopContainer: `
+    hidden md:block
+  `,
+
+  // === ANIMACIONES PERSONALIZADAS ===
+  fadeIn: `
+    animate-fade-in
+  `,
+
+  slideInRight: `
+    animate-slide-in-right
+  `,
+
+  shake: `
+    animate-shake
+  `,
+
+  // === UTILS COMUNES ===
+  // Centrar contenido
+  centerContent: `
+    flex items-center justify-center
+  `,
+
+  // Espaciado vertical
+  verticalSpacing: `
+    space-y-4
+  `,
+
+  // Espaciado horizontal
+  horizontalSpacing: `
+    space-x-4
+  `,
+
+  // === COMPONENTES ESPECÍFICOS ===
+  // Logo container
+  logoContainer: `
+    flex flex-col items-center gap-4 mb-8
+  `,
+
+  logoIcon: `
+    w-12 h-12 object-contain hidden sm:block
+  `,
+
+  logoText: `
+    text-2xl md:text-3xl font-extrabold text-slate-800
+    tracking-wide drop-shadow-sm
+  `,
+
+  logoSubtext: `
+    text-lg text-slate-600 text-center
+  `,
+
+  // Upload zone
+  uploadZone: `
+    flex flex-col items-center gap-4 p-6
+    border-2 border-dashed border-gray-300 rounded-xl
+    hover:border-sky-500 hover:bg-sky-50/50
+    transition-all duration-300 cursor-pointer
+  `,
+
+  // Tabs o navegación
+  tabsContainer: `
+    flex border-b border-gray-200 mb-6
+  `,
+
+  tabActive: `
+    px-4 py-2 border-b-2 border-sky-500 text-sky-600
+    font-medium transition-colors duration-200
+  `,
+
+  tabInactive: `
+    px-4 py-2 text-gray-500 hover:text-gray-700
+    transition-colors duration-200 cursor-pointer
+  `,
+};
+
+// Función helper para combinar clases
+export const cn = (...classes: (string | undefined | false)[]): string => {
+  return classes.filter(Boolean).join(' ');
+};
+
+// Función para generar clases dinámicas basadas en estados
+export const getInputClasses = (
+  hasError: boolean = false, 
+  hasConflict: boolean = false,
+  isDisabled: boolean = false
+): string => {
+  const baseClasses = TailwindStyles.inputField;
+  
+  if (hasConflict) return cn(baseClasses, TailwindStyles.inputFieldConflict);
+  if (hasError) return cn(baseClasses, TailwindStyles.inputFieldError);
+  if (isDisabled) return cn(baseClasses, 'opacity-50 cursor-not-allowed');
+  
+  return baseClasses;
+};
+
+// Función para generar clases de helper text
+export const getHelperTextClasses = (
+  hasError: boolean = false,
+  hasConflict: boolean = false
+): string => {
+  if (hasConflict) return TailwindStyles.helperTextConflict;
+  if (hasError) return TailwindStyles.helperTextError;
+  return TailwindStyles.helperText;
+};
+
+// Función para progress bars dinámicos
+export const getProgressBarClasses = (
+  score: number,
+  color?: string
+): string => {
+  const baseClasses = TailwindStyles.progressBar;
+  const width = `w-[${score}%]`;
+  
+  let colorClass = 'bg-gray-300';
+  if (color) {
+    // Mapear colores hex a clases de Tailwind
+    const colorMap: Record<string, string> = {
+      '#ef4444': 'bg-red-500',
+      '#f97316': 'bg-orange-500', 
+      '#FFD731': 'bg-yellow-400',
+      '#eab308': 'bg-yellow-500',
+      '#22c55e': 'bg-green-500',
+    };
+    colorClass = colorMap[color] || 'bg-gray-300';
+  }
+  
+  return cn(baseClasses, width, colorClass);
+};
