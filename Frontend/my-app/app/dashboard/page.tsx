@@ -118,13 +118,29 @@ export default function DashboardPage() {
   ];
 
   if (isAdmin || isRoot) {
-    dashboardItems.push({
-      title: "Usuarios",
-      description: "Gestionar usuarios",
-      icon: "Users",
-      color: "#f59e0b",
-      action: () => router.push("/users"),
-    });
+    dashboardItems.push(
+      {
+        title: "Usuarios",
+        description: "Gestionar usuarios",
+        icon: "Users",
+        color: "#f59e0b",
+        action: () => router.push("/users"),
+      },
+      {
+        title: "Crear Vuelo",
+        description: "Agregar nuevos vuelos",
+        icon: "FlightTakeoff",
+        color: "#0ea5e9",
+        action: () => router.push("/admin/create-flight"),
+      },
+      {
+        title: "Administrar Vuelos",
+        description: "Ver, editar y eliminar vuelos",
+        icon: "Settings",
+        color: "#ef4444",
+        action: () => router.push("/admin/manage-flights"),
+      }
+    );
   }
 
   return (

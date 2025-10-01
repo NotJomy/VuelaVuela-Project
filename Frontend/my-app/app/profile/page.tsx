@@ -31,6 +31,117 @@ import GradientBackground from "../../src/components/GradientBackground";
 import FloatingElements from "../../src/components/FloatingElements";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import LinearProgress from "@mui/material/LinearProgress";
+
+// Función para validar fortaleza de contraseña según NIST
+const validatePassword = (password: string) => {
+  if (!password) return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
+  
+  const length = password.length;
+  const hasLowercase = /[a-z]/.test(password);
+  const hasUppercase = /[A-Z]/.test(password);
+  const hasNumbers = /\d/.test(password);
+  const hasSymbols = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+  
+  if (length >= 1 && length <= 4) {
+    return { 
+      strength: 'very-weak', 
+      score: 20, 
+      message: 'Muy débil - Usa al menos 8 caracteres',
+      color: '#ef4444'
+    };
+  } else if (length >= 4 && length <= 11) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'good', 
+        score: 70, 
+        message: 'Buena - Cumple los requisitos básicos',
+        color: '#FFD731'
+      };
+    } else {
+      return { 
+        strength: 'weak', 
+        score: 40, 
+        message: 'Débil - Falta mayúsculas, minúsculas, números o símbolos',
+        color: '#f97316'
+      };
+    }
+  } else if (length >= 12 && length <= 15) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'strong', 
+        score: 85, 
+        message: 'Fuerte - Excelente longitud y complejidad',
+        color: '#22c55e'
+      };
+    } else {
+      return { 
+        strength: 'decent', 
+        score: 60, 
+        message: 'Decente - Buena longitud, falta complejidad',
+        color: '#eab308'
+      };
+    }
+  } else if (length >= 16) {
+    const hasAllRequirements = hasLowercase && hasUppercase && hasNumbers && hasSymbols;
+    if (hasAllRequirements) {
+      return { 
+        strength: 'very-strong', 
+        score: 100, 
+        message: 'Muy fuerte - Cumple todos los requisitos',
+        color: '#22c55e'
+      };
+    } else {
+      return { 
+        strength: 'decent', 
+        score: 70, 
+        message: 'Buena longitud - Falta mayúsculas, minúsculas, números o símbolos',
+        color: '#eab308'
+      };
+    }
+  }
+  
+  return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
+};
+
+// Componente para mostrar la fortaleza de la contraseña
+const PasswordStrengthIndicator = ({ password }: { password: string }) => {
+  const { score, message, color } = validatePassword(password);
+  
+  if (!password) return null;
+  
+  return (
+    <Box sx={{ mt: 1 }}>
+      <LinearProgress
+        variant="determinate"
+        value={score}
+        sx={{
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: '#f1f5f9',
+          '& .MuiLinearProgress-bar': {
+            backgroundColor: color,
+            borderRadius: 4,
+          },
+        }}
+      />
+      <Typography
+        variant="caption"
+        sx={{
+          display: 'block',
+          mt: 0.5,
+          color: color,
+          fontWeight: 500,
+          fontSize: '0.75rem',
+        }}
+      >
+        {message}
+      </Typography>
+    </Box>
+  );
+};
 
 // Styled components similar to signup page
 const StyledPaper = styled(Paper)(({ theme }) => ({
@@ -131,16 +242,97 @@ export default function ProfilePage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
+  const [passwordValidationErrors, setPasswordValidationErrors] = useState<string[]>([]);
 
-  useEffect(() => {
+  // Función para cargar datos completos del usuario desde la API
+  const loadUserData = async () => {
     if (!user) {
       router.push("/password/login");
       return;
     }
-    
-    // Set user data from auth context
-    setUserData(user as UserData);
-    setLoading(false);
+
+    setLoading(true);
+    try {
+      // Cargar datos completos del usuario desde la API en lugar del contexto
+      let userId: number;
+      let apiEndpoint: string;
+      
+      if (user.rol === 'cliente') {
+        userId = Number(user.id || user.idcliente);
+        apiEndpoint = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/clientes/${userId}`;
+      } else if (user.rol === 'admin') {
+        userId = Number(user.id || user.idadmin);
+        apiEndpoint = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${userId}`;
+      } else {
+        // Para root u otros roles, usar los datos del contexto
+        setUserData(user as UserData);
+        setLoading(false);
+        return;
+      }
+
+      console.log('🔍 Cargando datos completos del usuario desde:', apiEndpoint);
+      
+      const response = await fetch(apiEndpoint, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token') || localStorage.getItem('token')}`,
+          'Content-Type': 'application/json',
+        }
+      });
+
+      if (response.ok) {
+        const completeUserData = await response.json();
+        console.log('✅ Datos completos del usuario cargados:', completeUserData);
+        console.log('🏠 Dirección de facturación específica:', completeUserData.direccionFacturacion || completeUserData.direccionfacturacion);
+        console.log('📋 Todos los campos del usuario:', Object.keys(completeUserData));
+        
+        // Procesar imagen si está en formato Buffer
+        if (completeUserData.imagen && Array.isArray(completeUserData.imagen?.data)) {
+          // Convertir Buffer a base64
+          const buffer = completeUserData.imagen.data;
+          const base64String = btoa(String.fromCharCode.apply(null, buffer));
+          completeUserData.imagen = base64String;
+        }
+        
+        // Normalizar el campo de dirección de facturación (PostgreSQL puede devolver nombres en minúsculas)
+        if (!completeUserData.direccionFacturacion && completeUserData.direccionfacturacion) {
+          completeUserData.direccionFacturacion = completeUserData.direccionfacturacion;
+          console.log('📝 Normalizando direccionFacturacion desde direccionfacturacion');
+        }
+        
+        // Normalizar otros campos que podrían tener problemas de case
+        const fieldMappings: { [key: string]: string } = {
+          'idcliente': 'idcliente',
+          'idadmin': 'idadmin',
+          'fechanacimiento': 'fechaNacimiento',
+          'direccionfacturacion': 'direccionFacturacion'
+        };
+        
+        Object.keys(fieldMappings).forEach(lowerField => {
+          const camelField = fieldMappings[lowerField];
+          if (!completeUserData[camelField] && completeUserData[lowerField]) {
+            completeUserData[camelField] = completeUserData[lowerField];
+            console.log(`📝 Normalizando ${camelField} desde ${lowerField}`);
+          }
+        });
+        
+        console.log('📦 Datos finales normalizados:', completeUserData);
+        setUserData(completeUserData as UserData);
+      } else {
+        console.warn('⚠️ No se pudieron cargar datos completos, usando datos del contexto');
+        // Fallback: usar los datos del contexto de autenticación
+        setUserData(user as UserData);
+      }
+    } catch (error) {
+      console.error('❌ Error cargando datos del usuario:', error);
+      // Fallback: usar los datos del contexto de autenticación
+      setUserData(user as UserData);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUserData();
   }, [user, router]);
 
   const handleEditToggle = () => {
@@ -154,7 +346,7 @@ export default function ProfilePage() {
       setEditedData({
         nombre: userData?.nombre || "",
         apellido: userData?.apellido || "",
-        direccionFacturacion: userData?.direccionFacturacion || "",
+        direccionFacturacion: userData?.direccionFacturacion || (userData as any)?.direccionfacturacion || "",
       });
     }
     setEditMode(!editMode);
@@ -300,15 +492,49 @@ export default function ProfilePage() {
     }
   };
 
+  // Función para validar contraseña con todas las reglas
+  const validatePasswordStrength = (password: string): string[] => {
+    const errors: string[] = [];
+    
+    if (password.length < 8) {
+      errors.push("La contraseña debe tener al menos 8 caracteres");
+    }
+    
+    if (password.length > 64) {
+      errors.push("La contraseña no puede exceder 64 caracteres");
+    }
+    
+    if (!/[a-z]/.test(password)) {
+      errors.push("Debe contener al menos una letra minúscula");
+    }
+    
+    if (!/[A-Z]/.test(password)) {
+      errors.push("Debe contener al menos una letra mayúscula");
+    }
+    
+    if (!/\d/.test(password)) {
+      errors.push("Debe contener al menos un número");
+    }
+    
+    if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+      errors.push("Debe contener al menos un símbolo (!@#$%^&*(),.?\":{}|<>)");
+    }
+    
+    return errors;
+  };
+
   const handleChangePassword = async () => {
+    // Validar que las contraseñas coincidan
     if (newPassword !== confirmPassword) {
       setErrorMessage("Las contraseñas no coinciden");
       setShowError(true);
       return;
     }
 
-    if (newPassword.length < 8) {
-      setErrorMessage("La contraseña debe tener al menos 8 caracteres");
+    // Validar fortaleza de la contraseña
+    const passwordErrors = validatePasswordStrength(newPassword);
+    if (passwordErrors.length > 0) {
+      setErrorMessage(`Contraseña no válida: ${passwordErrors.join(', ')}`);
       setShowError(true);
       return;
     }
@@ -707,7 +933,11 @@ export default function ProfilePage() {
                     <ReadOnlyField
                       fullWidth
                       label="Dirección de Facturación"
-                      value={userData.direccionFacturacion}
+                      value={
+                        userData.direccionFacturacion || 
+                        (userData as any).direccionfacturacion || 
+                        "No especificada"
+                      }
                       InputProps={{ readOnly: true }}
                       multiline
                       rows={2}
@@ -808,7 +1038,12 @@ export default function ProfilePage() {
         {/* Change Password Dialog */}
         <Dialog
           open={changePasswordDialog}
-          onClose={() => setChangePasswordDialog(false)}
+          onClose={() => {
+            setChangePasswordDialog(false);
+            setNewPassword("");
+            setConfirmPassword("");
+            setPasswordValidationErrors([]);
+          }}
           maxWidth="sm"
           fullWidth
           PaperProps={{
@@ -828,7 +1063,12 @@ export default function ProfilePage() {
                 type={showPassword ? "text" : "password"}
                 label="Nueva Contraseña"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  const password = e.target.value;
+                  setNewPassword(password);
+                  // Actualizar validaciones en tiempo real
+                  setPasswordValidationErrors(validatePasswordStrength(password));
+                }}
                 InputProps={{
                   endAdornment: (
                     <InputAdornment position="end">
@@ -847,12 +1087,40 @@ export default function ProfilePage() {
                   }
                 }}
               />
+              {/* Indicador de fortaleza de contraseña */}
+              <PasswordStrengthIndicator password={newPassword} />
+              
+              {/* Mostrar errores de validación */}
+              {passwordValidationErrors.length > 0 && (
+                <Box sx={{ mt: 1 }}>
+                  {passwordValidationErrors.map((error, index) => (
+                    <Typography
+                      key={index}
+                      variant="caption"
+                      sx={{
+                        display: 'block',
+                        color: '#ef4444',
+                        fontSize: '0.75rem',
+                        mt: 0.25
+                      }}
+                    >
+                      • {error}
+                    </Typography>
+                  ))}
+                </Box>
+              )}
               <TextField
                 fullWidth
                 type="password"
                 label="Confirmar Nueva Contraseña"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                error={confirmPassword !== '' && newPassword !== confirmPassword}
+                helperText={
+                  confirmPassword !== '' && newPassword !== confirmPassword
+                    ? "Las contraseñas no coinciden"
+                    : ""
+                }
                 sx={{
                   "& .MuiOutlinedInput-root": {
                     borderRadius: "12px"
@@ -863,7 +1131,12 @@ export default function ProfilePage() {
           </DialogContent>
           <DialogActions sx={{ padding: 3, gap: 1 }}>
             <Button
-              onClick={() => setChangePasswordDialog(false)}
+              onClick={() => {
+                setChangePasswordDialog(false);
+                setNewPassword("");
+                setConfirmPassword("");
+                setPasswordValidationErrors([]);
+              }}
               sx={{ 
                 borderRadius: "12px",
                 textTransform: "none"
@@ -874,7 +1147,12 @@ export default function ProfilePage() {
             <Button
               variant="contained"
               onClick={handleChangePassword}
-              disabled={!newPassword || !confirmPassword}
+              disabled={
+                !newPassword || 
+                !confirmPassword || 
+                passwordValidationErrors.length > 0 ||
+                newPassword !== confirmPassword
+              }
               sx={{ 
                 borderRadius: "12px",
                 textTransform: "none",

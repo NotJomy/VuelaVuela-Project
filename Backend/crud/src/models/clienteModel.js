@@ -88,7 +88,20 @@ export const getAllClientes = async () => {
 
 // Obtener cliente por ID
 export const getClienteById = async (id) => {
+  console.log("🔍 === MODELO: getClienteById iniciado ===");
+  console.log("🆔 Buscando cliente con ID:", id);
+  
   const result = await pool.query("SELECT * FROM Cliente WHERE idCliente = $1", [id]);
+  
+  if (result.rows[0]) {
+    console.log("✅ Cliente encontrado:");
+    console.log("📋 Campos disponibles:", Object.keys(result.rows[0]));
+    console.log("🏠 Dirección de facturación:", result.rows[0].direccionFacturacion || result.rows[0].direccionfacturacion);
+    console.log("📦 Objeto completo:", result.rows[0]);
+  } else {
+    console.log("❌ Cliente no encontrado con ID:", id);
+  }
+  
   return result.rows[0];
 };
 

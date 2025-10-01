@@ -133,7 +133,20 @@ export const completeAdminProfile = async (idadmin, profileData) => {
 
 // Obtener por ID
 export const getAdminById = async (id) => {
-  const result = await pool.query("SELECT * FROM Administrador WHERE idAdmin = $1", [id]);
+  console.log("🔍 === MODELO: getAdminById iniciado ===");
+  console.log("🆔 Buscando admin con ID:", id);
+  
+  const result = await pool.query("SELECT * FROM Administrador WHERE idadmin = $1", [id]);
+  
+  if (result.rows[0]) {
+    console.log("✅ Admin encontrado:");
+    console.log("📋 Campos disponibles:", Object.keys(result.rows[0]));
+    console.log("🏠 Dirección de facturación:", result.rows[0].direccionFacturacion || result.rows[0].direccionfacturacion);
+    console.log("📦 Objeto completo:", result.rows[0]);
+  } else {
+    console.log("❌ Admin no encontrado con ID:", id);
+  }
+  
   return result.rows[0];
 };
 
@@ -212,7 +225,7 @@ export const updateAdmin = async (id, admin) => {
   // Agregar el ID al final
   values.push(id);
   
-  const query = `UPDATE Administrador SET ${fields.join(', ')} WHERE idAdmin=$${paramIndex} RETURNING *`;
+  const query = `UPDATE Administrador SET ${fields.join(', ')} WHERE idadmin=$${paramIndex} RETURNING *`;
   
   console.log("🔍 Query construida:", query);
   console.log("🔍 Valores:", values);
@@ -230,14 +243,14 @@ export const updateAdmin = async (id, admin) => {
 
 // Eliminar
 export const deleteAdmin = async (id) => {
-  const result = await pool.query("DELETE FROM Administrador WHERE idAdmin=$1 RETURNING *", [id]);
+  const result = await pool.query("DELETE FROM Administrador WHERE idadmin=$1 RETURNING *", [id]);
   return result.rows[0];
 };
 
 // Actualizar solo la contraseña del admin
 export const updateAdminPassword = async (id, hashedPassword) => {
   const result = await pool.query(
-    "UPDATE Administrador SET contrasena=$1 WHERE idAdmin=$2 RETURNING *",
+    "UPDATE Administrador SET contrasena=$1 WHERE idadmin=$2 RETURNING *",
     [hashedPassword, id]
   );
   return result.rows[0];

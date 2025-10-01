@@ -60,6 +60,9 @@ export const requireRole = (allowedRoles) => {
 // Middleware específico solo para ROOT
 export const requireRoot = requireRole(['root']);
 
+// Middleware específico solo para ADMIN
+export const requireAdmin = requireRole(['admin', 'root']);
+
 // Middleware para ROOT y ADMIN
 export const requireAdminOrRoot = requireRole(['admin', 'root']);
 

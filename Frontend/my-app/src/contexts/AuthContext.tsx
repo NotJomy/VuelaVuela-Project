@@ -177,19 +177,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           
           try {
             // Hacer petición para obtener datos completos del admin
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admins`, {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+            console.log('🔗 URL de API siendo usada:', apiUrl);
+            const response = await fetch(`${apiUrl}/admins`, {
               headers: {
                 'Authorization': `Bearer ${loginData}`
               }
             });
             
+            console.log('📡 Response status:', response.status);
+            
             if (response.ok) {
               const admins = await response.json();
+              console.log('📋 Admins obtenidos del backend:', admins);
+              console.log('🔍 Buscando admin con usuario:', decodedData.usuario);
+              
               // Buscar el admin actual por usuario
               const currentAdmin = admins.find((admin: any) => admin.usuario === decodedData.usuario);
               
               if (currentAdmin) {
                 console.log('✅ Datos completos del admin obtenidos:', currentAdmin);
+                console.log('🔍 idadmin del admin encontrado:', currentAdmin.idadmin);
+                console.log('🔍 Tipo de idadmin:', typeof currentAdmin.idadmin);
+                
                 userData = {
                   id: currentAdmin.idadmin,
                   idadmin: currentAdmin.idadmin,
@@ -202,17 +212,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   cedula: currentAdmin.cedula,
                   // Agregar otros campos si están disponibles
                 };
+                
+                console.log('✅ userData final creado:', JSON.stringify(userData, null, 2));
               } else {
-                console.error('❌ No se encontró el admin en la base de datos');
+                console.error('❌ No se encontró el admin en la base de datos para usuario:', decodedData.usuario);
+                console.error('❌ Admins disponibles:', admins.map((a: any) => a.usuario));
+                console.error('❌ Comparando con decodedData.usuario:', decodedData.usuario);
+                console.error('❌ Lista completa de admins:', JSON.stringify(admins, null, 2));
                 userData = decodedData;
               }
             } else {
-              console.error('❌ Error obteniendo datos del admin:', response.status);
-              userData = decodedData;
+              const errorText = await response.text();
+              console.error('❌ Error obteniendo datos del admin:', response.status, errorText);
+              console.log('⚠️ Usando datos del JWT como fallback');
+              
+              // Si no podemos obtener datos del backend, usar los del JWT con ID mapeado
+              userData = {
+                ...decodedData,
+                idadmin: typeof decodedData.id === 'number' ? decodedData.id : parseInt(String(decodedData.id))
+              };
             }
           } catch (error) {
             console.error('❌ Error en petición de datos admin:', error);
-            userData = decodedData;
+            console.log('⚠️ Backend no disponible, usando datos del JWT como fallback');
+            
+            // Si no podemos conectar con el backend, usar los datos del JWT
+            userData = {
+              ...decodedData,
+              idadmin: typeof decodedData.id === 'number' ? decodedData.id : parseInt(String(decodedData.id))
+            };
           }
         } else {
           userData = decodedData;
@@ -221,7 +249,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(loginData); // Mantener el token JWT real
         localStorage.setItem('vuelavuela_token', loginData); // Guardar el token JWT real
         localStorage.setItem('token', loginData); // También guardar en 'token' para compatibilidad
-        // También guardar los datos del usuario para persistencia
+        
+        console.log('💾 Guardando userData en localStorage:', JSON.stringify(userData, null, 2));
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
       // Verificar si es un objeto cliente
@@ -249,12 +278,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken('cliente_authenticated');
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
-      // Verificar si es un objeto admin
-      else if (loginData && typeof loginData === 'object' && loginData.idadmin) {
+      // Verificar si es un objeto admin (verificar ambos formatos de ID por compatibilidad)
+      else if (loginData && typeof loginData === 'object' && (loginData.idadmin || loginData.idAdmin)) {
         console.log('👨‍💼 Login de administrador');
+        const adminId = loginData.idadmin || loginData.idAdmin; // Usar el que esté disponible
+        console.log('🆔 ID de admin detectado:', adminId);
+        
         userData = {
-          id: loginData.idadmin,
-          idadmin: loginData.idadmin, // Para compatibilidad
+          id: adminId,
+          idadmin: adminId, // Para compatibilidad, siempre usar lowercase
           usuario: loginData.usuario,
           rol: 'admin',
           tabla: 'administrador',
@@ -271,7 +303,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           activo: loginData.activo,
           imagen: loginData.imagen
         };
-        setToken('admin_authenticated');
+        
+        // Preservar el token JWT si ya existe en localStorage (desde el login)
+        const existingJWTToken = localStorage.getItem('vuelavuela_token');
+        if (existingJWTToken && existingJWTToken.includes('.') && existingJWTToken.split('.').length === 3) {
+          console.log('✅ Preservando token JWT existente para admin');
+          setToken(existingJWTToken);
+        } else {
+          // Para login directo de admin, usar un token que incluya el ID
+          const directToken = `admin_authenticated_${adminId}`;
+          console.log('🔑 Creando token directo para admin:', directToken);
+          setToken(directToken);
+        }
+        
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
       // Verificar si es datos de root

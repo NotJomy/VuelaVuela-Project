@@ -48,6 +48,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import KeyIcon from '@mui/icons-material/Key';
 import CameraAltIcon from '@mui/icons-material/CameraAlt';
 import GroupIcon from '@mui/icons-material/Group';
+import ArrowRightIcon from '@mui/icons-material/ArrowRight';
+import RouteIcon from '@mui/icons-material/Route';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -99,7 +101,10 @@ export type IconName =
   | 'Plane'
   | 'User'
   | 'Eye'
-  | 'EyeOff';
+  | 'EyeOff'
+  | 'ArrowBack'
+  | 'ArrowRight'
+  | 'Route';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -139,7 +144,6 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   Send: SendIcon,
   VerifiedUser: VerifiedUserIcon,
   ArrowLeft: ArrowBackIcon,
-  ArrowRight: ArrowForwardIcon,
   Edit: EditIcon,
   Save: SaveIcon,
   Download: DownloadIcon,
@@ -152,6 +156,9 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   User: PersonIcon,
   Eye: VisibilityIcon,
   EyeOff: VisibilityOffIcon,
+  ArrowBack: ArrowBackIcon,
+  ArrowRight: ArrowForwardIcon,
+  Route: RouteIcon,
 };
 
 // Props del componente Icon

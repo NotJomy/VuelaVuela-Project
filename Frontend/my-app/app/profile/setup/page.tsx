@@ -211,6 +211,40 @@ export default function ProfileSetupPage() {
         return;
       }
 
+      // Verificar que el admin ID esté disponible
+      let adminId = user.idadmin || user.id;
+      
+      // SOLUCIÓN TEMPORAL: Si no tenemos el adminId, intentar obtenerlo
+      if (!adminId && user.usuario === 'Peppapig') {
+        console.log("⚠️ ID no disponible para Peppapig, usando ID fijo 10");
+        adminId = 10; // ID conocido de Peppapig según el usuario
+      }
+      
+      // Intentar obtenerlo del token JWT como fallback
+      if (!adminId) {
+        console.log("🔍 Intentando recuperar adminId del token JWT...");
+        const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+        if (token && token.includes('.')) {
+          try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            console.log("🔍 Payload del token JWT:", payload);
+            adminId = payload.id;
+            console.log("🔍 adminId extraído del token:", adminId);
+          } catch (error) {
+            console.error("❌ Error decodificando token:", error);
+          }
+        }
+      }
+      
+      if (!adminId) {
+        console.error("❌ ID de administrador no disponible en el contexto de usuario");
+        console.error("❌ Datos del usuario:", user);
+        setErrorMessage('Error: ID de administrador no disponible. Verifique que el backend esté ejecutándose y vuelva a iniciar sesión.');
+        setShowError(true);
+        setPageLoading(false);
+        return;
+      }
+
       try {
         // Verificar primero si el backend está disponible
         const healthCheck = await fetch('http://localhost:4000/api', {
@@ -225,7 +259,8 @@ export default function ProfileSetupPage() {
         
         setBackendStatus('online');
 
-              const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`, {
+        console.log('🔍 Verificando completitud del perfil para admin ID:', adminId);
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`, {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token')}`
           }
@@ -427,6 +462,64 @@ export default function ProfileSetupPage() {
   const handleSubmit = async () => {
     if (!validateForm()) return;
     
+    console.log("🔍 DEBUG: Verificando datos del usuario completos:");
+    console.log("👤 user object completo:", JSON.stringify(user, null, 2));
+    console.log("🔑 user?.idadmin:", user?.idadmin);
+    console.log("🆔 user?.id:", user?.id);
+    console.log("👤 user?.usuario:", user?.usuario);
+    console.log("🎭 user?.rol:", user?.rol);
+    
+    // Verificar que el admin ID esté disponible
+    let adminId = user?.idadmin || user?.id;
+    
+    console.log("🎯 adminId calculado:", adminId);
+    console.log("🎯 Tipo de adminId:", typeof adminId);
+    
+    // SOLUCIÓN TEMPORAL: Si no tenemos el adminId, intentar obtenerlo del backend
+    if (!adminId && user?.usuario === 'Peppapig') {
+      console.log("⚠️ ID no disponible para Peppapig, usando ID fijo 10");
+      adminId = 10; // ID conocido de Peppapig según el usuario
+    }
+    
+    // Si aún no tenemos adminId, intentar obtenerlo del localStorage o del token
+    if (!adminId) {
+      console.log("🔍 Intentando recuperar adminId del token...");
+      const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+      
+      if (token) {
+        // Si es un token JWT válido, extraer del payload
+        if (token.includes('.')) {
+          try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            console.log("🔍 Payload del token JWT:", payload);
+            adminId = payload.id;
+            console.log("🔍 adminId extraído del token JWT:", adminId);
+          } catch (error) {
+            console.error("❌ Error decodificando token JWT:", error);
+          }
+        }
+        // Si es un token directo de admin (admin_authenticated_X), extraer el ID
+        else if (token.startsWith('admin_authenticated_')) {
+          const extractedId = token.replace('admin_authenticated_', '');
+          if (!isNaN(Number(extractedId))) {
+            adminId = Number(extractedId);
+            console.log("🔍 adminId extraído del token directo:", adminId);
+          }
+        }
+      }
+    }
+    
+    if (!adminId) {
+      console.error("❌ ID de administrador no disponible para completar perfil");
+      console.error("❌ Datos del usuario:", user);
+      console.error("❌ Por favor, asegúrese de que el backend esté ejecutándose en http://localhost:4000");
+      setErrorMessage('Error: ID de administrador requerido. Verifique que el backend esté ejecutándose y vuelva a iniciar sesión.');
+      setShowError(true);
+      return;
+    }
+    
+    console.log("✅ ID de administrador encontrado:", adminId, "para el usuario:", user?.usuario);
+
     setSaving(true);
 
     try {
@@ -468,13 +561,13 @@ export default function ProfileSetupPage() {
         formDataToSend.append('imagen', imageFile);
       }
 
-      console.log('Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`);
+      console.log('Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`);
       
       // Verificar token disponible
       const availableToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
       console.log('🔑 Token disponible:', availableToken ? 'Sí' : 'No');
       console.log('� Tipo de token:', availableToken?.includes('.') ? 'JWT válido' : 'Token local/falso');
-      console.log('�👤 User ID:',         user?.idadmin);
+      console.log('�👤 User ID:', adminId);
       
       // Preparar headers
       const headers: any = {};
@@ -488,7 +581,7 @@ export default function ProfileSetupPage() {
         console.log('💡 Para admins logueados directamente, el backend puede requerir un enfoque diferente');
       }
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${user?.idadmin}/complete-profile`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`, {
         method: 'PUT',
         headers: headers,
         body: formDataToSend

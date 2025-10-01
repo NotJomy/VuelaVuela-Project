@@ -136,7 +136,7 @@ export const login = async (req, res) => {
         console.log('🖼️ Imagen procesada para admin:', adminResponse.imagen ? 'Sí tiene imagen' : 'No tiene imagen');
         
         const token = jwt.sign(
-          { id: admin.idAdmin, usuario: admin.usuario, rol: 'admin', tabla: 'administrador' },
+          { id: admin.idadmin, usuario: admin.usuario, rol: 'admin', tabla: 'administrador' },
           process.env.JWT_SECRET,
           { expiresIn: '24h' }
         );
