@@ -214,14 +214,8 @@ export default function ProfileSetupPage() {
       // Verificar que el admin ID esté disponible
       let adminId = user.idadmin || user.id;
       
-      // SOLUCIÓN TEMPORAL: Si no tenemos el adminId, intentar obtenerlo
-      if (!adminId && user.usuario === 'Peppapig') {
-        console.log("⚠️ ID no disponible para Peppapig, usando ID fijo 10");
-        adminId = 10; // ID conocido de Peppapig según el usuario
-      }
-      
       // Intentar obtenerlo del token JWT como fallback
-      if (!adminId) {
+      if (adminId === null || adminId === undefined) {
         console.log("🔍 Intentando recuperar adminId del token JWT...");
         const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
         if (token && token.includes('.')) {
@@ -236,7 +230,7 @@ export default function ProfileSetupPage() {
         }
       }
       
-      if (!adminId) {
+      if (adminId === null || adminId === undefined) {
         console.error("❌ ID de administrador no disponible en el contexto de usuario");
         console.error("❌ Datos del usuario:", user);
         setErrorMessage('Error: ID de administrador no disponible. Verifique que el backend esté ejecutándose y vuelva a iniciar sesión.');
@@ -462,63 +456,12 @@ export default function ProfileSetupPage() {
   const handleSubmit = async () => {
     if (!validateForm()) return;
     
-    console.log("🔍 DEBUG: Verificando datos del usuario completos:");
-    console.log("👤 user object completo:", JSON.stringify(user, null, 2));
-    console.log("🔑 user?.idadmin:", user?.idadmin);
-    console.log("🆔 user?.id:", user?.id);
-    console.log("👤 user?.usuario:", user?.usuario);
-    console.log("🎭 user?.rol:", user?.rol);
+    console.log("🎯 Iniciando proceso de completar perfil");
     
-    // Verificar que el admin ID esté disponible
-    let adminId = user?.idadmin || user?.id;
+    // Obtener adminId directamente del usuario autenticado
+    const adminId = user?.idadmin || user?.id;
     
-    console.log("🎯 adminId calculado:", adminId);
-    console.log("🎯 Tipo de adminId:", typeof adminId);
-    
-    // SOLUCIÓN TEMPORAL: Si no tenemos el adminId, intentar obtenerlo del backend
-    if (!adminId && user?.usuario === 'Peppapig') {
-      console.log("⚠️ ID no disponible para Peppapig, usando ID fijo 10");
-      adminId = 10; // ID conocido de Peppapig según el usuario
-    }
-    
-    // Si aún no tenemos adminId, intentar obtenerlo del localStorage o del token
-    if (!adminId) {
-      console.log("🔍 Intentando recuperar adminId del token...");
-      const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
-      
-      if (token) {
-        // Si es un token JWT válido, extraer del payload
-        if (token.includes('.')) {
-          try {
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            console.log("🔍 Payload del token JWT:", payload);
-            adminId = payload.id;
-            console.log("🔍 adminId extraído del token JWT:", adminId);
-          } catch (error) {
-            console.error("❌ Error decodificando token JWT:", error);
-          }
-        }
-        // Si es un token directo de admin (admin_authenticated_X), extraer el ID
-        else if (token.startsWith('admin_authenticated_')) {
-          const extractedId = token.replace('admin_authenticated_', '');
-          if (!isNaN(Number(extractedId))) {
-            adminId = Number(extractedId);
-            console.log("🔍 adminId extraído del token directo:", adminId);
-          }
-        }
-      }
-    }
-    
-    if (!adminId) {
-      console.error("❌ ID de administrador no disponible para completar perfil");
-      console.error("❌ Datos del usuario:", user);
-      console.error("❌ Por favor, asegúrese de que el backend esté ejecutándose en http://localhost:4000");
-      setErrorMessage('Error: ID de administrador requerido. Verifique que el backend esté ejecutándose y vuelva a iniciar sesión.');
-      setShowError(true);
-      return;
-    }
-    
-    console.log("✅ ID de administrador encontrado:", adminId, "para el usuario:", user?.usuario);
+    console.log("✅ AdminId:", adminId, "para usuario:", user?.usuario);
 
     setSaving(true);
 
@@ -561,98 +504,59 @@ export default function ProfileSetupPage() {
         formDataToSend.append('imagen', imageFile);
       }
 
-      console.log('Enviando datos a:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`);
-      
-      // Verificar token disponible
-      const availableToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
-      console.log('🔑 Token disponible:', availableToken ? 'Sí' : 'No');
-      console.log('� Tipo de token:', availableToken?.includes('.') ? 'JWT válido' : 'Token local/falso');
-      console.log('�👤 User ID:', adminId);
-      
-      // Preparar headers
-      const headers: any = {};
-      
-      // Solo agregar Authorization si tenemos un token JWT válido
-      if (availableToken && availableToken.includes('.') && availableToken !== 'admin_authenticated' && availableToken !== 'cliente_authenticated') {
-        headers['Authorization'] = `Bearer ${availableToken}`;
-        console.log('✅ Usando token JWT para autenticación');
-      } else {
-        console.log('⚠️ No hay token JWT válido - intentando solicitud sin token');
-        console.log('💡 Para admins logueados directamente, el backend puede requerir un enfoque diferente');
+      // Obtener token de autorización
+      const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+      if (!token) {
+        throw new Error('Token de acceso no encontrado. Por favor, inicie sesión nuevamente.');
       }
+
+      console.log('📡 URL completa:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`);
+      console.log('📡 AdminId que se envía:', adminId, 'tipo:', typeof adminId);
+      console.log('📡 Token disponible:', token ? 'Sí' : 'No');
+      console.log('📡 FormData keys:', Array.from(formDataToSend.keys()));
       
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`, {
         method: 'PUT',
-        headers: headers,
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
         body: formDataToSend
       });
 
-      // Verificar si la respuesta es realmente JSON
-      const contentType = response.headers.get('content-type');
-      console.log('🔍 Respuesta completa:', {
-        status: response.status,
-        statusText: response.statusText,
-        contentType: contentType,
-        headers: Object.fromEntries(response.headers.entries())
-      });
-      
-      if (!contentType || !contentType.includes('application/json')) {
-        // Si no es JSON, obtener el texto para debug
-        const responseText = await response.text();
-        console.error('❌ Server returned non-JSON response:', responseText.substring(0, 500) + '...');
-        
-        if (response.status === 404) {
-          throw new Error('Ruta no encontrada en el servidor (404). Verifica que la ruta /api/admins/:id/complete-profile esté correctamente configurada en el backend.');
-        } else {
-          throw new Error('El servidor devolvió una respuesta inválida. Esto generalmente indica que el backend no está ejecutándose correctamente en http://localhost:4000');
-        }
-      }
+      console.log('📡 Respuesta del servidor - status:', response.status);
+      console.log('📡 Respuesta del servidor - statusText:', response.statusText);
 
       if (response.ok) {
-        const data = await response.json();
-        
-        // 🔥 LIMPIAR FLAG DE PERFIL TEMPORAL AL COMPLETAR EXITOSAMENTE
-        console.log('✅ Perfil completado exitosamente - limpiando flag de datos temporales');
-        localStorage.removeItem('admin_needs_profile_completion');
-        
+        console.log('✅ Perfil completado exitosamente');
         setShowSuccess(true);
         setTimeout(() => {
-          // Redirigir al perfil normal después del éxito
           router.push("/profile");
         }, 2000);
       } else {
+        // Obtener texto de respuesta primero
+        const responseText = await response.text();
+        console.error('❌ Respuesta raw del backend:', responseText);
+        
         let errorData;
         try {
-          errorData = await response.json();
-        } catch (jsonError) {
-          console.error('❌ No se pudo parsear error response como JSON');
-          if (response.status === 404) {
-            throw new Error('El servidor devolvió una respuesta inesperada (404). Verifica que el backend esté funcionando correctamente.');
-          } else {
-            throw new Error(`Error ${response.status}: ${response.statusText}`);
-          }
+          errorData = JSON.parse(responseText);
+          console.error('❌ Error del backend (JSON):', errorData);
+        } catch (parseError) {
+          console.error('❌ Error parseando respuesta del backend:', parseError);
+          console.error('❌ Respuesta no es JSON válido:', responseText);
+          errorData = { error: `Error ${response.status}: ${response.statusText}` };
         }
-        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`);
+        
+        const errorMessage = errorData?.error || 
+                           errorData?.message || 
+                           errorData?.details || 
+                           `Error ${response.status}: ${response.statusText || 'Error del servidor'}`;
+        
+        throw new Error(errorMessage);
       }
     } catch (error) {
       console.error('❌ Error completo:', error);
-      
-      // Determinar el tipo de error más específicamente
-      let userMessage = 'Error completando el perfil';
-      
-      if (error instanceof TypeError && error.message.includes('fetch')) {
-        userMessage = '🚫 Error de conectividad: No se puede conectar con el servidor backend. Asegúrese de que esté ejecutándose en http://localhost:4000 y que no haya problemas de red.';
-      } else if (error instanceof Error) {
-        if (error.message.includes('Backend no disponible') || error.message.includes('No se puede conectar')) {
-          userMessage = `🚫 ${error.message}`;
-        } else if (error.message.includes('respuesta inválida')) {
-          userMessage = `⚠️ ${error.message}`;
-        } else {
-          userMessage = error.message;
-        }
-      }
-      
-      setErrorMessage(userMessage);
+      setErrorMessage(error instanceof Error ? error.message : 'Error completando el perfil');
       setShowError(true);
     } finally {
       setSaving(false);
@@ -679,78 +583,85 @@ export default function ProfileSetupPage() {
     <GradientBackground>
       <FloatingElements currentPage="signup" />
       <Container maxWidth="md" sx={{ py: 4, position: "relative", zIndex: 2 }}>
-        <Fade in={!loading} timeout={800}>
-          <StyledPaper elevation={0}>
-            {/* Header */}
-            <Box sx={{ textAlign: "center", mb: 4 }}>
-              <Avatar
-                sx={{
-                  bgcolor: "#ff9800",
-                  width: 80,
-                  height: 80,
-                  mx: "auto",
-                  mb: 2,
-                  fontSize: "2rem",
-                }}
-              >
-                <Icon name="Settings" sx={{ fontSize: 40 }} />
-              </Avatar>
-              <Typography variant="h4" sx={{ fontWeight: "bold", color: "#1f2937", mb: 1 }}>
-                Completar Perfil de Administrador
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                Actualice sus datos personales para completar la configuración de su cuenta
-              </Typography>
-              
-              {/* Backend Status Indicator */}
-              {backendStatus !== 'checking' && (
-                <Box sx={{ mt: 2, mb: 2 }}>
-                  <Alert 
-                    severity={backendStatus === 'online' ? 'success' : 'error'}
-                    variant="outlined"
-                    sx={{ maxWidth: 400, mx: 'auto' }}
-                  >
-                    <Typography variant="body2">
-                      {backendStatus === 'online' 
-                        ? '🟢 Conectado al servidor backend' 
-                        : '🔴 Sin conexión al servidor backend (localhost:4000)'
-                      }
-                    </Typography>
-                  </Alert>
-                </Box>
-              )}
-            </Box>
+        <StyledPaper>
+          <Typography
+            variant="h4"
+            gutterBottom
+            sx={{
+              fontWeight: "bold",
+              color: "#1e293b",
+              textAlign: "center",
+              mb: 4,
+            }}
+          >
+            Completar Perfil de Administrador
+          </Typography>
 
-            {/* Warning Alert */}
-            <Alert severity="warning" sx={{ mb: 3 }}>
-              <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                🔄 Completación de Perfil Requerida
-              </Typography>
-              <Typography variant="body2">
-                Debe actualizar todos los campos resaltados que contienen datos temporales generados automáticamente.
-              </Typography>
+          {backendStatus === 'offline' && (
+            <Alert 
+              severity="error" 
+              sx={{ mb: 3 }}
+              action={
+                <Button 
+                  color="inherit" 
+                  size="small" 
+                  onClick={() => window.location.reload()}
+                >
+                  Reintentar
+                </Button>
+              }
+            >
+              🚫 Backend no disponible. Asegúrese de que el servidor esté ejecutándose en http://localhost:4000
             </Alert>
+          )}
 
-            {/* Form */}
+          <Box component="form" sx={{ mt: 3 }}>
             <Stack spacing={3}>
-              {/* Basic Info */}
-              <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937" }}>
-                Información Personal
+              {/* Avatar Upload */}
+              <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
+                <Box sx={{ position: "relative" }}>
+                  <Avatar
+                    src={imagePreview || undefined}
+                    sx={{
+                      width: 120,
+                      height: 120,
+                      bgcolor: "#0ea5e9",
+                      cursor: "pointer",
+                      border: "4px solid white",
+                      boxShadow: "0 8px 24px rgba(0, 0, 0, 0.15)",
+                    }}
+                    onClick={() => document.getElementById("avatar-upload")?.click()}
+                  >
+                    <Icon name="Camera" />
+                  </Avatar>
+                  <input
+                    id="avatar-upload"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    style={{ display: "none" }}
+                  />
+                </Box>
+              </Box>
+
+              {/* Información Personal */}
+              <Typography variant="h6" sx={{ color: "#1e293b", fontWeight: "600", mt: 3 }}>
+                📋 Información Personal
               </Typography>
 
-              <Box sx={{ display: 'flex', gap: 2 }}>
+              <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
                 <HighlightedTextField
                   fullWidth
                   label="Cédula"
                   value={formData.cedula}
                   onChange={(e) => handleInputChange('cedula', e.target.value)}
                   error={!!validationErrors.cedula}
-                  helperText={validationErrors.cedula || "Ingrese su número de cédula real"}
-                  highlighted={true}
+                  helperText={validationErrors.cedula}
+                  highlighted={!!validationErrors.cedula}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Badge" sx={{ color: "#64748b" }} />
+                        <Icon name="Badge" />
                       </InputAdornment>
                     ),
                   }}
@@ -761,31 +672,31 @@ export default function ProfileSetupPage() {
                   value={formData.nombre}
                   onChange={(e) => handleInputChange('nombre', e.target.value)}
                   error={!!validationErrors.nombre}
-                  helperText={validationErrors.nombre || "Ingrese su nombre real"}
-                  highlighted={true}
+                  helperText={validationErrors.nombre}
+                  highlighted={!!validationErrors.nombre}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Person" sx={{ color: "#64748b" }} />
+                        <Icon name="User" />
                       </InputAdornment>
                     ),
                   }}
                 />
-              </Box>
+              </Stack>
 
-              <Box sx={{ display: 'flex', gap: 2 }}>
+              <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
                 <HighlightedTextField
                   fullWidth
                   label="Apellido"
                   value={formData.apellido}
                   onChange={(e) => handleInputChange('apellido', e.target.value)}
                   error={!!validationErrors.apellido}
-                  helperText={validationErrors.apellido || "Ingrese su apellido real"}
-                  highlighted={true}
+                  helperText={validationErrors.apellido}
+                  highlighted={!!validationErrors.apellido}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Person" sx={{ color: "#64748b" }} />
+                        <Icon name="User" />
                       </InputAdornment>
                     ),
                   }}
@@ -797,47 +708,49 @@ export default function ProfileSetupPage() {
                   value={formData.fechaNacimiento}
                   onChange={(e) => handleInputChange('fechaNacimiento', e.target.value)}
                   error={!!validationErrors.fechaNacimiento}
-                  helperText={validationErrors.fechaNacimiento || "Ingrese su fecha de nacimiento real"}
-                  highlighted={true}
+                  helperText={validationErrors.fechaNacimiento}
+                  highlighted={!!validationErrors.fechaNacimiento}
                   InputLabelProps={{ shrink: true }}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                        <Icon name="Calendar" />
                       </InputAdornment>
                     ),
                   }}
                 />
-              </Box>
+              </Stack>
 
-              <StyledFormControl fullWidth highlighted={true}>
+              <StyledFormControl 
+                fullWidth 
+                error={!!validationErrors.genero}
+                highlighted={!!validationErrors.genero}
+              >
                 <InputLabel>Género</InputLabel>
                 <Select
                   value={formData.genero}
                   label="Género"
                   onChange={(e) => handleInputChange('genero', e.target.value)}
-                  error={!!validationErrors.genero}
                   startAdornment={
                     <InputAdornment position="start">
-                      <Icon name="Wc" sx={{ color: "#64748b" }} />
+                      <Icon name="Users" />
                     </InputAdornment>
                   }
                 >
-                  <MenuItem value="masculino">Masculino</MenuItem>
-                  <MenuItem value="femenino">Femenino</MenuItem>
-                  <MenuItem value="otro">Otro</MenuItem>
-                  <MenuItem value="no_especificado">Prefiero no especificar</MenuItem>
+                  <MenuItem value="Masculino">Masculino</MenuItem>
+                  <MenuItem value="Femenino">Femenino</MenuItem>
+                  <MenuItem value="Otro">Otro</MenuItem>
                 </Select>
+                {validationErrors.genero && (
+                  <Typography variant="caption" color="error" sx={{ mt: 0.5, ml: 1.5 }}>
+                    {validationErrors.genero}
+                  </Typography>
+                )}
               </StyledFormControl>
-              {validationErrors.genero && (
-                <Typography variant="caption" color="error">
-                  {validationErrors.genero}
-                </Typography>
-              )}
 
-              {/* Address Info */}
-              <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937", mt: 2 }}>
-                Información de Dirección
+              {/* Información de Ubicación */}
+              <Typography variant="h6" sx={{ color: "#1e293b", fontWeight: "600", mt: 3 }}>
+                📍 Información de Ubicación
               </Typography>
 
               <HighlightedTextField
@@ -846,213 +759,134 @@ export default function ProfileSetupPage() {
                 value={formData.direccionFacturacion}
                 onChange={(e) => handleInputChange('direccionFacturacion', e.target.value)}
                 error={!!validationErrors.direccionFacturacion}
-                helperText={validationErrors.direccionFacturacion || "Ingrese su dirección real"}
-                highlighted={true}
+                helperText={validationErrors.direccionFacturacion}
+                highlighted={!!validationErrors.direccionFacturacion}
+                multiline
+                rows={2}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="Home" sx={{ color: "#64748b" }} />
+                      <Icon name="Place" />
                     </InputAdornment>
                   ),
                 }}
               />
 
-              <Box sx={{ display: 'flex', gap: 2 }}>
-                <StyledAutocomplete
-                  fullWidth
-                  options={countries}
-                  autoHighlight
-                  getOptionLabel={(option: any) => option?.name || ''}
-                  value={selectedCountry}
-                  onChange={(_, newValue: any) => {
-                    setSelectedCountry(newValue);
-                    handleInputChange('pais', newValue?.name || '');
-                  }}
-                  highlighted={!formData.pais.trim()}
-                  renderInput={(params) => (
-                    <HighlightedTextField
-                      {...params}
-                      label="País"
-                      placeholder="Escribe para buscar..."
-                      variant="outlined"
-                      error={!!validationErrors.pais}
-                      helperText={validationErrors.pais}
-                      highlighted={!formData.pais.trim()}
-                      InputProps={{
-                        ...params.InputProps,
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Icon name="Public" sx={{ color: "#64748b" }} />
-                          </InputAdornment>
-                        ),
-                      }}
-                    />
-                  )}
-                />
-                <StyledAutocomplete
-                  fullWidth
-                  options={states}
-                  autoHighlight
-                  getOptionLabel={(option: any) => option?.name || ''}
-                  value={selectedState}
-                  onChange={(_, newValue: any) => {
-                    setSelectedState(newValue);
-                    handleInputChange('estado', newValue?.name || '');
-                  }}
-                  disabled={!selectedCountry}
-                  highlighted={!formData.estado.trim()}
-                  renderInput={(params) => (
-                    <HighlightedTextField
-                      {...params}
-                      label={`Estado/Provincia${states.length === 0 && selectedCountry ? ' (No disponible)' : ''}`}
-                      placeholder={
-                        !selectedCountry 
-                          ? "Selecciona el país primero" 
-                          : states.length === 0 
-                            ? "Este país no tiene estados/provincias" 
-                            : "Escribe para buscar..."
-                      }
-                      variant="outlined"
-                      highlighted={!formData.estado.trim()}
-                      helperText={
-                        states.length === 0 && selectedCountry 
-                          ? "Este país no requiere estado/provincia" 
-                          : "Ingrese su estado o provincia real"
-                      }
-                      InputProps={{
-                        ...params.InputProps,
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Icon name="LocationCity" sx={{ color: "#64748b" }} />
-                          </InputAdornment>
-                        ),
-                      }}
-                    />
-                  )}
-                />
-              </Box>
-
-              <StyledAutocomplete
-                fullWidth
-                options={cities}
-                autoHighlight
-                getOptionLabel={(option: any) => option?.name || ''}
-                value={cities.find((city: any) => city.name === formData.ciudad) || null}
-                onChange={(_, newValue: any) => {
-                  handleInputChange('ciudad', newValue?.name || '');
-                }}
-                disabled={!selectedState && states.length > 0}
-                highlighted={!formData.ciudad.trim()}
-                renderInput={(params) => (
-                  <HighlightedTextField
-                    {...params}
-                    label={`Ciudad${cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? ' (No disponible)' : ''}`}
-                    placeholder={
-                      !selectedCountry 
-                        ? "Selecciona el país primero"
-                        : states.length === 0 
-                          ? "Este país no tiene ciudades específicas"
-                          : !selectedState 
-                            ? "Selecciona el estado primero" 
-                            : cities.length === 0 
-                              ? "Este estado no tiene ciudades específicas"
-                              : "Escribe para buscar..."
-                    }
-                    variant="outlined"
-                    highlighted={!formData.ciudad.trim()}
-                    helperText={
-                      cities.length === 0 && (selectedState || states.length === 0) && selectedCountry 
-                        ? "Esta ubicación no requiere ciudad específica" 
-                        : "Ingrese su ciudad real"
-                    }
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="LocationOn" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
+              {isClient && (
+                <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+                  <StyledAutocomplete
+                    fullWidth
+                    options={countries}
+                    getOptionLabel={(option: any) => option.name || ''}
+                    value={selectedCountry}
+                    onChange={(event, newValue: any) => {
+                      setSelectedCountry(newValue);
+                      handleInputChange('pais', newValue?.name || '');
                     }}
+                    highlighted={!!validationErrors.pais}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label="País"
+                        error={!!validationErrors.pais}
+                        helperText={validationErrors.pais}
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Public" />
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+                    )}
                   />
-                )}
-              />
 
-              {/* Security Info */}
-              <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937", mt: 2 }}>
-                Configuración de Seguridad (Opcional)
+                  {states.length > 0 && (
+                    <StyledAutocomplete
+                      fullWidth
+                      options={states}
+                      getOptionLabel={(option: any) => option.name || ''}
+                      value={selectedState}
+                      onChange={(event, newValue: any) => {
+                        setSelectedState(newValue);
+                        handleInputChange('estado', newValue?.name || '');
+                      }}
+                      highlighted={!!validationErrors.estado}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="Estado/Provincia"
+                          error={!!validationErrors.estado}
+                          helperText={validationErrors.estado}
+                          InputProps={{
+                            ...params.InputProps,
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Icon name="LocationOn" />
+                              </InputAdornment>
+                            ),
+                          }}
+                        />
+                      )}
+                    />
+                  )}
+                </Stack>
+              )}
+
+              {isClient && cities.length > 0 && (
+                <StyledAutocomplete
+                  fullWidth
+                  options={cities}
+                  getOptionLabel={(option: any) => option.name || ''}
+                  value={cities.find(city => city.name === formData.ciudad) || null}
+                  onChange={(event, newValue: any) => {
+                    handleInputChange('ciudad', newValue?.name || '');
+                  }}
+                  highlighted={!!validationErrors.ciudad}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="Ciudad"
+                      error={!!validationErrors.ciudad}
+                      helperText={validationErrors.ciudad}
+                      InputProps={{
+                        ...params.InputProps,
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="Business" />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  )}
+                />
+              )}
+
+              {/* Cambio de Contraseña (Opcional) */}
+              <Typography variant="h6" sx={{ color: "#1e293b", fontWeight: "600", mt: 3 }}>
+                🔐 Cambio de Contraseña (Opcional)
               </Typography>
 
-              <Alert severity="info">
-                <Typography variant="body2">
-                  Puede cambiar su contraseña ahora o mantener la actual.
-                </Typography>
-              </Alert>
-
-              {/* Profile Photo */}
-              <Box sx={{ textAlign: 'center', my: 3 }}>
-                <Avatar
-                  src={imagePreview || undefined}
-                  sx={{
-                    width: 120,
-                    height: 120,
-                    bgcolor: "#058ED0",
-                    fontSize: "3rem",
-                    fontWeight: "bold",
-                    border: "4px solid #058ED0",
-                    mx: "auto",
-                    mb: 2,
-                  }}
-                >
-                  {formData.nombre && formData.apellido 
-                    ? `${formData.nombre.charAt(0)}${formData.apellido.charAt(0)}`.toUpperCase()
-                    : user?.nombre?.charAt(0).toUpperCase()
-                  }
-                </Avatar>
-                
-                <input
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  id="image-upload"
-                  type="file"
-                  onChange={handleImageChange}
-                />
-                <label htmlFor="image-upload">
-                  <Button
-                    variant="outlined"
-                    component="span"
-                    startIcon={<Icon name="PhotoCamera" />}
-                    sx={{
-                      borderColor: "#058ED0",
-                      color: "#058ED0",
-                      "&:hover": {
-                        backgroundColor: "rgba(5, 142, 208, 0.1)",
-                        borderColor: "#0369a1",
-                      }
-                    }}
-                  >
-                    Subir Foto de Perfil
-                  </Button>
-                </label>
-              </Box>
-
-              <Box sx={{ display: 'flex', gap: 2 }}>
-                <TextField
+              <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+                <HighlightedTextField
                   fullWidth
-                  label="Nueva Contraseña (Opcional)"
+                  label="Nueva Contraseña"
                   type="password"
                   value={formData.nuevaContrasena}
                   onChange={(e) => handleInputChange('nuevaContrasena', e.target.value)}
                   error={!!validationErrors.nuevaContrasena}
-                  helperText={validationErrors.nuevaContrasena || "Deje en blanco para mantener la actual"}
+                  helperText={validationErrors.nuevaContrasena || "Dejar vacío para mantener la contraseña actual"}
+                  highlighted={!!validationErrors.nuevaContrasena}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Lock" sx={{ color: "#64748b" }} />
+                        <Icon name="Lock" />
                       </InputAdornment>
                     ),
                   }}
                 />
-                <TextField
+                <HighlightedTextField
                   fullWidth
                   label="Confirmar Nueva Contraseña"
                   type="password"
@@ -1060,76 +894,65 @@ export default function ProfileSetupPage() {
                   onChange={(e) => handleInputChange('confirmarContrasena', e.target.value)}
                   error={!!validationErrors.confirmarContrasena}
                   helperText={validationErrors.confirmarContrasena}
-                  disabled={!formData.nuevaContrasena}
+                  highlighted={!!validationErrors.confirmarContrasena}
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
-                        <Icon name="Lock" sx={{ color: "#64748b" }} />
+                        <Icon name="Lock" />
                       </InputAdornment>
                     ),
                   }}
                 />
-              </Box>
+              </Stack>
 
-              {/* Submit Button */}
-              <Button
-                variant="contained"
-                onClick={handleSubmit}
-                disabled={saving || backendStatus === 'offline'}
-                startIcon={saving ? <CircularProgress size={20} /> : <Icon name="CheckCircle" />}
-                sx={{
-                  background: backendStatus === 'offline' 
-                    ? "linear-gradient(45deg, #9e9e9e, #757575)" 
-                    : "linear-gradient(45deg, #058ED0, #0369a1)",
-                  color: "white",
-                  fontWeight: "bold",
-                  px: 4,
-                  py: 1.5,
-                  fontSize: "1rem",
-                  "&:hover": {
-                    background: backendStatus === 'offline' 
-                      ? "linear-gradient(45deg, #9e9e9e, #757575)" 
-                      : "linear-gradient(45deg, #0369a1, #1e40af)",
-                  },
-                  "&:disabled": {
-                    background: "linear-gradient(45deg, #9e9e9e, #757575)",
-                    color: "white",
+              {/* Botón de Envío */}
+              <Fade in={true} timeout={1000}>
+                <Button
+                  variant="contained"
+                  size="large"
+                  onClick={handleSubmit}
+                  disabled={saving || backendStatus === 'offline'}
+                  sx={{
+                    mt: 4,
+                    py: 2,
+                    background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)",
+                    borderRadius: "12px",
+                    fontSize: "1.1rem",
+                    fontWeight: "600",
+                    textTransform: "none",
+                    boxShadow: "0 8px 24px rgba(14, 165, 233, 0.25)",
+                    "&:hover": {
+                      background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                      boxShadow: "0 12px 32px rgba(14, 165, 233, 0.35)",
+                      transform: "translateY(-2px)",
+                    },
+                    "&:disabled": {
+                      background: "rgba(0, 0, 0, 0.12)",
+                      color: "rgba(0, 0, 0, 0.26)",
+                    },
+                  }}
+                  startIcon={
+                    saving ? (
+                      <CircularProgress size={20} color="inherit" />
+                    ) : (
+                      <Icon name="CheckCircle" />
+                    )
                   }
-                }}
-              >
-                {saving 
-                  ? "Guardando..." 
-                  : backendStatus === 'offline' 
-                    ? "Sin conexión al servidor" 
-                    : "Completar Perfil"
-                }
-              </Button>
+                >
+                  {saving ? "Completando Perfil..." : "Completar Perfil"}
+                </Button>
+              </Fade>
             </Stack>
-          </StyledPaper>
-        </Fade>
+          </Box>
+        </StyledPaper>
       </Container>
 
-      {/* Snackbars */}
-      <Snackbar
-        open={showSuccess}
-        autoHideDuration={3000}
-        onClose={() => setShowSuccess(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <Alert severity="success" onClose={() => setShowSuccess(false)} sx={{ width: "100%" }}>
-          ¡Perfil completado exitosamente! Redirigiendo...
-        </Alert>
+      <Snackbar open={showSuccess} autoHideDuration={3000} onClose={() => setShowSuccess(false)}>
+        <Alert severity="success">¡Perfil completado exitosamente!</Alert>
       </Snackbar>
 
-      <Snackbar
-        open={showError}
-        autoHideDuration={6000}
-        onClose={() => setShowError(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <Alert severity="error" onClose={() => setShowError(false)} sx={{ width: "100%" }}>
-          {errorMessage}
-        </Alert>
+      <Snackbar open={showError} autoHideDuration={6000} onClose={() => setShowError(false)}>
+        <Alert severity="error">{errorMessage}</Alert>
       </Snackbar>
     </GradientBackground>
   );

@@ -139,11 +139,12 @@ export const createAdmin = async (req, res) => {
 export const checkProfileCompletion = async (req, res) => {
   try {
     console.log("📥 === CONTROLADOR: checkProfileCompletion iniciado ===");
-    const { idadmin } = req.params;
+    const { id } = req.params; // Cambiar de idadmin a id
+    const idadmin = id; // Asignar para mantener consistencia
     console.log("📥 ID del admin a verificar:", idadmin);
     
-    if (!idadmin) {
-      console.error("❌ No se proporcionó ID de administrador");
+    if (!idadmin || idadmin === 'undefined' || idadmin === 'null') {
+      console.error("❌ No se proporcionó ID de administrador válido:", idadmin);
       return res.status(400).json({ error: "ID de administrador requerido" });
     }
 
@@ -170,11 +171,21 @@ export const checkProfileCompletion = async (req, res) => {
 export const completeProfile = async (req, res) => {
   try {
     console.log("📥 === CONTROLADOR: completeProfile iniciado ===");
+    console.log("📥 req.params:", req.params);
     console.log("📥 req.body:", JSON.stringify(req.body, null, 2));
 
-    const { idadmin } = req.params;
+    const { id } = req.params; // Cambiar de idadmin a id para coincidir con la ruta
+    const idadmin = id; // Asignar a idadmin para mantener el resto del código
     
-    if (!idadmin) {
+    console.log("🔍 id extraído de params:", id);
+    console.log("🔍 idadmin asignado:", idadmin);
+    console.log("🔍 tipo de idadmin:", typeof idadmin);
+    console.log("🔍 validación !idadmin:", !idadmin);
+    console.log("🔍 validación idadmin === 'undefined':", idadmin === 'undefined');
+    console.log("🔍 validación idadmin === 'null':", idadmin === 'null');
+    
+    if (!idadmin || idadmin === 'undefined' || idadmin === 'null') {
+      console.error("❌ Validación falló para idadmin:", idadmin);
       return res.status(400).json({ error: "ID de administrador requerido" });
     }
 
