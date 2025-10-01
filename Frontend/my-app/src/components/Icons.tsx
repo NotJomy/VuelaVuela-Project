@@ -50,6 +50,9 @@ import CameraAltIcon from '@mui/icons-material/CameraAlt';
 import GroupIcon from '@mui/icons-material/Group';
 import ArrowRightIcon from '@mui/icons-material/ArrowRight';
 import RouteIcon from '@mui/icons-material/Route';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -104,7 +107,10 @@ export type IconName =
   | 'EyeOff'
   | 'ArrowBack'
   | 'ArrowRight'
-  | 'Route';
+  | 'Route'
+  | 'Trash'
+  | 'Alert'
+  | 'Clock';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -159,6 +165,9 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   ArrowBack: ArrowBackIcon,
   ArrowRight: ArrowForwardIcon,
   Route: RouteIcon,
+  Trash: DeleteOutlineIcon,
+  Alert: WarningAmberIcon,
+  Clock: AccessTimeIcon,
 };
 
 // Props del componente Icon

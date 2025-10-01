@@ -317,6 +317,131 @@ export const TailwindStyles = {
     px-4 py-2 text-gray-500 hover:text-gray-700
     transition-colors duration-200 cursor-pointer
   `,
+
+  // === CARRITO DE COMPRAS ===
+  // Card de vuelo en el carrito
+  cartFlightCard: `
+    bg-white rounded-2xl shadow-lg border-2 border-gray-100
+    overflow-hidden transition-all duration-300
+    hover:shadow-xl hover:border-sky-200 hover:-translate-y-1
+  `,
+
+  cartFlightCardSelected: `
+    border-sky-500 ring-2 ring-sky-200
+  `,
+
+  // Imagen de vuelo
+  cartFlightImage: `
+    w-full h-48 object-cover
+    md:w-48 md:h-auto
+  `,
+
+  // Panel de resumen
+  cartSummaryPanel: `
+    bg-white/95 backdrop-blur-xl rounded-2xl
+    p-6 border-2 border-gray-100
+    shadow-lg sticky top-24
+  `,
+
+  // Título de resumen
+  cartSummaryTitle: `
+    text-2xl font-bold text-slate-800 mb-6
+  `,
+
+  // Badge de descuento
+  discountBadge: `
+    flex items-center justify-between bg-green-50 
+    border-2 border-green-200 rounded-xl p-3
+    shadow-sm
+  `,
+
+  // Input de código de descuento
+  discountInput: `
+    flex-1 px-4 py-2.5 rounded-lg border-2 border-gray-200
+    bg-slate-50 transition-all duration-300
+    focus:bg-white focus:border-sky-500 focus:outline-none
+    focus:shadow-lg focus:shadow-sky-200/50
+    placeholder:text-gray-400
+  `,
+
+  // Botón de aplicar descuento
+  discountButton: `
+    px-4 py-2.5 bg-sky-500 hover:bg-sky-600
+    text-white rounded-lg font-medium
+    transition-all duration-200
+    disabled:bg-gray-300 disabled:cursor-not-allowed
+    shadow-md hover:shadow-lg
+  `,
+
+  // Línea de precio
+  priceLine: `
+    flex justify-between items-center py-2
+    text-slate-700
+  `,
+
+  priceLineTotal: `
+    flex justify-between items-center py-3 text-xl font-bold
+    text-blue-600 border-t-2 border-gray-200 mt-2 pt-4
+  `,
+
+  // Botón de checkout
+  checkoutButton: `
+    w-full px-6 py-4 mt-6
+    bg-gradient-to-r from-blue-800 to-blue-900
+    hover:from-blue-900 hover:to-blue-950
+    disabled:from-gray-400 disabled:to-gray-500
+    text-white font-bold text-lg rounded-xl
+    shadow-xl hover:shadow-2xl
+    transform hover:-translate-y-1 transition-all duration-300
+    disabled:transform-none disabled:cursor-not-allowed
+  `,
+
+  // Carrito vacío
+  emptyCart: `
+    bg-white/95 backdrop-blur-xl rounded-2xl
+    p-12 text-center border-2 border-gray-100
+    shadow-lg
+  `,
+
+  emptyCartIcon: `
+    w-24 h-24 text-gray-300 mx-auto mb-6
+  `,
+
+  emptyCartTitle: `
+    text-2xl font-semibold text-slate-700 mb-3
+  `,
+
+  emptyCartText: `
+    text-gray-500 text-lg
+  `,
+
+  // Filtros y acciones
+  filterPanel: `
+    bg-white rounded-xl shadow-sm border-2 border-gray-100 p-4 mb-6
+    flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between
+  `,
+
+  // Checkbox de selección
+  cartCheckbox: `
+    w-5 h-5 rounded border-2 border-white shadow-lg
+    cursor-pointer transition-all duration-200
+    checked:bg-sky-500 checked:border-sky-500
+  `,
+
+  // Badge de contador
+  cartCountBadge: `
+    bg-blue-600 text-white px-2.5 py-1 rounded-full
+    text-sm font-bold shadow-md
+  `,
+
+  // Información de beneficios
+  cartBenefitsBox: `
+    mt-4 p-4 bg-blue-50 rounded-xl border border-blue-100
+  `,
+
+  cartBenefitItem: `
+    text-sm text-blue-700 flex items-center gap-2
+  `,
 };
 
 // Función helper para combinar clases
