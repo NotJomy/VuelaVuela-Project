@@ -673,8 +673,8 @@ export default function ProfileSetupPage() {
                         } shadow-sm focus:ring-0 focus:outline-none`}
                       >
                         <option value="">Seleccione un país</option>
-                        {countries.map((country) => (
-                          <option key={country.isoCode} value={country.isoCode}>
+                        {countries.map((country, index) => (
+                          <option key={`${country.isoCode}-${index}`} value={country.isoCode}>
                             {country.name}
                           </option>
                         ))}
@@ -707,8 +707,8 @@ export default function ProfileSetupPage() {
                           } shadow-sm focus:ring-0 focus:outline-none`}
                         >
                           <option value="">Seleccione un estado</option>
-                          {states.map((state) => (
-                            <option key={state.isoCode} value={state.isoCode}>
+                          {states.map((state, index) => (
+                            <option key={`${state.isoCode}-${index}`} value={state.isoCode}>
                               {state.name}
                             </option>
                           ))}
@@ -740,8 +740,8 @@ export default function ProfileSetupPage() {
                       } shadow-sm focus:ring-0 focus:outline-none`}
                     >
                       <option value="">Seleccione una ciudad</option>
-                      {cities.map((city) => (
-                        <option key={city.name} value={city.name}>
+                      {cities.map((city, index) => (
+                        <option key={`${selectedCountry?.isoCode || 'country'}-${selectedState?.isoCode || 'state'}-${city.name}-${index}`} value={city.name}>
                           {city.name}
                         </option>
                       ))}

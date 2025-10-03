@@ -91,12 +91,66 @@ export default function CreateFlightPage() {
     fechaLlegada: "",
     horaLlegada: "",
     duracion: 0,
-    costo: 0,
+    costo: 0, // Se manejará como string vacío en el input
     estado: "disponible",
-    asientosTotales: 0,
-    asientosDisponibles: 0,
+    asientosTotales: 150, // Nacional por defecto
+    asientosDisponibles: 150,
     aerolinea: "VuelaVuela Airlines",
   });
+
+  // Generar código de vuelo único verificando la base de datos
+  const generateUniqueFlightCode = async () => {
+    const prefix = formData.tipo === "nacional" ? "VV" : "VVI";
+    let attempts = 0;
+    const maxAttempts = 100;
+    
+    while (attempts < maxAttempts) {
+      const random = Math.floor(Math.random() * 9000) + 1000;
+      const code = `${prefix}${random}`;
+      
+      try {
+        // Verificar si el código ya existe en la base de datos
+        const flights = await flightService.getAllFlights();
+        const codeExists = flights.some(flight => flight.codigoVuelo === code);
+        
+        if (!codeExists) {
+          return code;
+        }
+      } catch (error) {
+        console.error('Error verificando códigos existentes:', error);
+        // Si falla la verificación, usar el código generado
+        return code;
+      }
+      
+      attempts++;
+    }
+    
+    // Fallback si no se pudo generar código único
+    const timestamp = Date.now().toString().slice(-4);
+    return `${prefix}${timestamp}`;
+  };
+
+  const handleGenerateCode = async () => {
+    try {
+      const uniqueCode = await generateUniqueFlightCode();
+      setFormData(prev => ({
+        ...prev,
+        codigoVuelo: uniqueCode
+      }));
+      
+      setSnackbar({
+        open: true,
+        message: `Código generado: ${uniqueCode}`,
+        severity: "success"
+      });
+    } catch (error) {
+      setSnackbar({
+        open: true,
+        message: "Error generando código único",
+        severity: "error"
+      });
+    }
+  };
 
   // Verificar acceso de admin
   useEffect(() => {
@@ -115,28 +169,52 @@ export default function CreateFlightPage() {
     }
   }, [user, isAdmin, isRoot, authLoading, router]);
 
-  // Generar código de vuelo automáticamente
-  const generateFlightCode = () => {
-    const prefix = formData.tipo === "nacional" ? "VV" : "VVI";
-    const random = Math.floor(Math.random() * 9000) + 1000; // 4 dígitos
-    return `${prefix}${random}`;
-  };
-
-  const handleGenerateCode = () => {
+  // Actualizar capacidad automáticamente cuando cambia el tipo de vuelo
+  useEffect(() => {
+    const capacity = formData.tipo === "nacional" ? 150 : 250;
     setFormData(prev => ({
       ...prev,
-      codigoVuelo: generateFlightCode()
+      asientosTotales: capacity,
+      asientosDisponibles: capacity
     }));
-  };
+  }, [formData.tipo]);
 
   const handleInputChange = (field: keyof FlightForm) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | any
   ) => {
     const value = event.target.value;
+    
+    // Si cambia el tipo de vuelo, actualizar capacidad automáticamente
+    if (field === 'tipo') {
+      const capacity = value === "nacional" ? 150 : 250;
+      setFormData(prev => ({
+        ...prev,
+        [field]: value,
+        asientosTotales: capacity,
+        asientosDisponibles: capacity
+      }));
+      return;
+    }
+    
+    // Validar límite máximo para el precio (DECIMAL(10,2) = max 99999999.99)
+    if (field === 'costo') {
+      const numValue = value === '' ? 0 : Number(value);
+      if (numValue > 99999999.99) {
+        setSnackbar({
+          open: true,
+          message: "El precio no puede exceder $99.999.999,99",
+          severity: "error"
+        });
+        return;
+      }
+    }
+    
     setFormData(prev => ({
       ...prev,
-      [field]: field === 'duracion' || field === 'costo' || field === 'asientosTotales' || field === 'asientosDisponibles' 
+      [field]: field === 'duracion' || field === 'asientosTotales' || field === 'asientosDisponibles' 
         ? Number(value) 
+        : field === 'costo'
+        ? (value === '' ? 0 : Number(value))
         : value
     }));
 
@@ -181,10 +259,10 @@ export default function CreateFlightPage() {
         fechaLlegada: "",
         horaLlegada: "",
         duracion: 0,
-        costo: 0,
+        costo: 0, // Se mostrará como vacío en el input
         estado: "disponible",
-        asientosTotales: 0,
-        asientosDisponibles: 0,
+        asientosTotales: 150, // Nacional por defecto
+        asientosDisponibles: 150,
         aerolinea: "VuelaVuela Airlines",
       });
     } catch (error) {
@@ -309,16 +387,6 @@ export default function CreateFlightPage() {
                       </Button>
                     </Box>
                   </Box>
-
-                  {/* Aerolínea */}
-                  <TextField
-                    fullWidth
-                    label="Aerolínea"
-                    value={formData.aerolinea}
-                    onChange={handleInputChange('aerolinea')}
-                    required
-                    sx={{ mb: 2 }}
-                  />
                 </CardContent>
               </StyledCard>
 
@@ -353,8 +421,8 @@ export default function CreateFlightPage() {
                     />
                   </Box>
 
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" }, gap: 3, mb: 3 }}>
-                    {/* Fecha y Hora de Salida */}
+                  {/* Fila de Fechas */}
+                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
                     <TextField
                       fullWidth
                       label="Fecha de Salida"
@@ -365,6 +433,19 @@ export default function CreateFlightPage() {
                       required
                     />
 
+                    <TextField
+                      fullWidth
+                      label="Fecha de Llegada"
+                      type="date"
+                      value={formData.fechaLlegada}
+                      onChange={handleInputChange('fechaLlegada')}
+                      InputLabelProps={{ shrink: true }}
+                      required
+                    />
+                  </Box>
+
+                  {/* Fila de Tiempos y Duración */}
+                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" }, gap: 3 }}>
                     <TextField
                       fullWidth
                       label="Hora de Salida"
@@ -381,19 +462,6 @@ export default function CreateFlightPage() {
                       type="time"
                       value={formData.horaLlegada}
                       onChange={handleInputChange('horaLlegada')}
-                      InputLabelProps={{ shrink: true }}
-                      required
-                    />
-                  </Box>
-
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3 }}>
-                    {/* Fecha de Llegada */}
-                    <TextField
-                      fullWidth
-                      label="Fecha de Llegada"
-                      type="date"
-                      value={formData.fechaLlegada}
-                      onChange={handleInputChange('fechaLlegada')}
                       InputLabelProps={{ shrink: true }}
                       required
                     />
@@ -420,63 +488,42 @@ export default function CreateFlightPage() {
                     </Typography>
                   </Box>
 
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" }, gap: 3, mb: 3 }}>
+                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
                     {/* Precio */}
                     <TextField
                       fullWidth
-                      label="Precio (USD)"
+                      label="Precio (COP)"
                       type="number"
-                      value={formData.costo}
+                      value={formData.costo === 0 ? '' : formData.costo}
                       onChange={handleInputChange('costo')}
-                      inputProps={{ step: "0.01", min: "0" }}
+                      inputProps={{ step: "0.01", min: "0", max: "99999999.99" }}
+                      placeholder="Ingrese el precio"
+                      helperText="Máximo: $99.999.999,99"
                       required
+                      sx={{
+                        '& input[type=number]': {
+                          MozAppearance: 'textfield'
+                        },
+                        '& input[type=number]::-webkit-outer-spin-button': {
+                          WebkitAppearance: 'none',
+                          margin: 0
+                        },
+                        '& input[type=number]::-webkit-inner-spin-button': {
+                          WebkitAppearance: 'none',
+                          margin: 0
+                        }
+                      }}
                     />
 
-                    {/* Capacidad */}
+                    {/* Capacidad (Solo lectura - se establece automáticamente) */}
                     <TextField
                       fullWidth
                       label="Capacidad"
-                      type="number"
                       value={formData.asientosTotales}
-                      onChange={handleInputChange('asientosTotales')}
-                      inputProps={{ min: "1" }}
-                      required
+                      InputProps={{ readOnly: true }}
+                      helperText={`Automático: ${formData.tipo === 'nacional' ? 'Nacional (150)' : 'Internacional (250)'}`}
                     />
-
-                    {/* Estado */}
-                    <FormControl fullWidth>
-                      <InputLabel>Estado</InputLabel>
-                      <Select
-                        value={formData.estado}
-                        label="Estado"
-                        onChange={handleInputChange('estado')}
-                      >
-                        <MenuItem value="disponible">
-                          <Box sx={{ display: "flex", alignItems: "center", color: "green" }}>
-                            Programado
-                          </Box>
-                        </MenuItem>
-                        <MenuItem value="cancelado">Cancelado</MenuItem>
-                        <MenuItem value="realizado">Realizado</MenuItem>
-                        <MenuItem value="completado">Completado</MenuItem>
-                      </Select>
-                    </FormControl>
                   </Box>
-
-                  {/* Tipo de Aeronave */}
-                  <FormControl fullWidth>
-                    <InputLabel>Tipo de Aeronave</InputLabel>
-                    <Select
-                      value=""
-                      label="Tipo de Aeronave"
-                      onChange={() => {}}
-                    >
-                      <MenuItem value="boeing737">Boeing 737</MenuItem>
-                      <MenuItem value="airbus320">Airbus A320</MenuItem>
-                      <MenuItem value="boeing777">Boeing 777</MenuItem>
-                      <MenuItem value="airbus330">Airbus A330</MenuItem>
-                    </Select>
-                  </FormControl>
                 </CardContent>
               </StyledCard>
 
