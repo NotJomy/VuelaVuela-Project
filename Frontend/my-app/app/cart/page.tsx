@@ -1,62 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { TailwindStyles, cn } from "../../src/styles/tailwind-components";
 import { Icon } from "../../src/components";
 import { FlightCard } from "./FlightCard";
-
-interface Flight {
-  id: string;
-  origin: string;
-  destination: string;
-  class: string;
-  date: string;
-  time: string;
-  price: number;
-  image: string;
-  passengers: number;
-  duration: string;
-}
-
-const initialFlights: Flight[] = [
-  {
-    id: "1",
-    origin: "Pereira",
-    destination: "Frankfurt",
-    class: "Clase Estándar",
-    date: "25 de septiembre de 2024",
-    time: "10:30 AM",
-    price: 2395000.55,
-    image: "https://images.unsplash.com/photo-1578746401323-f997c71f4096?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwZXJ1JTIwYWVyaWFsJTIwdmlld3xlbnwxfHx8fDE3NTkzMzA0MzV8MA&ixlib=rb-4.1.0&q=80&w=1080",
-    passengers: 1,
-    duration: "12h 30m",
-  },
-  {
-    id: "2",
-    origin: "Pereira",
-    destination: "San Francisco",
-    class: "Clase Estándar",
-    date: "28 de septiembre de 2024",
-    time: "2:15 PM",
-    price: 2395000.65,
-    image: "https://images.unsplash.com/photo-1670351502052-458736107ce1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzYW4lMjBmcmFuY2lzY28lMjBnb2xkZW4lMjBnYXRlfGVufDF8fHx8MTc1OTIzNzgyOXww&ixlib=rb-4.1.0&q=80&w=1080",
-    passengers: 1,
-    duration: "9h 45m",
-  },
-  {
-    id: "3",
-    origin: "Pereira",
-    destination: "Bogotá",
-    class: "Clase Estándar",
-    date: "30 de septiembre de 2024",
-    time: "8:00 AM",
-    price: 2395000.65,
-    image: "https://images.unsplash.com/photo-1706417391330-f35673bb0b27?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxib2dvdGElMjBjb2xvbWJpYSUyMGNpdHl8ZW58MXx8fHwxNzU5MzMwNDM0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    passengers: 1,
-    duration: "1h 15m",
-  },
-];
+import { cartWithFlightService, EnrichedCartItem } from "../../src/services/cartWithFlightService";
 
 const discountCodes: Record<string, number> = {
   "VERANO2024": 10,
@@ -66,8 +15,8 @@ const discountCodes: Record<string, number> = {
 
 export default function CartPage() {
   const router = useRouter();
-  const [flights, setFlights] = useState<Flight[]>(initialFlights);
-  const [selectedFlights, setSelectedFlights] = useState<string[]>([]);
+  const [flights, setFlights] = useState<EnrichedCartItem[]>([]);
+  const [selectedFlights, setSelectedFlights] = useState<number[]>([]);
   const [discountCode, setDiscountCode] = useState("");
   const [appliedDiscount, setAppliedDiscount] = useState<{ 
     code: string; 
@@ -79,6 +28,27 @@ export default function CartPage() {
     message: string;
     type: "success" | "error" | "info";
   } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [clienteId] = useState<number>(1); // TODO: Obtener del contexto de usuario logueado
+
+  // Cargar carrito desde la base de datos
+  const loadCart = async () => {
+    try {
+      setLoading(true);
+      const enrichedFlights = await cartWithFlightService.getEnrichedCart(clienteId);
+      setFlights(enrichedFlights);
+    } catch (error) {
+      console.error('Error cargando carrito:', error);
+      showNotification("Error cargando carrito", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Cargar carrito al montar el componente
+  useEffect(() => {
+    loadCart();
+  }, [clienteId]);
 
   // Mostrar notificación temporal
   const showNotification = (message: string, type: "success" | "error" | "info") => {
@@ -86,7 +56,7 @@ export default function CartPage() {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  const handleSelectFlight = (id: string) => {
+  const handleSelectFlight = (id: number) => {
     setSelectedFlights((prev) =>
       prev.includes(id) ? prev.filter((fId) => fId !== id) : [...prev, id]
     );
@@ -96,30 +66,57 @@ export default function CartPage() {
     if (selectedFlights.length === filteredFlights.length) {
       setSelectedFlights([]);
     } else {
-      setSelectedFlights(filteredFlights.map((f) => f.id));
+      setSelectedFlights(filteredFlights.map((f) => f.idVuelo));
     }
   };
 
-  const handleDeleteFlight = (id: string) => {
-    setFlights((prev) => prev.filter((f) => f.id !== id));
-    setSelectedFlights((prev) => prev.filter((fId) => fId !== id));
-    showNotification("Vuelo eliminado del carrito", "success");
+  const handleDeleteFlight = async (id: number) => {
+    try {
+      setLoading(true);
+      const updatedFlights = await cartWithFlightService.removeFlightFromCart(clienteId, id);
+      setFlights(updatedFlights);
+      setSelectedFlights((prev) => prev.filter((fId) => fId !== id));
+      showNotification("Vuelo eliminado del carrito", "success");
+    } catch (error) {
+      console.error('Error eliminando vuelo:', error);
+      showNotification("Error eliminando vuelo del carrito", "error");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDeleteSelected = () => {
-    setFlights((prev) => prev.filter((f) => !selectedFlights.includes(f.id)));
-    const count = selectedFlights.length;
-    setSelectedFlights([]);
-    setShowDeleteDialog(false);
-    showNotification(`${count} vuelo(s) eliminado(s)`, "success");
+  const handleDeleteSelected = async () => {
+    try {
+      setLoading(true);
+      // Eliminar cada vuelo seleccionado
+      for (const vueloId of selectedFlights) {
+        await cartWithFlightService.removeFlightFromCart(clienteId, vueloId);
+      }
+      // Recargar carrito
+      await loadCart();
+      const count = selectedFlights.length;
+      setSelectedFlights([]);
+      setShowDeleteDialog(false);
+      showNotification(`${count} vuelo(s) eliminado(s)`, "success");
+    } catch (error) {
+      console.error('Error eliminando vuelos seleccionados:', error);
+      showNotification("Error eliminando vuelos seleccionados", "error");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleUpdatePassengers = (id: string, passengers: number) => {
+  const handleUpdatePassengers = async (id: number, passengers: number) => {
     if (passengers < 1 || passengers > 9) return;
-    setFlights((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, passengers } : f))
-    );
-    showNotification("Número de pasajeros actualizado", "success");
+    
+    try {
+      const updatedFlights = await cartWithFlightService.updatePassengers(clienteId, id, passengers);
+      setFlights(updatedFlights);
+      showNotification("Número de pasajeros actualizado", "success");
+    } catch (error) {
+      console.error('Error actualizando pasajeros:', error);
+      showNotification("Error actualizando número de pasajeros", "error");
+    }
   };
 
   const handleApplyDiscount = () => {
@@ -156,7 +153,7 @@ export default function CartPage() {
       : flights.filter((f) => f.class === filterClass);
 
   const subtotal = filteredFlights.reduce(
-    (sum, flight) => sum + flight.price * flight.passengers,
+    (sum, flight) => sum + flight.costo * flight.passengers,
     0
   );
   const discountAmount = appliedDiscount
@@ -279,7 +276,12 @@ export default function CartPage() {
 
             {/* Lista de vuelos */}
             <div className="space-y-4">
-              {filteredFlights.length === 0 ? (
+              {loading ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                  <span className="ml-3 text-slate-600 font-medium">Cargando carrito...</span>
+                </div>
+              ) : filteredFlights.length === 0 ? (
                 <div className={TailwindStyles.emptyCart}>
                   <Icon name="ShoppingCart" className={TailwindStyles.emptyCartIcon} />
                   <h3 className={TailwindStyles.emptyCartTitle}>
@@ -296,16 +298,18 @@ export default function CartPage() {
                   </button>
                 </div>
               ) : (
-                filteredFlights.map((flight) => (
-                  <FlightCard
-                    key={flight.id}
-                    flight={flight}
-                    selected={selectedFlights.includes(flight.id)}
-                    onSelect={handleSelectFlight}
-                    onDelete={handleDeleteFlight}
-                    onUpdatePassengers={handleUpdatePassengers}
-                  />
-                ))
+                <>
+                  {filteredFlights.map((flight) => (
+                    <FlightCard
+                      key={flight.idVuelo}
+                      flight={flight}
+                      selected={selectedFlights.includes(flight.idVuelo)}
+                      onSelect={handleSelectFlight}
+                      onDelete={handleDeleteFlight}
+                      onUpdatePassengers={handleUpdatePassengers}
+                    />
+                  ))}
+                </>
               )}
             </div>
           </div>

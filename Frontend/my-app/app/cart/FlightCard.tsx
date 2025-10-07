@@ -3,26 +3,14 @@
 import React, { useState } from "react";
 import { TailwindStyles, cn } from "../../src/styles/tailwind-components";
 import { Icon } from "../../src/components";
-
-interface Flight {
-  id: string;
-  origin: string;
-  destination: string;
-  class: string;
-  date: string;
-  time: string;
-  price: number;
-  image: string;
-  passengers: number;
-  duration: string;
-}
+import { EnrichedCartItem } from "../../src/services/cartWithFlightService";
 
 interface FlightCardProps {
-  flight: Flight;
+  flight: EnrichedCartItem;
   selected: boolean;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  onUpdatePassengers: (id: string, passengers: number) => void;
+  onSelect: (id: number) => void;
+  onDelete: (id: number) => void;
+  onUpdatePassengers: (id: number, passengers: number) => void;
 }
 
 export function FlightCard({ 
@@ -41,7 +29,7 @@ export function FlightCard({
     
     const num = parseInt(value);
     if (!isNaN(num) && num >= 1 && num <= 9) {
-      onUpdatePassengers(flight.id, num);
+      onUpdatePassengers(flight.idVuelo, num);
     }
   };
 
@@ -49,10 +37,10 @@ export function FlightCard({
     const num = parseInt(tempPassengers);
     if (isNaN(num) || num < 1) {
       setTempPassengers("1");
-      onUpdatePassengers(flight.id, 1);
+      onUpdatePassengers(flight.idVuelo, 1);
     } else if (num > 9) {
       setTempPassengers("9");
-      onUpdatePassengers(flight.id, 9);
+      onUpdatePassengers(flight.idVuelo, 9);
     }
   };
 
@@ -61,7 +49,7 @@ export function FlightCard({
   };
 
   const handleConfirmDelete = () => {
-    onDelete(flight.id);
+    onDelete(flight.idVuelo);
     setShowDeleteDialog(false);
   };
 
@@ -78,14 +66,14 @@ export function FlightCard({
           <div className="relative w-full md:w-48 flex-shrink-0">
             <img
               src={flight.image}
-              alt={`${flight.origin} to ${flight.destination}`}
+              alt={`${flight.origen} to ${flight.destino}`}
               className={TailwindStyles.cartFlightImage}
             />
             <div className="absolute top-3 left-3">
               <input
                 type="checkbox"
                 checked={selected}
-                onChange={() => onSelect(flight.id)}
+                onChange={() => onSelect(flight.idVuelo)}
                 className={TailwindStyles.cartCheckbox}
               />
             </div>
@@ -98,14 +86,14 @@ export function FlightCard({
                 {/* Ruta */}
                 <div className="flex items-center gap-3">
                   <h3 className="text-xl font-bold text-slate-800">
-                    {flight.origin}
+                    {flight.origen}
                   </h3>
                   <Icon 
                     name="Plane" 
                     className="w-5 h-5 text-sky-500 transform rotate-90" 
                   />
                   <h3 className="text-xl font-bold text-slate-800">
-                    {flight.destination}
+                    {flight.destino}
                   </h3>
                 </div>
 
@@ -127,7 +115,7 @@ export function FlightCard({
                   <div className="flex items-center gap-2 text-slate-600">
                     <Icon name="Clock" className="w-4 h-4 text-sky-500" />
                     <span className="text-sm font-medium">
-                      Duración: {flight.duration}
+                      Duración: {flight.duracion}
                     </span>
                   </div>
                 </div>

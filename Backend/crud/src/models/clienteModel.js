@@ -182,3 +182,104 @@ export const updateClientePassword = async (id, hashedPassword) => {
   );
   return result.rows[0];
 };
+
+// =====================================================================================
+// FUNCIONES DEL CARRITO DE COMPRAS
+// =====================================================================================
+
+// Obtener carrito del cliente
+export const getClienteCarrito = async (idCliente) => {
+  console.log("🛒 === MODELO: getClienteCarrito iniciado ===");
+  console.log("🆔 ID del cliente:", idCliente);
+  
+  const result = await pool.query("SELECT carrito FROM Cliente WHERE idCliente = $1", [idCliente]);
+  
+  if (result.rows.length === 0) {
+    console.log("❌ Cliente no encontrado");
+    return null;
+  }
+  
+  const carrito = result.rows[0].carrito || [];
+  console.log("🛒 Carrito obtenido:", carrito);
+  return carrito;
+};
+
+// Actualizar carrito completo del cliente
+export const updateClienteCarrito = async (idCliente, carrito) => {
+  console.log("🛒 === MODELO: updateClienteCarrito iniciado ===");
+  console.log("🆔 ID del cliente:", idCliente);
+  console.log("🛒 Nuevo carrito:", carrito);
+  
+  const result = await pool.query(
+    "UPDATE Cliente SET carrito = $1 WHERE idCliente = $2 RETURNING carrito",
+    [JSON.stringify(carrito), idCliente]
+  );
+  
+  if (result.rows.length === 0) {
+    console.log("❌ Cliente no encontrado para actualizar carrito");
+    return null;
+  }
+  
+  console.log("✅ Carrito actualizado exitosamente");
+  return result.rows[0].carrito;
+};
+
+// Agregar vuelo al carrito
+export const addVueloToCarrito = async (idCliente, vueloItem) => {
+  console.log("🛒 === MODELO: addVueloToCarrito iniciado ===");
+  console.log("🆔 ID del cliente:", idCliente);
+  console.log("✈️ Vuelo a agregar:", vueloItem);
+  
+  // Obtener carrito actual
+  const carritoActual = await getClienteCarrito(idCliente);
+  if (carritoActual === null) {
+    throw new Error("Cliente no encontrado");
+  }
+  
+  // Verificar si el vuelo ya existe en el carrito
+  const vueloExistente = carritoActual.find(item => item.idVuelo === vueloItem.idVuelo);
+  
+  let nuevoCarrito;
+  if (vueloExistente) {
+    // Actualizar pasajeros del vuelo existente
+    nuevoCarrito = carritoActual.map(item => 
+      item.idVuelo === vueloItem.idVuelo 
+        ? { ...item, passengers: vueloItem.passengers }
+        : item
+    );
+    console.log("🔄 Vuelo actualizado en carrito");
+  } else {
+    // Agregar nuevo vuelo al carrito
+    nuevoCarrito = [...carritoActual, vueloItem];
+    console.log("➕ Vuelo agregado al carrito");
+  }
+  
+  return await updateClienteCarrito(idCliente, nuevoCarrito);
+};
+
+// Remover vuelo del carrito
+export const removeVueloFromCarrito = async (idCliente, idVuelo) => {
+  console.log("🛒 === MODELO: removeVueloFromCarrito iniciado ===");
+  console.log("🆔 ID del cliente:", idCliente);
+  console.log("✈️ ID del vuelo a remover:", idVuelo);
+  
+  // Obtener carrito actual
+  const carritoActual = await getClienteCarrito(idCliente);
+  if (carritoActual === null) {
+    throw new Error("Cliente no encontrado");
+  }
+  
+  // Filtrar el vuelo del carrito
+  const nuevoCarrito = carritoActual.filter(item => item.idVuelo !== idVuelo);
+  console.log("🗑️ Vuelo removido del carrito");
+  
+  return await updateClienteCarrito(idCliente, nuevoCarrito);
+};
+
+// Limpiar carrito completo
+export const clearClienteCarrito = async (idCliente) => {
+  console.log("🛒 === MODELO: clearClienteCarrito iniciado ===");
+  console.log("🆔 ID del cliente:", idCliente);
+  
+  return await updateClienteCarrito(idCliente, []);
+};

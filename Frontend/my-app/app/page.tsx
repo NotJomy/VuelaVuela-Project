@@ -621,6 +621,7 @@ export default function Home() {
             )}
             
             <Button
+              onClick={() => router.push('/cart')}
               sx={{
                 color: "white",
                 minWidth: "48px",
@@ -756,7 +757,10 @@ export default function Home() {
             <Icon name="FlightTakeoff" sx={{ mr: 1 }} /> RESERVAR
           </MenuItem>
           <MenuItem 
-            onClick={handleMenuClose}
+            onClick={() => {
+              handleMenuClose();
+              router.push('/cart');
+            }}
             sx={{
               "&:hover": {
                 backgroundColor: "rgba(255, 255, 255, 0.15)",

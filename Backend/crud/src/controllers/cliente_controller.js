@@ -301,3 +301,144 @@ export const changeClientePassword = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
+// =====================================================================================
+// CONTROLADORES DEL CARRITO DE COMPRAS
+// =====================================================================================
+
+// Obtener carrito del cliente
+export const getClienteCarrito = async (req, res) => {
+  try {
+    console.log("🛒 === CONTROLADOR: getClienteCarrito iniciado ===");
+    const { id } = req.params;
+    console.log("🆔 ID del cliente:", id);
+
+    const carrito = await ClienteModel.getClienteCarrito(id);
+    
+    if (carrito === null) {
+      return res.status(404).json({ error: "Cliente no encontrado" });
+    }
+
+    console.log("✅ Carrito obtenido exitosamente");
+    res.json({ carrito });
+  } catch (error) {
+    console.error("❌ Error obteniendo carrito del cliente:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Actualizar carrito completo del cliente
+export const updateClienteCarrito = async (req, res) => {
+  try {
+    console.log("🛒 === CONTROLADOR: updateClienteCarrito iniciado ===");
+    const { id } = req.params;
+    const { carrito } = req.body;
+    
+    console.log("🆔 ID del cliente:", id);
+    console.log("🛒 Nuevo carrito:", carrito);
+
+    if (!Array.isArray(carrito)) {
+      return res.status(400).json({ error: "El carrito debe ser un array" });
+    }
+
+    const carritoActualizado = await ClienteModel.updateClienteCarrito(id, carrito);
+    
+    if (carritoActualizado === null) {
+      return res.status(404).json({ error: "Cliente no encontrado" });
+    }
+
+    console.log("✅ Carrito actualizado exitosamente");
+    res.json({ 
+      message: "Carrito actualizado exitosamente", 
+      carrito: carritoActualizado 
+    });
+  } catch (error) {
+    console.error("❌ Error actualizando carrito del cliente:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Agregar vuelo al carrito
+export const addVueloToCarrito = async (req, res) => {
+  try {
+    console.log("🛒 === CONTROLADOR: addVueloToCarrito iniciado ===");
+    const { id } = req.params;
+    const vueloItem = req.body;
+    
+    console.log("🆔 ID del cliente:", id);
+    console.log("✈️ Vuelo a agregar:", vueloItem);
+
+    // Validar que el vuelo tenga los campos necesarios
+    if (!vueloItem.idVuelo || !vueloItem.passengers) {
+      return res.status(400).json({ 
+        error: "Los campos idVuelo y passengers son requeridos" 
+      });
+    }
+
+    const carritoActualizado = await ClienteModel.addVueloToCarrito(id, vueloItem);
+    
+    if (carritoActualizado === null) {
+      return res.status(404).json({ error: "Cliente no encontrado" });
+    }
+
+    console.log("✅ Vuelo agregado al carrito exitosamente");
+    res.json({ 
+      message: "Vuelo agregado al carrito exitosamente", 
+      carrito: carritoActualizado 
+    });
+  } catch (error) {
+    console.error("❌ Error agregando vuelo al carrito:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Remover vuelo del carrito
+export const removeVueloFromCarrito = async (req, res) => {
+  try {
+    console.log("🛒 === CONTROLADOR: removeVueloFromCarrito iniciado ===");
+    const { id, vueloId } = req.params;
+    
+    console.log("🆔 ID del cliente:", id);
+    console.log("✈️ ID del vuelo a remover:", vueloId);
+
+    const carritoActualizado = await ClienteModel.removeVueloFromCarrito(id, parseInt(vueloId));
+    
+    if (carritoActualizado === null) {
+      return res.status(404).json({ error: "Cliente no encontrado" });
+    }
+
+    console.log("✅ Vuelo removido del carrito exitosamente");
+    res.json({ 
+      message: "Vuelo removido del carrito exitosamente", 
+      carrito: carritoActualizado 
+    });
+  } catch (error) {
+    console.error("❌ Error removiendo vuelo del carrito:", error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Limpiar carrito completo
+export const clearClienteCarrito = async (req, res) => {
+  try {
+    console.log("🛒 === CONTROLADOR: clearClienteCarrito iniciado ===");
+    const { id } = req.params;
+    
+    console.log("🆔 ID del cliente:", id);
+
+    const carritoVacio = await ClienteModel.clearClienteCarrito(id);
+    
+    if (carritoVacio === null) {
+      return res.status(404).json({ error: "Cliente no encontrado" });
+    }
+
+    console.log("✅ Carrito limpiado exitosamente");
+    res.json({ 
+      message: "Carrito limpiado exitosamente", 
+      carrito: carritoVacio 
+    });
+  } catch (error) {
+    console.error("❌ Error limpiando carrito del cliente:", error);
+    res.status(500).json({ error: error.message });
+  }
+};

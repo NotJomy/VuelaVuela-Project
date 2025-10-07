@@ -8,6 +8,11 @@ import {
   deleteCliente,
   loginCliente,
   changeClientePassword,
+  getClienteCarrito,
+  updateClienteCarrito,
+  addVueloToCarrito,
+  removeVueloFromCarrito,
+  clearClienteCarrito,
 } from "../controllers/cliente_controller.js";
 
 const router = express.Router();
@@ -33,5 +38,24 @@ router.delete("/:id", deleteCliente);
 
 // Cambiar contraseña de cliente (PUT)
 router.put("/:id/change-password", changeClientePassword);
+
+// =====================================================================================
+// RUTAS DEL CARRITO DE COMPRAS
+// =====================================================================================
+
+// Obtener carrito del cliente (GET)
+router.get("/:id/carrito", getClienteCarrito);
+
+// Actualizar carrito completo del cliente (PUT)
+router.put("/:id/carrito", updateClienteCarrito);
+
+// Agregar vuelo al carrito (POST)
+router.post("/:id/carrito/vuelo", addVueloToCarrito);
+
+// Remover vuelo del carrito (DELETE)
+router.delete("/:id/carrito/vuelo/:vueloId", removeVueloFromCarrito);
+
+// Limpiar carrito completo (DELETE)
+router.delete("/:id/carrito", clearClienteCarrito);
 
 export default router;
