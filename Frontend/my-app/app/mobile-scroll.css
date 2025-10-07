@@ -19,46 +19,6 @@ html, body {
     position: relative;
     overflow-y: auto;
   }
-  
-  /* Estilos para scrollbar en móvil */
-  ::-webkit-scrollbar {
-    width: 8px;
-  }
-  
-  ::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 10px;
-  }
-  
-  ::-webkit-scrollbar-thumb {
-    background: rgba(14, 165, 233, 0.6);
-    border-radius: 10px;
-  }
-  
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(14, 165, 233, 0.8);
-  }
-}
-
-/* Scrollbar para escritorio */
-@media (min-width: 769px) {
-  ::-webkit-scrollbar {
-    width: 12px;
-  }
-  
-  ::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 10px;
-  }
-  
-  ::-webkit-scrollbar-thumb {
-    background: rgba(14, 165, 233, 0.6);
-    border-radius: 10px;
-  }
-  
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(14, 165, 233, 0.8);
-  }
 }
 
 /* Fix para formularios largos en móvil */

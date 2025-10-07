@@ -5,58 +5,18 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { flightService, Flight } from "../../../src/services/flightService";
 import {
-  Box,
-  Container,
-  Paper,
-  Typography,
   TextField,
-  Button,
   MenuItem,
-  FormControl,
-  InputLabel,
-  Select,
-  AppBar,
-  Toolbar,
-  IconButton,
-  Snackbar,
-  Alert,
-  Card,
-  CardContent,
-  Chip,
+  InputAdornment,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { TimePicker } from "@mui/x-date-pickers/TimePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import dayjs from "dayjs";
 import { Icon } from "../../../src/components";
-import GradientBackground from "../../../src/components/GradientBackground";
-import FloatingElements from "../../../src/components/FloatingElements";
 import AdminProfileGuard from "../../../src/components/AdminProfileGuard";
-
-// Styled components similar al dashboard
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(4),
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "24px",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.1)",
-  position: "relative",
-  overflow: "visible",
-}));
-
-const StyledCard = styled(Card)(({ theme }) => ({
-  backgroundColor: "rgba(255, 255, 255, 0.9)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "16px",
-  border: "1px solid rgba(226, 232, 240, 0.8)",
-  boxShadow: "0 4px 16px rgba(0, 0, 0, 0.1)",
-  marginBottom: theme.spacing(3),
-}));
-
-const StyledAppBar = styled(AppBar)(({ theme }) => ({
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderBottom: "1px solid rgba(226, 232, 240, 0.8)",
-  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
-}));
+import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
 
 interface FlightForm {
   tipo: "nacional" | "internacional";
@@ -75,11 +35,27 @@ interface FlightForm {
   aerolinea: string;
 }
 
+// Componente personalizado para DatePicker que filtra props problemáticas
+const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) => {
+  const { 
+    sectionListRef, 
+    areAllSectionsEmpty,
+    enableAccessibleFieldDOMStructure,
+    timezoneToRender,
+    ...filteredProps 
+  } = props;
+  return <TextField {...filteredProps} ref={ref} />;
+});
+
+DatePickerTextField.displayName = 'DatePickerTextField';
+
 export default function CreateFlightPage() {
   const router = useRouter();
   const { user, isAdmin, isRoot, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" as "success" | "error" });
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [formData, setFormData] = useState<FlightForm>({
     tipo: "nacional",
@@ -91,9 +67,9 @@ export default function CreateFlightPage() {
     fechaLlegada: "",
     horaLlegada: "",
     duracion: 0,
-    costo: 0, // Se manejará como string vacío en el input
+    costo: 0,
     estado: "disponible",
-    asientosTotales: 150, // Nacional por defecto
+    asientosTotales: 150,
     asientosDisponibles: 150,
     aerolinea: "VuelaVuela Airlines",
   });
@@ -109,7 +85,6 @@ export default function CreateFlightPage() {
       const code = `${prefix}${random}`;
       
       try {
-        // Verificar si el código ya existe en la base de datos
         const flights = await flightService.getAllFlights();
         const codeExists = flights.some(flight => flight.codigoVuelo === code);
         
@@ -118,14 +93,12 @@ export default function CreateFlightPage() {
         }
       } catch (error) {
         console.error('Error verificando códigos existentes:', error);
-        // Si falla la verificación, usar el código generado
         return code;
       }
       
       attempts++;
     }
     
-    // Fallback si no se pudo generar código único
     const timestamp = Date.now().toString().slice(-4);
     return `${prefix}${timestamp}`;
   };
@@ -138,25 +111,17 @@ export default function CreateFlightPage() {
         codigoVuelo: uniqueCode
       }));
       
-      setSnackbar({
-        open: true,
-        message: `Código generado: ${uniqueCode}`,
-        severity: "success"
-      });
+      setShowSuccess(true);
+      setErrorMessage(`Código generado: ${uniqueCode}`);
     } catch (error) {
-      setSnackbar({
-        open: true,
-        message: "Error generando código único",
-        severity: "error"
-      });
+      setShowError(true);
+      setErrorMessage("Error generando código único");
     }
   };
 
   // Verificar acceso de admin
   useEffect(() => {
-    if (authLoading) {
-      return;
-    }
+    if (authLoading) return;
     
     if (!user) {
       router.push("/password/login");
@@ -179,12 +144,26 @@ export default function CreateFlightPage() {
     }));
   }, [formData.tipo]);
 
+  // Auto-hide notifications
+  useEffect(() => {
+    if (showSuccess) {
+      const timer = setTimeout(() => setShowSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [showSuccess]);
+
+  useEffect(() => {
+    if (showError) {
+      const timer = setTimeout(() => setShowError(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [showError]);
+
   const handleInputChange = (field: keyof FlightForm) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | any
   ) => {
     const value = event.target.value;
     
-    // Si cambia el tipo de vuelo, actualizar capacidad automáticamente
     if (field === 'tipo') {
       const capacity = value === "nacional" ? 150 : 250;
       setFormData(prev => ({
@@ -196,15 +175,11 @@ export default function CreateFlightPage() {
       return;
     }
     
-    // Validar límite máximo para el precio (DECIMAL(10,2) = max 99999999.99)
     if (field === 'costo') {
       const numValue = value === '' ? 0 : Number(value);
       if (numValue > 99999999.99) {
-        setSnackbar({
-          open: true,
-          message: "El precio no puede exceder $99.999.999,99",
-          severity: "error"
-        });
+        setShowError(true);
+        setErrorMessage("El precio no puede exceder $99.999.999,99");
         return;
       }
     }
@@ -218,7 +193,6 @@ export default function CreateFlightPage() {
         : value
     }));
 
-    // Auto-calcular asientos disponibles cuando se cambian los totales
     if (field === 'asientosTotales') {
       setFormData(prev => ({
         ...prev,
@@ -233,20 +207,15 @@ export default function CreateFlightPage() {
     setLoading(true);
 
     try {
-      // Validar datos usando el servicio
       const validationErrors = flightService.validateFlightData(formData);
       if (validationErrors.length > 0) {
         throw new Error(validationErrors.join(', '));
       }
 
-      // Crear vuelo usando el servicio
       await flightService.createFlight(formData);
       
-      setSnackbar({
-        open: true,
-        message: "Vuelo creado exitosamente",
-        severity: "success"
-      });
+      setShowSuccess(true);
+      setErrorMessage("Vuelo creado exitosamente");
       
       // Limpiar formulario
       setFormData({
@@ -259,19 +228,16 @@ export default function CreateFlightPage() {
         fechaLlegada: "",
         horaLlegada: "",
         duracion: 0,
-        costo: 0, // Se mostrará como vacío en el input
+        costo: 0,
         estado: "disponible",
-        asientosTotales: 150, // Nacional por defecto
+        asientosTotales: 150,
         asientosDisponibles: 150,
         aerolinea: "VuelaVuela Airlines",
       });
     } catch (error) {
       console.error("Error:", error);
-      setSnackbar({
-        open: true,
-        message: error instanceof Error ? error.message : "Error al crear el vuelo",
-        severity: "error"
-      });
+      setShowError(true);
+      setErrorMessage(error instanceof Error ? error.message : "Error al crear el vuelo");
     } finally {
       setLoading(false);
     }
@@ -283,10 +249,10 @@ export default function CreateFlightPage() {
 
   if (authLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className={TailwindStyles.loadingContainer}>
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Verificando autenticación...</p>
+          <div className={cn(TailwindStyles.loadingSpinner, "h-12 w-12 mx-auto")}></div>
+          <p className="mt-4 text-white">Verificando autenticación...</p>
         </div>
       </div>
     );
@@ -298,275 +264,506 @@ export default function CreateFlightPage() {
 
   return (
     <AdminProfileGuard>
-      <GradientBackground>
-        <FloatingElements currentPage="login" />
-        
-        {/* Header */}
-        <StyledAppBar position="fixed">
-          <Toolbar>
-            <IconButton
-              edge="start"
-              color="inherit"
-              onClick={handleBack}
-              sx={{ color: "#1976d2", mr: 2 }}
-            >
-              <Icon name="ArrowBack" />
-            </IconButton>
-            
-            <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
-              <Icon name="Flight" sx={{ color: "#1976d2", mr: 1 }} />
-              <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                Sistema VuelaVuela
-              </Typography>
-            </Box>
+      <div 
+        className={cn("mobile-scroll-container")}
+        style={{
+          background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
+          minHeight: "100vh",
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "1rem",
+          position: "relative",
+          overflow: "auto"
+        }}
+      >
 
-            <Chip 
-              label="Panel Administrativo" 
-              sx={{ 
-                backgroundColor: "rgba(25, 118, 210, 0.1)",
-                color: "#1976d2",
-                fontWeight: 500
-              }} 
-            />
-          </Toolbar>
-        </StyledAppBar>
+        {/* Main Content Container */}
+        <div className={TailwindStyles.mainContainer}>
+          <div className={cn(TailwindStyles.glassPaper, TailwindStyles.fadeIn)}>
+            {/* Header with Back Button */}
+            <div className="flex items-center gap-4 mb-6">
+              <button
+                onClick={handleBack}
+                className="p-2 hover:bg-green-100 rounded-full transition-colors duration-200"
+              >
+                <Icon name="ArrowBack" sx={{ color: "#059669" }} />
+              </button>
+              <div className="flex-1">
+                <h1 className={TailwindStyles.mainTitle}>
+                  Crear Nuevo Vuelo
+                </h1>
+                <p className={TailwindStyles.subtitle}>
+                  Sistema de gestión de vuelos - Panel administrativo
+                </p>
+              </div>
+            </div>
 
-        {/* Main Content */}
-        <Container maxWidth="lg" sx={{ mt: 12, mb: 4 }}>
-          <StyledPaper>
-            <Box sx={{ mb: 4 }}>
-              <Typography variant="h4" sx={{ color: "#1976d2", fontWeight: 700, mb: 1 }}>
-                Crear Nuevo Vuelo
-              </Typography>
-              <Typography variant="subtitle1" sx={{ color: "#64748b" }}>
-                Gestión de vuelos - Panel administrativo
-              </Typography>
-            </Box>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Sección: Información del Vuelo */}
+              <div className={TailwindStyles.formSection}>
+                <h3 className="text-xl font-bold text-green-600 text-center mb-4">
+                  <Icon name="FlightTakeoff" sx={{ mr: 1, verticalAlign: "middle", color: "#059669" }} />
+                  Información del Vuelo
+                </h3>
+                
+                <div className={TailwindStyles.formGrid}>
+                  {/* Tipo de Vuelo */}
+                  <TextField
+                    select
+                    fullWidth
+                    label="Tipo de Vuelo"
+                    value={formData.tipo}
+                    onChange={handleInputChange('tipo')}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                      },
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Flight" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  >
+                    <MenuItem value="nacional">Nacional</MenuItem>
+                    <MenuItem value="internacional">Internacional</MenuItem>
+                  </TextField>
 
-            <form onSubmit={handleSubmit}>
-              {/* Información del Vuelo */}
-              <StyledCard>
-                <CardContent>
-                  <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
-                    <Icon name="FlightTakeoff" sx={{ color: "#1976d2", mr: 2 }} />
-                    <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                      Información del Vuelo
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
-                    {/* Tipo de Vuelo */}
-                    <FormControl fullWidth>
-                      <InputLabel>Tipo de Vuelo</InputLabel>
-                      <Select
-                        value={formData.tipo}
-                        label="Tipo de Vuelo"
-                        onChange={handleInputChange('tipo')}
-                      >
-                        <MenuItem value="nacional">Nacional</MenuItem>
-                        <MenuItem value="internacional">Internacional</MenuItem>
-                      </Select>
-                    </FormControl>
-
-                    {/* Código de Vuelo */}
-                    <Box sx={{ display: "flex", gap: 1 }}>
-                      <TextField
-                        fullWidth
-                        label="Número de Vuelo"
-                        value={formData.codigoVuelo}
-                        onChange={handleInputChange('codigoVuelo')}
-                        placeholder="VV1234"
-                        required
-                      />
-                      <Button
-                        variant="outlined"
-                        onClick={handleGenerateCode}
-                        sx={{ minWidth: "auto", px: 2 }}
-                      >
-                        Generar
-                      </Button>
-                    </Box>
-                  </Box>
-                </CardContent>
-              </StyledCard>
-
-              {/* Ruta y Horarios */}
-              <StyledCard>
-                <CardContent>
-                  <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
-                    <Icon name="Route" sx={{ color: "#1976d2", mr: 2 }} />
-                    <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                      Ruta y Horarios
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
-                    {/* Origen y Destino */}
+                  {/* Código de Vuelo */}
+                  <div className="flex gap-2">
                     <TextField
                       fullWidth
-                      label="Ciudad de Salida"
-                      value={formData.origen}
-                      onChange={handleInputChange('origen')}
-                      placeholder="Seleccionar ciudad de salida"
-                      required
-                    />
-                    
-                    <TextField
-                      fullWidth
-                      label="Ciudad de Llegada"
-                      value={formData.destino}
-                      onChange={handleInputChange('destino')}
-                      placeholder="Seleccionar ciudad de llegada"
-                      required
-                    />
-                  </Box>
-
-                  {/* Fila de Fechas */}
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
-                    <TextField
-                      fullWidth
-                      label="Fecha de Salida"
-                      type="date"
-                      value={formData.fechaSalida}
-                      onChange={handleInputChange('fechaSalida')}
-                      InputLabelProps={{ shrink: true }}
-                      required
-                    />
-
-                    <TextField
-                      fullWidth
-                      label="Fecha de Llegada"
-                      type="date"
-                      value={formData.fechaLlegada}
-                      onChange={handleInputChange('fechaLlegada')}
-                      InputLabelProps={{ shrink: true }}
-                      required
-                    />
-                  </Box>
-
-                  {/* Fila de Tiempos y Duración */}
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" }, gap: 3 }}>
-                    <TextField
-                      fullWidth
-                      label="Hora de Salida"
-                      type="time"
-                      value={formData.horaSalida}
-                      onChange={handleInputChange('horaSalida')}
-                      InputLabelProps={{ shrink: true }}
-                      required
-                    />
-
-                    <TextField
-                      fullWidth
-                      label="Hora de Llegada"
-                      type="time"
-                      value={formData.horaLlegada}
-                      onChange={handleInputChange('horaLlegada')}
-                      InputLabelProps={{ shrink: true }}
-                      required
-                    />
-
-                    <TextField
-                      fullWidth
-                      label="Duración (minutos)"
-                      type="number"
-                      value={formData.duracion}
-                      onChange={handleInputChange('duracion')}
-                      required
-                    />
-                  </Box>
-                </CardContent>
-              </StyledCard>
-
-              {/* Detalles del Vuelo */}
-              <StyledCard>
-                <CardContent>
-                  <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
-                    <Icon name="Settings" sx={{ color: "#1976d2", mr: 2 }} />
-                    <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                      Detalles del Vuelo
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
-                    {/* Precio */}
-                    <TextField
-                      fullWidth
-                      label="Precio (COP)"
-                      type="number"
-                      value={formData.costo === 0 ? '' : formData.costo}
-                      onChange={handleInputChange('costo')}
-                      inputProps={{ step: "0.01", min: "0", max: "99999999.99" }}
-                      placeholder="Ingrese el precio"
-                      helperText="Máximo: $99.999.999,99"
+                      label="Código de Vuelo"
+                      value={formData.codigoVuelo}
+                      onChange={handleInputChange('codigoVuelo')}
+                      placeholder="VV1234"
                       required
                       sx={{
-                        '& input[type=number]': {
-                          MozAppearance: 'textfield'
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: '12px',
+                          '& fieldset': {
+                            borderRadius: '12px',
+                          },
                         },
-                        '& input[type=number]::-webkit-outer-spin-button': {
-                          WebkitAppearance: 'none',
-                          margin: 0
+                      }}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="Badge" sx={{ color: "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleGenerateCode}
+                      className={cn(
+                        "px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl",
+                        "font-medium transition-all duration-200 whitespace-nowrap shadow-lg hover:shadow-xl"
+                      )}
+                    >
+                      Generar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sección: Ruta y Horarios */}
+              <div className={TailwindStyles.formSection}>
+                <h3 className="text-xl font-bold text-green-600 text-center mb-4">
+                  <Icon name="Route" sx={{ mr: 1, verticalAlign: "middle", color: "#059669" }} />
+                  Ruta y Horarios
+                </h3>
+
+                {/* Origen y Destino */}
+                <div className={TailwindStyles.formGrid}>
+                  <TextField
+                    fullWidth
+                    label="Ciudad de Salida"
+                    value={formData.origen}
+                    onChange={handleInputChange('origen')}
+                    placeholder="Ej: Bogotá"
+                    required
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
                         },
-                        '& input[type=number]::-webkit-inner-spin-button': {
-                          WebkitAppearance: 'none',
-                          margin: 0
+                      },
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="FlightTakeoff" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+
+                  <TextField
+                    fullWidth
+                    label="Ciudad de Llegada"
+                    value={formData.destino}
+                    onChange={handleInputChange('destino')}
+                    placeholder="Ej: Medellín"
+                    required
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                      },
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="FlightLand" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </div>
+
+                {/* Fechas */}
+                <div className={TailwindStyles.formGrid}>
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DatePicker
+                      label="Fecha de Salida"
+                      value={formData.fechaSalida ? dayjs(formData.fechaSalida) : null}
+                      onChange={(newValue: dayjs.Dayjs | null) => {
+                        if (newValue) {
+                          setFormData({ ...formData, fechaSalida: newValue.format("YYYY-MM-DD") });
+                        } else {
+                          setFormData({ ...formData, fechaSalida: "" });
+                        }
+                      }}
+                      minDate={dayjs()}
+                      enableAccessibleFieldDOMStructure={false}
+                      slots={{
+                        textField: DatePickerTextField
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          variant: "outlined" as const,
+                          required: true,
+                          placeholder: "Seleccione fecha de salida",
+                          sx: {
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: '12px',
+                              '& fieldset': {
+                                borderRadius: '12px',
+                              },
+                            },
+                          },
+                          InputProps: {
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          },
                         }
                       }}
                     />
+                  </LocalizationProvider>
 
-                    {/* Capacidad (Solo lectura - se establece automáticamente) */}
-                    <TextField
-                      fullWidth
-                      label="Capacidad"
-                      value={formData.asientosTotales}
-                      InputProps={{ readOnly: true }}
-                      helperText={`Automático: ${formData.tipo === 'nacional' ? 'Nacional (150)' : 'Internacional (250)'}`}
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DatePicker
+                      label="Fecha de Llegada"
+                      value={formData.fechaLlegada ? dayjs(formData.fechaLlegada) : null}
+                      onChange={(newValue: dayjs.Dayjs | null) => {
+                        if (newValue) {
+                          setFormData({ ...formData, fechaLlegada: newValue.format("YYYY-MM-DD") });
+                        } else {
+                          setFormData({ ...formData, fechaLlegada: "" });
+                        }
+                      }}
+                      minDate={formData.fechaSalida ? dayjs(formData.fechaSalida) : dayjs()}
+                      enableAccessibleFieldDOMStructure={false}
+                      slots={{
+                        textField: DatePickerTextField
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          variant: "outlined" as const,
+                          required: true,
+                          placeholder: "Seleccione fecha de llegada",
+                          sx: {
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: '12px',
+                              '& fieldset': {
+                                borderRadius: '12px',
+                              },
+                            },
+                          },
+                          InputProps: {
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          },
+                        }
+                      }}
                     />
-                  </Box>
-                </CardContent>
-              </StyledCard>
+                  </LocalizationProvider>
+                </div>
 
-              {/* Botón de Crear Vuelo */}
-              <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
-                <Button
+                {/* Horas y Duración */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <TimePicker
+                      label="Hora de Salida"
+                      value={formData.horaSalida ? dayjs(`2000-01-01T${formData.horaSalida}`) : null}
+                      onChange={(newValue: dayjs.Dayjs | null) => {
+                        if (newValue) {
+                          setFormData({ ...formData, horaSalida: newValue.format("HH:mm") });
+                        } else {
+                          setFormData({ ...formData, horaSalida: "" });
+                        }
+                      }}
+                      enableAccessibleFieldDOMStructure={false}
+                      slots={{
+                        textField: DatePickerTextField
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          variant: "outlined" as const,
+                          required: true,
+                          placeholder: "Seleccione hora de salida",
+                          sx: {
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: '12px',
+                              '& fieldset': {
+                                borderRadius: '12px',
+                              },
+                            },
+                          },
+                          InputProps: {
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Icon name="Clock" sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          },
+                        }
+                      }}
+                    />
+                  </LocalizationProvider>
+
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <TimePicker
+                      label="Hora de Llegada"
+                      value={formData.horaLlegada ? dayjs(`2000-01-01T${formData.horaLlegada}`) : null}
+                      onChange={(newValue: dayjs.Dayjs | null) => {
+                        if (newValue) {
+                          setFormData({ ...formData, horaLlegada: newValue.format("HH:mm") });
+                        } else {
+                          setFormData({ ...formData, horaLlegada: "" });
+                        }
+                      }}
+                      enableAccessibleFieldDOMStructure={false}
+                      slots={{
+                        textField: DatePickerTextField
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          variant: "outlined" as const,
+                          required: true,
+                          placeholder: "Seleccione hora de llegada",
+                          sx: {
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: '12px',
+                              '& fieldset': {
+                                borderRadius: '12px',
+                              },
+                            },
+                          },
+                          InputProps: {
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Icon name="Clock" sx={{ color: "#64748b" }} />
+                              </InputAdornment>
+                            ),
+                          },
+                        }
+                      }}
+                    />
+                  </LocalizationProvider>
+
+                  <TextField
+                    fullWidth
+                    label="Duración (minutos)"
+                    type="number"
+                    value={formData.duracion}
+                    onChange={handleInputChange('duracion')}
+                    required
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                      },
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Clock" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Sección: Detalles del Vuelo */}
+              <div className={TailwindStyles.formSection}>
+                <h3 className="text-xl font-bold text-green-600 text-center mb-4">
+                  <Icon name="Settings" sx={{ mr: 1, verticalAlign: "middle", color: "#059669" }} />
+                  Detalles del Vuelo
+                </h3>
+
+                <div className={TailwindStyles.formGrid}>
+                  {/* Precio */}
+                  <TextField
+                    fullWidth
+                    label="Precio (COP)"
+                    type="number"
+                    value={formData.costo === 0 ? '' : formData.costo}
+                    onChange={handleInputChange('costo')}
+                    inputProps={{ step: "0.01", min: "0", max: "99999999.99" }}
+                    placeholder="Ingrese el precio"
+                    helperText="Máximo: $99.999.999,99"
+                    required
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Badge" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                      },
+                      '& input[type=number]': {
+                        MozAppearance: 'textfield'
+                      },
+                      '& input[type=number]::-webkit-outer-spin-button': {
+                        WebkitAppearance: 'none',
+                        margin: 0
+                      },
+                      '& input[type=number]::-webkit-inner-spin-button': {
+                        WebkitAppearance: 'none',
+                        margin: 0
+                      }
+                    }}
+                  />
+
+                  {/* Capacidad (Solo lectura) */}
+                  <TextField
+                    fullWidth
+                    label="Capacidad"
+                    value={formData.asientosTotales}
+                    InputProps={{ 
+                      readOnly: true,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Person" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                      },
+                    }}
+                    helperText={`Automático: ${formData.tipo === 'nacional' ? 'Nacional (150)' : 'Internacional (250)'}`}
+                  />
+                </div>
+              </div>
+
+              {/* Botón de Envío */}
+              <div className="flex justify-center pt-4">
+                <button
                   type="submit"
-                  variant="contained"
-                  size="large"
                   disabled={loading}
-                  sx={{
-                    px: 6,
-                    py: 2,
-                    fontSize: "1.1rem",
-                    fontWeight: 600,
-                    borderRadius: "12px",
-                    background: "linear-gradient(45deg, #1976d2 30%, #42a5f5 90%)",
-                    boxShadow: "0 4px 16px rgba(25, 118, 210, 0.3)",
-                    "&:hover": {
-                      background: "linear-gradient(45deg, #1565c0 30%, #1976d2 90%)",
-                      boxShadow: "0 6px 20px rgba(25, 118, 210, 0.4)",
-                    }
-                  }}
+                  className={cn(
+                    "px-8 py-3 bg-gradient-to-r from-green-600 to-green-700",
+                    "hover:from-green-700 hover:to-green-800",
+                    "disabled:from-gray-400 disabled:to-gray-500",
+                    "text-white font-semibold text-lg rounded-xl",
+                    "shadow-lg hover:shadow-xl",
+                    "transform hover:-translate-y-1 transition-all duration-200",
+                    "disabled:transform-none disabled:cursor-not-allowed",
+                    "flex items-center gap-2"
+                  )}
                 >
-                  <Icon name="FlightTakeoff" sx={{ mr: 1 }} />
-                  {loading ? "Creando..." : "Crear Vuelo"}
-                </Button>
-              </Box>
+                  {loading ? (
+                    <>
+                      <div className={cn(TailwindStyles.loadingSpinner, "h-6 w-6")}></div>
+                      Creando...
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="FlightTakeoff" />
+                      Crear Vuelo
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
-          </StyledPaper>
-        </Container>
+          </div>
+        </div>
 
-        {/* Snackbar for notifications */}
-        <Snackbar
-          open={snackbar.open}
-          autoHideDuration={6000}
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-        >
-          <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>
-            {snackbar.message}
-          </Alert>
-        </Snackbar>
-      </GradientBackground>
+        {/* Success Notification */}
+        {showSuccess && (
+          <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center animate-slide-in-right">
+            <Icon name="CheckCircle" sx={{ mr: 1 }} />
+            <span>{errorMessage || "¡Operación exitosa!"}</span>
+            <button 
+              onClick={() => setShowSuccess(false)}
+              className={TailwindStyles.notificationCloseButton}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Error Notification */}
+        {showError && (
+          <div className={TailwindStyles.errorNotification}>
+            <Icon name="Alert" sx={{ mr: 1 }} />
+            <span>{errorMessage}</span>
+            <button 
+              onClick={() => setShowError(false)}
+              className={TailwindStyles.notificationCloseButton}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
     </AdminProfileGuard>
   );
 }
