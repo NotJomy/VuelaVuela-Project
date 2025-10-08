@@ -104,11 +104,12 @@ export default function ManageFlightsPage() {
       return;
     }
     
-    if (!isAdmin && !isRoot) {
-      router.push("/dashboard");
+    // Solo admins tienen acceso (no root)
+    if (!isAdmin) {
+      router.push("/");
       return;
     }
-  }, [user, isAdmin, isRoot, authLoading, router]);
+  }, [user, isAdmin, authLoading, router]);
 
   // Cargar vuelos al iniciar
   useEffect(() => {
@@ -218,7 +219,7 @@ export default function ManageFlightsPage() {
   };
 
   const handleBack = () => {
-    router.push("/dashboard");
+    router.push("/panel-admin");
   };
 
   const getStatusColor = (status: string) => {
@@ -262,7 +263,7 @@ export default function ManageFlightsPage() {
     );
   }
 
-  if (!user || (!isAdmin && !isRoot)) {
+  if (!user || !isAdmin) {
     return null;
   }
 

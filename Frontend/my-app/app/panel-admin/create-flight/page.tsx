@@ -128,11 +128,12 @@ export default function CreateFlightPage() {
       return;
     }
     
-    if (!isAdmin && !isRoot) {
-      router.push("/dashboard");
+    // Solo admins tienen acceso (no root)
+    if (!isAdmin) {
+      router.push("/");
       return;
     }
-  }, [user, isAdmin, isRoot, authLoading, router]);
+  }, [user, isAdmin, authLoading, router]);
 
   // Actualizar capacidad automáticamente cuando cambia el tipo de vuelo
   useEffect(() => {
@@ -244,7 +245,7 @@ export default function CreateFlightPage() {
   };
 
   const handleBack = () => {
-    router.push("/dashboard");
+    router.push("/panel-admin");
   };
 
   if (authLoading) {
@@ -258,7 +259,7 @@ export default function CreateFlightPage() {
     );
   }
 
-  if (!user || (!isAdmin && !isRoot)) {
+  if (!user || !isAdmin) {
     return null;
   }
 

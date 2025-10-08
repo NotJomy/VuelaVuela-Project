@@ -273,7 +273,7 @@ export default function AdminSignup() {
         
         // Redirigir después de mostrar mensaje
         setTimeout(() => {
-          router.push('/dashboard');
+          router.push('/panel-admin');
         }, 2000);
       } else {
         console.error("❌ Error del servidor:", result);
@@ -584,7 +584,7 @@ export default function AdminSignup() {
               <Button
                 fullWidth
                 variant="outlined"
-                onClick={() => router.push('/dashboard')}
+                onClick={() => router.push('/panel-admin')}
                 disabled={isSubmitting}
                 sx={{
                   py: 1.5,

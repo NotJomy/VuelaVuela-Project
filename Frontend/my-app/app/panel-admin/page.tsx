@@ -25,10 +25,22 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (!user) {
       router.push("/password/login");
+      return;
     }
-  }, [user, router]);
+    
+    // Verificar que el usuario sea SOLO admin (no root)
+    if (!isAdmin) {
+      router.push("/"); // Redirigir a home si no es admin
+      return;
+    }
+  }, [user, isAdmin, router]);
 
   if (!user) {
+    return null;
+  }
+
+  // Mostrar pantalla de carga mientras verifica permisos
+  if (!isAdmin) {
     return null;
   }
 
@@ -46,7 +58,7 @@ export default function DashboardPage() {
   };
 
   const handleDashboardClick = () => {
-    router.push('/dashboard');
+    router.push('/panel-admin');
     handleProfileMenuClose();
   };
 
@@ -83,7 +95,8 @@ export default function DashboardPage() {
     },
   ];
 
-  if (isAdmin || isRoot) {
+  // Solo admins pueden ver las opciones de gestión
+  if (isAdmin) {
     dashboardItems.push(
       {
         title: "Usuarios",
@@ -99,7 +112,7 @@ export default function DashboardPage() {
         icon: "FlightTakeoff",
         colorClass: "text-green-700",
         bgClass: "bg-green-100",
-        action: () => router.push("/admin/create-flight"),
+        action: () => router.push("/panel-admin/create-flight"),
       },
       {
         title: "Administrar Vuelos",
@@ -107,7 +120,7 @@ export default function DashboardPage() {
         icon: "Settings",
         colorClass: "text-emerald-700",
         bgClass: "bg-emerald-100",
-        action: () => router.push("/admin/manage-flights"),
+        action: () => router.push("/panel-admin/manage-flights"),
       }
     );
   }
