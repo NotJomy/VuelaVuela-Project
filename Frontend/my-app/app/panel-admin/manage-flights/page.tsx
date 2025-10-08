@@ -5,93 +5,27 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { flightService, Flight } from "../../../src/services/flightService";
 import {
-  Box,
-  Container,
-  Paper,
-  Typography,
   TextField,
-  Button,
-  AppBar,
-  Toolbar,
-  IconButton,
-  Snackbar,
-  Alert,
-  Card,
-  CardContent,
-  Chip,
-  Grid,
   InputAdornment,
-  Divider,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  CircularProgress,
+  Chip,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
-import GradientBackground from "../../../src/components/GradientBackground";
-import FloatingElements from "../../../src/components/FloatingElements";
 import AdminProfileGuard from "../../../src/components/AdminProfileGuard";
-
-// Styled components similares al create-flight
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(4),
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "24px",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.1)",
-  position: "relative",
-  overflow: "visible",
-}));
-
-const StyledCard = styled(Card)(({ theme }) => ({
-  backgroundColor: "rgba(255, 255, 255, 0.9)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "16px",
-  border: "1px solid rgba(226, 232, 240, 0.8)",
-  boxShadow: "0 4px 16px rgba(0, 0, 0, 0.1)",
-  marginBottom: theme.spacing(2),
-  cursor: "pointer",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.15)",
-  },
-}));
-
-const StyledSelectedCard = styled(Card)(({ theme }) => ({
-  backgroundColor: "rgba(25, 118, 210, 0.05)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "16px",
-  border: "2px solid #1976d2",
-  boxShadow: "0 6px 20px rgba(25, 118, 210, 0.2)",
-  marginBottom: theme.spacing(3),
-}));
-
-const StyledAppBar = styled(AppBar)(({ theme }) => ({
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderBottom: "1px solid rgba(226, 232, 240, 0.8)",
-  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
-}));
+import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
 
 export default function ManageFlightsPage() {
   const router = useRouter();
-  const { user, isAdmin, isRoot, loading: authLoading } = useAuth();
-  const [loading, setLoading] = useState(false);
+  const { user, isAdmin, loading: authLoading } = useAuth();
   const [flights, setFlights] = useState<Flight[]>([]);
   const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
   const [searchCode, setSearchCode] = useState("");
+  const [loading, setLoading] = useState(false);
   const [editingPrice, setEditingPrice] = useState(false);
   const [newPrice, setNewPrice] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [snackbar, setSnackbar] = useState({ 
-    open: false, 
-    message: "", 
-    severity: "success" as "success" | "error" 
-  });
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   // Verificar acceso de admin
   useEffect(() => {
@@ -116,6 +50,21 @@ export default function ManageFlightsPage() {
     loadFlights();
   }, []);
 
+  // Auto-hide notifications
+  useEffect(() => {
+    if (showSuccess) {
+      const timer = setTimeout(() => setShowSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [showSuccess]);
+
+  useEffect(() => {
+    if (showError) {
+      const timer = setTimeout(() => setShowError(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [showError]);
+
   const loadFlights = async () => {
     try {
       setLoading(true);
@@ -123,11 +72,8 @@ export default function ManageFlightsPage() {
       setFlights(flightsData);
     } catch (error) {
       console.error("Error al cargar vuelos:", error);
-      setSnackbar({
-        open: true,
-        message: "Error al cargar los vuelos",
-        severity: "error"
-      });
+      setShowError(true);
+      setErrorMessage("Error al cargar los vuelos");
     } finally {
       setLoading(false);
     }
@@ -167,18 +113,12 @@ export default function ManageFlightsPage() {
       setSelectedFlight(updatedFlight);
       setEditingPrice(false);
       
-      setSnackbar({
-        open: true,
-        message: "Precio actualizado exitosamente",
-        severity: "success"
-      });
+      setShowSuccess(true);
+      setErrorMessage("Precio actualizado exitosamente");
     } catch (error) {
       console.error("Error al actualizar precio:", error);
-      setSnackbar({
-        open: true,
-        message: "Error al actualizar el precio",
-        severity: "error"
-      });
+      setShowError(true);
+      setErrorMessage("Error al actualizar el precio");
     } finally {
       setLoading(false);
     }
@@ -201,18 +141,12 @@ export default function ManageFlightsPage() {
       setSelectedFlight(null);
       setDeleteDialogOpen(false);
       
-      setSnackbar({
-        open: true,
-        message: "Vuelo eliminado exitosamente",
-        severity: "success"
-      });
+      setShowSuccess(true);
+      setErrorMessage("Vuelo eliminado exitosamente");
     } catch (error) {
       console.error("Error al eliminar vuelo:", error);
-      setSnackbar({
-        open: true,
-        message: "Error al eliminar el vuelo",
-        severity: "error"
-      });
+      setShowError(true);
+      setErrorMessage("Error al eliminar el vuelo");
     } finally {
       setLoading(false);
     }
@@ -225,15 +159,15 @@ export default function ManageFlightsPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case "disponible":
-        return "success";
+        return "bg-green-100 text-green-800 border-green-300";
       case "cancelado":
-        return "error";
+        return "bg-red-100 text-red-800 border-red-300";
       case "realizado":
-        return "info";
+        return "bg-blue-100 text-blue-800 border-blue-300";
       case "completado":
-        return "default";
+        return "bg-gray-100 text-gray-800 border-gray-300";
       default:
-        return "default";
+        return "bg-gray-100 text-gray-800 border-gray-300";
     }
   };
 
@@ -254,10 +188,10 @@ export default function ManageFlightsPage() {
 
   if (authLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className={TailwindStyles.loadingContainer}>
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Verificando autenticación...</p>
+          <div className={cn(TailwindStyles.loadingSpinner, "h-12 w-12 mx-auto")}></div>
+          <p className="mt-4 text-white">Verificando autenticación...</p>
         </div>
       </div>
     );
@@ -269,389 +203,411 @@ export default function ManageFlightsPage() {
 
   return (
     <AdminProfileGuard>
-      <GradientBackground>
-        <FloatingElements currentPage="login" />
-        
-        {/* Header */}
-        <StyledAppBar position="fixed">
-          <Toolbar>
-            <IconButton
-              edge="start"
-              color="inherit"
-              onClick={handleBack}
-              sx={{ color: "#1976d2", mr: 2 }}
-            >
-              <Icon name="ArrowBack" />
-            </IconButton>
-            
-            <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
-              <Icon name="Settings" sx={{ color: "#1976d2", mr: 1 }} />
-              <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                Sistema VuelaVuela
-              </Typography>
-            </Box>
+      <div 
+        className={cn("mobile-scroll-container")}
+        style={{
+          background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
+          minHeight: "100vh",
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "1rem",
+          position: "relative",
+          overflow: "auto"
+        }}
+      >
+        {/* Main Content Container */}
+        <div className={TailwindStyles.mainContainer}>
+          <div className={cn(TailwindStyles.glassPaper, TailwindStyles.fadeIn)}>
+            {/* Header with Back Button */}
+            <div className="flex items-center gap-4 mb-6">
+              <button
+                onClick={handleBack}
+                className="p-2 hover:bg-green-100 rounded-full transition-colors duration-200"
+              >
+                <Icon name="ArrowBack" sx={{ color: "#059669" }} />
+              </button>
+              <div className="flex-1">
+                <h1 className={TailwindStyles.mainTitle}>
+                  Administrar Vuelos
+                </h1>
+                <p className={TailwindStyles.subtitle}>
+                  Gestión completa de vuelos - Panel administrativo
+                </p>
+              </div>
+            </div>
 
-            <Chip 
-              label="Administrar Vuelos" 
-              sx={{ 
-                backgroundColor: "rgba(25, 118, 210, 0.1)",
-                color: "#1976d2",
-                fontWeight: 500
-              }} 
-            />
-          </Toolbar>
-        </StyledAppBar>
-
-        {/* Main Content */}
-        <Container maxWidth="xl" sx={{ mt: 12, mb: 4 }}>
-          <StyledPaper>
-            <Box sx={{ mb: 4 }}>
-              <Typography variant="h4" sx={{ color: "#1976d2", fontWeight: 700, mb: 1 }}>
-                Administrar Vuelos
-              </Typography>
-              <Typography variant="subtitle1" sx={{ color: "#64748b" }}>
-                Gestión completa de vuelos - Panel administrativo
-              </Typography>
-            </Box>
-
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 4 }}>
+            {/* Content Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Panel de Búsqueda y Lista */}
-              <Box>
+              <div className={TailwindStyles.formSection}>
+                <h3 className="text-xl font-bold text-green-600 mb-4">
+                  <Icon name="Search" sx={{ mr: 1, verticalAlign: "middle", color: "#059669" }} />
+                  Buscar Vuelos
+                </h3>
+
                 {/* Barra de Búsqueda */}
-                <Box sx={{ mb: 3 }}>
-                  <TextField
-                    fullWidth
-                    label="Buscar por código de vuelo"
-                    value={searchCode}
-                    onChange={(e) => setSearchCode(e.target.value)}
-                    placeholder="Ej: VV1234"
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="Search" />
-                        </InputAdornment>
-                      ),
-                    }}
-                    sx={{ mb: 2 }}
-                  />
-                  
-                  <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-                    <Icon name="Flight" sx={{ color: "#1976d2", mr: 1 }} />
-                    <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                      Vuelos Disponibles ({filteredFlights.length})
-                    </Typography>
-                    <Button
-                      onClick={loadFlights}
-                      sx={{ ml: "auto" }}
-                      startIcon={<Icon name="Search" />}
-                    >
-                      Actualizar
-                    </Button>
-                  </Box>
-                </Box>
+                <TextField
+                  fullWidth
+                  label="Buscar por código de vuelo"
+                  value={searchCode}
+                  onChange={(e) => setSearchCode(e.target.value)}
+                  placeholder="Ej: VV1234"
+                  sx={{
+                    mb: 3,
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      '& fieldset': {
+                        borderRadius: '12px',
+                      },
+                    },
+                  }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Icon name="Search" sx={{ color: "#64748b" }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                />
 
                 {/* Lista de Vuelos */}
-                <Box sx={{ maxHeight: "600px", overflow: "auto", pr: 1 }}>
+                <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
                   {loading ? (
-                    <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-                      <CircularProgress />
-                    </Box>
+                    <div className="text-center py-8">
+                      <div className={cn(TailwindStyles.loadingSpinner, "h-8 w-8 mx-auto")}></div>
+                      <p className="mt-2 text-gray-600">Cargando vuelos...</p>
+                    </div>
                   ) : filteredFlights.length === 0 ? (
-                    <Box sx={{ textAlign: "center", p: 4, color: "#64748b" }}>
-                      <Icon name="Flight" sx={{ fontSize: 48, mb: 2 }} />
-                      <Typography variant="h6">
-                        {searchCode ? "No se encontraron vuelos" : "No hay vuelos registrados"}
-                      </Typography>
-                    </Box>
+                    <div className="text-center py-8">
+                      <Icon name="FlightTakeoff" sx={{ fontSize: 48, color: "#cbd5e1", mb: 2 }} />
+                      <p className="text-gray-500">No se encontraron vuelos</p>
+                    </div>
                   ) : (
                     filteredFlights.map((flight) => (
-                      <StyledCard
+                      <div
                         key={flight.idVuelo}
                         onClick={() => handleFlightSelect(flight)}
-                        sx={{
-                          border: selectedFlight?.idVuelo === flight.idVuelo ? "2px solid #1976d2" : "1px solid rgba(226, 232, 240, 0.8)"
-                        }}
+                        className={cn(
+                          "p-4 rounded-xl border-2 cursor-pointer transition-all duration-200",
+                          selectedFlight?.idVuelo === flight.idVuelo
+                            ? "border-green-500 bg-green-50 shadow-md"
+                            : "border-gray-200 bg-white hover:border-green-300 hover:shadow-sm"
+                        )}
                       >
-                        <CardContent>
-                          <Box sx={{ display: "flex", justifyContent: "between", alignItems: "flex-start", mb: 2 }}>
-                            <Box>
-                              <Typography variant="h6" sx={{ fontWeight: 600, color: "#1976d2" }}>
-                                {flight.codigoVuelo || 'Código no disponible'}
-                              </Typography>
-                              <Typography variant="body2" sx={{ color: "#64748b" }}>
-                                {flight.aerolinea || 'Aerolínea no especificada'}
-                              </Typography>
-                            </Box>
-                            <Chip
-                              label={getStatusText(flight.estado || 'disponible')}
-                              color={getStatusColor(flight.estado || 'disponible') as any}
-                              size="small"
-                            />
-                          </Box>
-                          
-                          <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                            <Icon name="FlightTakeoff" sx={{ fontSize: 16, mr: 1, color: "#64748b" }} />
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>
-                              {flight.origen || 'N/A'} → {flight.destino || 'N/A'}
-                            </Typography>
-                          </Box>
-                          
-                          <Box sx={{ display: "flex", justifyContent: "between" }}>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>
-                              {flight.fechaSalida || 'N/A'} - {flight.horaSalida || 'N/A'}
-                            </Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 600, color: "#1976d2" }}>
-                              ${flight.costo || 0}
-                            </Typography>
-                          </Box>
-                        </CardContent>
-                      </StyledCard>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-bold text-green-700 text-lg">
+                            {flight.codigoVuelo}
+                          </span>
+                          <span className={cn("px-2 py-1 text-xs rounded-full border", getStatusColor(flight.estado || ""))}>
+                            {getStatusText(flight.estado || "")}
+                          </span>
+                        </div>
+                        <div className="text-sm text-gray-600 space-y-1">
+                          <div className="flex items-center gap-1">
+                            <Icon name="FlightTakeoff" sx={{ fontSize: 16, color: "#64748b" }} />
+                            <span>{flight.origen}</span>
+                            <Icon name="ArrowRight" sx={{ fontSize: 14, color: "#cbd5e1", mx: 0.5 }} />
+                            <Icon name="FlightLand" sx={{ fontSize: 16, color: "#64748b" }} />
+                            <span>{flight.destino}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Icon name="Badge" sx={{ fontSize: 16, color: "#64748b" }} />
+                            <span className="font-semibold">${flight.costo?.toLocaleString('es-CO')}</span>
+                          </div>
+                        </div>
+                      </div>
                     ))
                   )}
-                </Box>
-              </Box>
+                </div>
+              </div>
 
               {/* Panel de Detalles */}
-              <Box>
+              <div className={TailwindStyles.formSection}>
+                <h3 className="text-xl font-bold text-green-600 mb-4">
+                  <Icon name="Info" sx={{ mr: 1, verticalAlign: "middle", color: "#059669" }} />
+                  Detalles del Vuelo
+                </h3>
+
                 {selectedFlight ? (
-                  <StyledSelectedCard>
-                    <CardContent sx={{ p: 3 }}>
-                      <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
-                        <Icon name="Info" sx={{ color: "#1976d2", mr: 2 }} />
-                        <Typography variant="h6" sx={{ color: "#1976d2", fontWeight: 600 }}>
-                          Detalles del Vuelo
-                        </Typography>
-                      </Box>
+                  <div className="space-y-4">
+                    {/* Información Principal */}
+                    <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-200">
+                      <h4 className="text-2xl font-bold text-green-700 mb-2">
+                        {selectedFlight.codigoVuelo}
+                      </h4>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex items-center gap-2">
+                          <Icon name="Flight" sx={{ fontSize: 18, color: "#059669" }} />
+                          <span className="font-semibold">Tipo:</span>
+                          <Chip 
+                            label={selectedFlight.tipo === "nacional" ? "Nacional" : "Internacional"}
+                            size="small"
+                            sx={{ 
+                              backgroundColor: selectedFlight.tipo === "nacional" ? "#d1fae5" : "#dbeafe",
+                              color: selectedFlight.tipo === "nacional" ? "#065f46" : "#1e40af"
+                            }}
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Icon name="Business" sx={{ fontSize: 18, color: "#059669" }} />
+                          <span className="font-semibold">Aerolínea:</span>
+                          <span>{selectedFlight.aerolinea}</span>
+                        </div>
+                      </div>
+                    </div>
 
-                      <Box sx={{ mb: 3 }}>
-                        <Typography variant="h5" sx={{ fontWeight: 700, color: "#1976d2", mb: 1 }}>
-                          {selectedFlight.codigoVuelo || 'Código no disponible'}
-                        </Typography>
-                        <Typography variant="body1" sx={{ color: "#64748b", mb: 2 }}>
-                          {selectedFlight.aerolinea || 'Aerolínea no especificada'}
-                        </Typography>
-                        <Chip
-                          label={getStatusText(selectedFlight.estado || 'disponible')}
-                          color={getStatusColor(selectedFlight.estado || 'disponible') as any}
-                        />
-                      </Box>
+                    {/* Ruta */}
+                    <div className="bg-white p-4 rounded-xl border border-gray-200">
+                      <h5 className="font-semibold text-gray-700 mb-3">Ruta</h5>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Icon name="FlightTakeoff" sx={{ fontSize: 18, color: "#10b981" }} />
+                          <div className="flex-1">
+                            <p className="text-xs text-gray-500">Origen</p>
+                            <p className="font-semibold">{selectedFlight.origen}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Icon name="FlightLand" sx={{ fontSize: 18, color: "#10b981" }} />
+                          <div className="flex-1">
+                            <p className="text-xs text-gray-500">Destino</p>
+                            <p className="font-semibold">{selectedFlight.destino}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 
-                      <Divider sx={{ mb: 3 }} />
+                    {/* Horarios */}
+                    <div className="bg-white p-4 rounded-xl border border-gray-200">
+                      <h5 className="font-semibold text-gray-700 mb-3">Horarios</h5>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-xs text-gray-500 mb-1">Salida</p>
+                          <div className="flex items-center gap-1">
+                            <Icon name="CalendarToday" sx={{ fontSize: 14, color: "#64748b" }} />
+                            <span className="text-sm">{selectedFlight.fechaSalida}</span>
+                          </div>
+                          <div className="flex items-center gap-1 mt-1">
+                            <Icon name="Clock" sx={{ fontSize: 14, color: "#64748b" }} />
+                            <span className="text-sm">{selectedFlight.horaSalida}</span>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500 mb-1">Llegada</p>
+                          <div className="flex items-center gap-1">
+                            <Icon name="CalendarToday" sx={{ fontSize: 14, color: "#64748b" }} />
+                            <span className="text-sm">{selectedFlight.fechaLlegada}</span>
+                          </div>
+                          <div className="flex items-center gap-1 mt-1">
+                            <Icon name="Clock" sx={{ fontSize: 14, color: "#64748b" }} />
+                            <span className="text-sm">{selectedFlight.horaLlegada}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-3 pt-3 border-t border-gray-200">
+                        <div className="flex items-center gap-2">
+                          <Icon name="Clock" sx={{ fontSize: 16, color: "#64748b" }} />
+                          <span className="text-sm text-gray-600">Duración:</span>
+                          <span className="font-semibold">{selectedFlight.duracion} min</span>
+                        </div>
+                      </div>
+                    </div>
 
-                      {/* Información de Ruta */}
-                      <Box sx={{ mb: 3 }}>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-                          Información de Ruta
-                        </Typography>
-                        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Origen</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.origen || 'N/A'}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Destino</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.destino || 'N/A'}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Fecha Salida</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.fechaSalida || 'N/A'}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Hora Salida</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.horaSalida || 'N/A'}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Fecha Llegada</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.fechaLlegada || 'N/A'}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Hora Llegada</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.horaLlegada || 'N/A'}
-                            </Typography>
-                          </Box>
-                        </Box>
-                      </Box>
-
-                      <Divider sx={{ mb: 3 }} />
-
-                      {/* Información de Capacidad */}
-                      <Box sx={{ mb: 3 }}>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-                          Información de Capacidad
-                        </Typography>
-                        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 2 }}>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Duración</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.duracion || 0} min
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Capacidad</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.asientosTotales || 0}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="body2" sx={{ color: "#64748b" }}>Disponibles</Typography>
-                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                              {selectedFlight.asientosDisponibles || 0}
-                            </Typography>
-                          </Box>
-                        </Box>
-                      </Box>
-
-                      <Divider sx={{ mb: 3 }} />
-
-                      {/* Edición de Precio */}
-                      <Box sx={{ mb: 3 }}>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-                          Precio del Vuelo
-                        </Typography>
-                        {editingPrice ? (
-                          <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
-                            <TextField
-                              label="Nuevo Precio (USD)"
-                              type="number"
-                              value={newPrice}
-                              onChange={(e) => setNewPrice(e.target.value)}
-                              inputProps={{ step: "0.01", min: "0" }}
-                              size="small"
-                              sx={{ flex: 1 }}
-                            />
-                            <Button
-                              variant="contained"
+                    {/* Precio y Capacidad */}
+                    <div className="bg-white p-4 rounded-xl border border-gray-200">
+                      <h5 className="font-semibold text-gray-700 mb-3">Precio y Capacidad</h5>
+                      
+                      {editingPrice ? (
+                        <div className="space-y-3">
+                          <TextField
+                            fullWidth
+                            label="Nuevo Precio (COP)"
+                            type="number"
+                            value={newPrice}
+                            onChange={(e) => setNewPrice(e.target.value)}
+                            inputProps={{ step: "0.01", min: "0" }}
+                            sx={{
+                              '& .MuiOutlinedInput-root': {
+                                borderRadius: '12px',
+                                '& fieldset': {
+                                  borderRadius: '12px',
+                                },
+                              },
+                            }}
+                            InputProps={{
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <Icon name="Badge" sx={{ color: "#64748b" }} />
+                                </InputAdornment>
+                              ),
+                            }}
+                          />
+                          <div className="flex gap-2">
+                            <button
                               onClick={handleSavePrice}
                               disabled={loading}
-                              size="small"
+                              className={cn(
+                                "flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl",
+                                "font-medium transition-all duration-200 shadow-md hover:shadow-lg",
+                                "disabled:opacity-50 disabled:cursor-not-allowed"
+                              )}
                             >
-                              <Icon name="CheckCircle" />
-                            </Button>
-                            <Button
-                              variant="outlined"
+                              <Icon name="CheckCircle" sx={{ fontSize: 18, mr: 0.5 }} />
+                              Guardar
+                            </button>
+                            <button
                               onClick={handleCancelEdit}
-                              size="small"
+                              className="flex-1 px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-medium transition-all duration-200"
                             >
-                              <Icon name="X" />
-                            </Button>
-                          </Box>
-                        ) : (
-                          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                            <Typography variant="h5" sx={{ fontWeight: 700, color: "#1976d2" }}>
-                              ${selectedFlight.costo || 0}
-                            </Typography>
-                            <Button
-                              variant="outlined"
-                              onClick={handleEditPrice}
-                              startIcon={<Icon name="Edit" />}
-                            >
-                              Editar Precio
-                            </Button>
-                          </Box>
-                        )}
-                      </Box>
+                              <Icon name="X" sx={{ fontSize: 18, mr: 0.5 }} />
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Icon name="Badge" sx={{ fontSize: 20, color: "#059669" }} />
+                              <span className="text-sm text-gray-600">Precio:</span>
+                            </div>
+                            <span className="text-2xl font-bold text-green-700">
+                              ${selectedFlight.costo?.toLocaleString('es-CO')}
+                            </span>
+                          </div>
+                          <button
+                            onClick={handleEditPrice}
+                            className={cn(
+                              "w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl",
+                              "font-medium transition-all duration-200 shadow-md hover:shadow-lg"
+                            )}
+                          >
+                            <Icon name="Edit" sx={{ fontSize: 18, mr: 0.5 }} />
+                            Editar Precio
+                          </button>
+                        </div>
+                      )}
 
-                      <Divider sx={{ mb: 3 }} />
+                      <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-600">Asientos Totales:</span>
+                          <span className="font-semibold">{selectedFlight.asientosTotales}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-600">Asientos Disponibles:</span>
+                          <span className="font-semibold text-green-600">{selectedFlight.asientosDisponibles}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-600">Asientos Ocupados:</span>
+                          <span className="font-semibold text-orange-600">
+                            {(selectedFlight.asientosTotales || 0) - (selectedFlight.asientosDisponibles || 0)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
 
-                      {/* Botón de Eliminar */}
-                      <Box sx={{ display: "flex", justifyContent: "center" }}>
-                        <Button
-                          variant="contained"
-                          color="error"
-                          onClick={() => setDeleteDialogOpen(true)}
-                          startIcon={<Icon name="Delete" />}
-                          sx={{
-                            px: 4,
-                            py: 1.5,
-                            fontWeight: 600,
-                            "&:hover": {
-                              backgroundColor: "#d32f2f",
-                            }
-                          }}
-                        >
-                          Eliminar Vuelo
-                        </Button>
-                      </Box>
-                    </CardContent>
-                  </StyledSelectedCard>
+                    {/* Botón Eliminar */}
+                    <button
+                      onClick={() => setDeleteDialogOpen(true)}
+                      className={cn(
+                        "w-full px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl",
+                        "font-semibold transition-all duration-200 shadow-lg hover:shadow-xl",
+                        "flex items-center justify-center gap-2"
+                      )}
+                    >
+                      <Icon name="Delete" sx={{ fontSize: 20 }} />
+                      Eliminar Vuelo
+                    </button>
+                  </div>
                 ) : (
-                  <StyledCard>
-                    <CardContent sx={{ textAlign: "center", py: 8 }}>
-                      <Icon name="Flight" sx={{ fontSize: 64, color: "#e0e0e0", mb: 2 }} />
-                      <Typography variant="h6" sx={{ color: "#64748b", mb: 1 }}>
-                        Selecciona un vuelo
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: "#9e9e9e" }}>
-                        Haz clic en cualquier vuelo de la lista para ver sus detalles
-                      </Typography>
-                    </CardContent>
-                  </StyledCard>
+                  <div className="text-center py-12">
+                    <Icon name="Flight" sx={{ fontSize: 64, color: "#cbd5e1", mb: 2 }} />
+                    <p className="text-gray-500">Selecciona un vuelo para ver los detalles</p>
+                  </div>
                 )}
-              </Box>
-            </Box>
-          </StyledPaper>
-        </Container>
+              </div>
+            </div>
+          </div>
+        </div>
 
-        {/* Dialog de Confirmación de Eliminación */}
-        <Dialog
-          open={deleteDialogOpen}
-          onClose={() => setDeleteDialogOpen(false)}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle sx={{ color: "#d32f2f", fontWeight: 600 }}>
-            <Box sx={{ display: "flex", alignItems: "center" }}>
-              <Icon name="Delete" sx={{ mr: 1 }} />
-              Confirmar Eliminación
-            </Box>
-          </DialogTitle>
-          <DialogContent>
-            <Typography variant="body1" sx={{ mb: 2 }}>
-              ¿Estás seguro de que deseas eliminar el vuelo{" "}
-              <strong>{selectedFlight?.codigoVuelo}</strong>?
-            </Typography>
-            <Typography variant="body2" sx={{ color: "#64748b" }}>
-              Esta acción no se puede deshacer. Toda la información del vuelo se perderá permanentemente.
-            </Typography>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 3 }}>
-            <Button onClick={() => setDeleteDialogOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="contained"
-              color="error"
-              onClick={handleDeleteFlight}
-              disabled={loading}
-              startIcon={loading ? <CircularProgress size={16} /> : <Icon name="Delete" />}
+        {/* Delete Confirmation Dialog */}
+        {deleteDialogOpen && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-scale-in">
+              <div className="text-center mb-6">
+                <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                  <Icon name="Alert" sx={{ fontSize: 32, color: "#dc2626" }} />
+                </div>
+                <h3 className="text-2xl font-bold text-gray-900 mb-2">¿Eliminar Vuelo?</h3>
+                <p className="text-gray-600">
+                  ¿Estás seguro de que deseas eliminar el vuelo <span className="font-bold text-gray-900">{selectedFlight?.codigoVuelo}</span>?
+                </p>
+                <p className="text-sm text-red-600 mt-2">Esta acción no se puede deshacer.</p>
+              </div>
+              
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setDeleteDialogOpen(false)}
+                  className="flex-1 px-4 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-semibold transition-all duration-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleDeleteFlight}
+                  disabled={loading}
+                  className={cn(
+                    "flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl",
+                    "font-semibold transition-all duration-200 shadow-lg hover:shadow-xl",
+                    "disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  )}
+                >
+                  {loading ? (
+                    <>
+                      <div className={cn(TailwindStyles.loadingSpinner, "h-5 w-5")}></div>
+                      Eliminando...
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="Delete" sx={{ fontSize: 20 }} />
+                      Eliminar
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Success Notification */}
+        {showSuccess && (
+          <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center animate-slide-in-right">
+            <Icon name="CheckCircle" sx={{ mr: 1 }} />
+            <span>{errorMessage || "¡Operación exitosa!"}</span>
+            <button 
+              onClick={() => setShowSuccess(false)}
+              className={TailwindStyles.notificationCloseButton}
             >
-              {loading ? "Eliminando..." : "Eliminar"}
-            </Button>
-          </DialogActions>
-        </Dialog>
+              ✕
+            </button>
+          </div>
+        )}
 
-        {/* Snackbar for notifications */}
-        <Snackbar
-          open={snackbar.open}
-          autoHideDuration={6000}
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-        >
-          <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>
-            {snackbar.message}
-          </Alert>
-        </Snackbar>
-      </GradientBackground>
+        {/* Error Notification */}
+        {showError && (
+          <div className={TailwindStyles.errorNotification}>
+            <Icon name="Alert" sx={{ mr: 1 }} />
+            <span>{errorMessage}</span>
+            <button 
+              onClick={() => setShowError(false)}
+              className={TailwindStyles.notificationCloseButton}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
     </AdminProfileGuard>
   );
 }
