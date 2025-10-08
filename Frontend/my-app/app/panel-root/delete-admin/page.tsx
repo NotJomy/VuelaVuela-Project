@@ -237,7 +237,7 @@ function AdminDeleteContent() {
               <Button
                 variant="contained"
                 startIcon={<ArrowBackIcon />}
-                onClick={() => router.push("/panelroot")}
+                onClick={() => router.push("/panel-root")}
                 sx={{
                   borderRadius: "12px",
                   padding: "8px 24px",

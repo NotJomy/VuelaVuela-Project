@@ -449,7 +449,7 @@ export default function Home() {
   // Redirect root users to their panel
   useEffect(() => {
     if (isAuthenticated && user && user.rol === 'root') {
-      router.replace('/panelroot');
+      router.replace('/panel-root');
     }
   }, [isAuthenticated, user, router]);
 

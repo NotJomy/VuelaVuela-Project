@@ -15,9 +15,7 @@ const RootRouteGuard: React.FC<RootRouteGuardProps> = ({ children }) => {
 
   // Routes that root users are allowed to access
   const allowedRootRoutes = [
-    '/panelroot',
-    '/password/admin-signup',
-    '/password/admin-delete',
+    '/panel-root',
     '/password/login'
   ];
 
@@ -42,8 +40,8 @@ const RootRouteGuard: React.FC<RootRouteGuardProps> = ({ children }) => {
       
       if (!isRouteAllowed) {
         console.log('❌ Root user trying to access unauthorized route:', pathname);
-        console.log('🔄 Redirecting to /panelroot');
-        router.replace('/panelroot');
+        console.log('🔄 Redirecting to /panel-root');
+        router.replace('/panel-root');
       } else {
         console.log('✅ Root user accessing allowed route:', pathname);
       }

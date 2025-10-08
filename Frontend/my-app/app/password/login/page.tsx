@@ -173,7 +173,7 @@ export default function LoginPage() {
         
         setTimeout(() => {
           if (response.userType === 'root') {
-            router.push('/panelroot');
+            router.push('/panel-root');
           } else if (response.userType === 'admin') {
             router.push('/panel-admin');
           } else {
