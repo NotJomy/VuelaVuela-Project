@@ -88,6 +88,40 @@ export interface ResetPasswordResponse {
   userType?: string;
 }
 
+// Interfaces para vuelos
+export interface Flight {
+  id: string;
+  airline: string;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  duration: string;
+  price: number;
+  availableSeats: number;
+  class: string;
+  departureDate?: string;
+  arrivalDate?: string;
+}
+
+export interface FlightSearchResponse {
+  searchCriteria: {
+    origin: string;
+    destination: string;
+    departureDate: string;
+    returnDate: string;
+    passengers: string;
+  };
+  outboundFlights: Flight[];
+  returnFlights: Flight[];
+  summary: {
+    outboundCount: number;
+    returnCount: number;
+    hasResults: boolean;
+  };
+}
+
 // Datos para crear cliente
 export interface CreateClientData {
   cedula: number;
@@ -1050,6 +1084,97 @@ class ApiService {
       console.log('✅ Contraseña de admin cambiada');
     } catch (error) {
       console.error('❌ Error cambiando contraseña de admin:', error);
+      throw error;
+    }
+  }
+
+  // ==================== VUELOS ====================
+  
+  async searchFlights(searchParams: {
+    origin: string;
+    destination: string;
+    departureDate: string;
+    returnDate: string;
+    passengers: string;
+  }): Promise<FlightSearchResponse> {
+    try {
+      const queryParams = new URLSearchParams({
+        origin: searchParams.origin,
+        destination: searchParams.destination,
+        departureDate: searchParams.departureDate,
+        returnDate: searchParams.returnDate,
+        passengers: searchParams.passengers
+      });
+
+      const response = await fetch(`${API_BASE_URL}/vuelos/search?${queryParams.toString()}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const responseText = await response.text();
+      console.log('🔍 Búsqueda de vuelos - Respuesta del servidor:', responseText);
+
+      if (!response.ok) {
+        throw createEnhancedError(responseText, response.status);
+      }
+
+      const data = JSON.parse(responseText);
+      console.log('✅ Vuelos encontrados:', data);
+      return data;
+    } catch (error) {
+      console.error('❌ Error buscando vuelos:', error);
+      throw error;
+    }
+  }
+
+  async getAllFlights(): Promise<Flight[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/vuelos`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const responseText = await response.text();
+      console.log('📋 Obtener todos los vuelos - Respuesta del servidor:', responseText);
+
+      if (!response.ok) {
+        throw createEnhancedError(responseText, response.status);
+      }
+
+      const data = JSON.parse(responseText);
+      console.log('✅ Vuelos obtenidos:', data);
+      return data;
+    } catch (error) {
+      console.error('❌ Error obteniendo vuelos:', error);
+      throw error;
+    }
+  }
+
+  async getFlightById(id: string): Promise<Flight> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/vuelos/${id}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const responseText = await response.text();
+      console.log('🔍 Obtener vuelo por ID - Respuesta del servidor:', responseText);
+
+      if (!response.ok) {
+        throw createEnhancedError(responseText, response.status);
+      }
+
+      const data = JSON.parse(responseText);
+      console.log('✅ Vuelo obtenido:', data);
+      return data;
+    } catch (error) {
+      console.error('❌ Error obteniendo vuelo:', error);
       throw error;
     }
   }

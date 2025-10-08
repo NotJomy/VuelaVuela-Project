@@ -33,3 +33,17 @@ export const deleteVuelo = async (id) => {
   const result = await pool.query("DELETE FROM Vuelo WHERE idVuelo=$1 RETURNING *", [id]);
   return result.rows[0];
 };
+
+export const searchVuelos = async (origen, destino, fechaSalida) => {
+  const result = await pool.query(
+    `SELECT * FROM Vuelo 
+     WHERE LOWER(origen) = LOWER($1) 
+     AND LOWER(destino) = LOWER($2) 
+     AND fechaSalida = $3 
+     AND estado = 'activo'
+     AND asientosDisponibles > 0
+     ORDER BY horaSalida ASC`,
+    [origen, destino, fechaSalida]
+  );
+  return result.rows;
+};

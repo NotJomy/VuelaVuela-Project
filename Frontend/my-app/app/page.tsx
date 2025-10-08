@@ -25,6 +25,9 @@ import MenuItem from "@mui/material/MenuItem";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useAuth } from "../src/contexts/AuthContext";
+import Alert from "@mui/material/Alert";
+import Snackbar from "@mui/material/Snackbar";
+import CircularProgress from "@mui/material/CircularProgress";
 
 // Componente de animación de carga
 const SplashScreen = ({ onComplete }: { onComplete: () => void }) => {
@@ -416,15 +419,30 @@ const popularDestinations = [
   }
 ];
 
+interface SearchErrors {
+  origin?: string;
+  destination?: string;
+  departureDate?: string;
+  returnDate?: string;
+}
+
 export default function Home() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [searchData, setSearchData] = useState({
     origin: "",
     destination: "",
     departureDate: "",
     returnDate: "",
     passengers: "1"
+  });
+
+  const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "error" as "error" | "success" | "info" | "warning"
   });
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -453,8 +471,91 @@ export default function Home() {
     }
   }, [isAuthenticated, user, router]);
 
+  const validateSearch = (): boolean => {
+    const errors: SearchErrors = {};
+    let isValid = true;
+
+    // Validar origen
+    if (!searchData.origin || searchData.origin.trim() === "") {
+      errors.origin = "El origen es requerido";
+      isValid = false;
+    }
+
+    // Validar destino
+    if (!searchData.destination || searchData.destination.trim() === "") {
+      errors.destination = "El destino es requerido";
+      isValid = false;
+    }
+
+    // Validar que origen y destino sean diferentes
+    if (searchData.origin && searchData.destination && searchData.origin === searchData.destination) {
+      errors.destination = "El destino debe ser diferente al origen";
+      isValid = false;
+    }
+
+    // Validar fecha de ida
+    if (!searchData.departureDate) {
+      errors.departureDate = "La fecha de ida es requerida";
+      isValid = false;
+    } else {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const departureDate = new Date(searchData.departureDate);
+      
+      if (departureDate < today) {
+        errors.departureDate = "La fecha de ida no puede ser anterior a hoy";
+        isValid = false;
+      }
+    }
+
+    // Validar fecha de regreso
+    if (!searchData.returnDate) {
+      errors.returnDate = "La fecha de regreso es requerida";
+      isValid = false;
+    } else if (searchData.departureDate) {
+      const departureDate = new Date(searchData.departureDate);
+      const returnDate = new Date(searchData.returnDate);
+      
+      if (returnDate < departureDate) {
+        errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de ida";
+        isValid = false;
+      }
+    }
+
+    setSearchErrors(errors);
+    return isValid;
+  };
+
   const handleSearch = () => {
-    console.log("Buscando vuelos:", searchData);
+    // Validar los campos
+    if (!validateSearch()) {
+      setSnackbar({
+        open: true,
+        message: "Por favor completa todos los campos correctamente",
+        severity: "error"
+      });
+      return;
+    }
+
+    // Limpiar errores
+    setSearchErrors({});
+    setSearchLoading(true);
+
+    // Crear query params para la búsqueda
+    const searchParams = new URLSearchParams({
+      origin: searchData.origin,
+      destination: searchData.destination,
+      departureDate: searchData.departureDate,
+      returnDate: searchData.returnDate,
+      passengers: searchData.passengers
+    });
+
+    // Navegar a la página de resultados
+    router.push(`/flights/search?${searchParams.toString()}`);
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar({ ...snackbar, open: false });
   };
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
@@ -926,7 +1027,12 @@ export default function Home() {
               <Autocomplete
                 options={cities}
                 value={searchData.origin}
-                onChange={(_, value) => setSearchData({...searchData, origin: value || ""})}
+                onChange={(_, value) => {
+                  setSearchData({...searchData, origin: value || ""});
+                  if (searchErrors.origin) {
+                    setSearchErrors({...searchErrors, origin: undefined});
+                  }
+                }}
                 sx={{
                   "& .MuiAutocomplete-popupIndicator": {
                     color: "#64748b",
@@ -938,11 +1044,14 @@ export default function Home() {
                     label="Origen"
                     color="primary"
                     placeholder="Seleccionar ciudad"
+                    required
+                    error={!!searchErrors.origin}
+                    helperText={searchErrors.origin}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
                         <InputAdornment position="start">
-                          <Icon name="FlightTakeoff" sx={{ color: "#64748b" }} />
+                          <Icon name="FlightTakeoff" sx={{ color: searchErrors.origin ? "#dc2626" : "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
@@ -955,7 +1064,12 @@ export default function Home() {
               <Autocomplete
                 options={cities}
                 value={searchData.destination}
-                onChange={(_, value) => setSearchData({...searchData, destination: value || ""})}
+                onChange={(_, value) => {
+                  setSearchData({...searchData, destination: value || ""});
+                  if (searchErrors.destination) {
+                    setSearchErrors({...searchErrors, destination: undefined});
+                  }
+                }}
                 sx={{
                   "& .MuiAutocomplete-popupIndicator": {
                     color: "#64748b",
@@ -969,11 +1083,14 @@ export default function Home() {
                     {...params}
                     label="Destino"
                     placeholder="Seleccionar ciudad"
+                    required
+                    error={!!searchErrors.destination}
+                    helperText={searchErrors.destination}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
                         <InputAdornment position="start">
-                          <Icon name="FlightLand" sx={{ color: "#64748b" }} />
+                          <Icon name="FlightLand" sx={{ color: searchErrors.destination ? "#dc2626" : "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
@@ -988,14 +1105,25 @@ export default function Home() {
                 label="Fecha Ida"
                 type="date"
                 value={searchData.departureDate}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchData({...searchData, departureDate: e.target.value})}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  setSearchData({...searchData, departureDate: e.target.value});
+                  if (searchErrors.departureDate) {
+                    setSearchErrors({...searchErrors, departureDate: undefined});
+                  }
+                }}
+                required
+                error={!!searchErrors.departureDate}
+                helperText={searchErrors.departureDate}
                 InputLabelProps={{ shrink: true }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                      <Icon name="CalendarToday" sx={{ color: searchErrors.departureDate ? "#dc2626" : "#64748b" }} />
                     </InputAdornment>
                   ),
+                  inputProps: {
+                    min: new Date().toISOString().split('T')[0]
+                  }
                 }}
               />
             </Grid>
@@ -1006,14 +1134,25 @@ export default function Home() {
                 label="Fecha Regreso"
                 type="date"
                 value={searchData.returnDate}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchData({...searchData, returnDate: e.target.value})}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  setSearchData({...searchData, returnDate: e.target.value});
+                  if (searchErrors.returnDate) {
+                    setSearchErrors({...searchErrors, returnDate: undefined});
+                  }
+                }}
+                required
+                error={!!searchErrors.returnDate}
+                helperText={searchErrors.returnDate}
                 InputLabelProps={{ shrink: true }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
+                      <Icon name="CalendarToday" sx={{ color: searchErrors.returnDate ? "#dc2626" : "#64748b" }} />
                     </InputAdornment>
                   ),
+                  inputProps: {
+                    min: searchData.departureDate || new Date().toISOString().split('T')[0]
+                  }
                 }}
               />
             </Grid>
@@ -1068,11 +1207,12 @@ export default function Home() {
               <SearchButton
                 fullWidth
                 variant="contained"
-                startIcon={<Icon name="Search" />}
+                startIcon={searchLoading ? <CircularProgress size={20} sx={{ color: "#1e40af" }} /> : <Icon name="Search" />}
                 onClick={handleSearch}
+                disabled={searchLoading}
                 sx={{ height: "56px" }}
               >
-                BUSCAR
+                {searchLoading ? "BUSCANDO..." : "BUSCAR"}
               </SearchButton>
             </Grid>
           </Grid>
@@ -1367,6 +1507,23 @@ export default function Home() {
           </Box>
         </Container>
       </Box>
+
+      {/* Snackbar para mensajes */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={6000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }
