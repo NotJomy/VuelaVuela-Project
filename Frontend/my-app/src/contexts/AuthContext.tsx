@@ -38,6 +38,7 @@ interface AuthContextType {
   logout: () => void;
   loading: boolean;
   checkProfileCompletion: () => Promise<boolean>; // Nueva función para verificar perfil
+  refreshUserData: () => Promise<void>; // Nueva función para refrescar datos del usuario
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -365,6 +366,84 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.push('/');
   };
 
+  // Función para refrescar datos del usuario desde el backend
+  const refreshUserData = async () => {
+    if (!user || !token) return;
+    
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      let endpoint = '';
+      
+      // Determinar el endpoint según el rol del usuario
+      if (user.rol === 'admin') {
+        endpoint = '/admins';
+      } else if (user.rol === 'cliente') {
+        endpoint = '/clientes';
+      } else {
+        return; // No refrescar para rol root
+      }
+      
+      const response = await fetch(`${apiUrl}${endpoint}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        let updatedUser: User | null = null;
+        
+        if (user.rol === 'admin') {
+          // Buscar el admin actual por usuario
+          const currentAdmin = data.find((admin: any) => admin.usuario === user.usuario);
+          if (currentAdmin) {
+            updatedUser = {
+              ...user,
+              nombre: currentAdmin.nombre,
+              apellido: currentAdmin.apellido,
+              correo: currentAdmin.correo,
+              cedula: currentAdmin.cedula,
+              imagen: currentAdmin.imagen,
+              pais: currentAdmin.pais,
+              estado: currentAdmin.estado,
+              ciudad: currentAdmin.ciudad,
+              direccionFacturacion: currentAdmin.direccionFacturacion,
+            };
+          }
+        } else if (user.rol === 'cliente') {
+          // Buscar el cliente actual por usuario o id
+          const currentCliente = data.find((cliente: any) => 
+            cliente.usuario === user.usuario || cliente.idcliente === user.idcliente
+          );
+          if (currentCliente) {
+            updatedUser = {
+              ...user,
+              nombre: currentCliente.nombre,
+              apellido: currentCliente.apellido,
+              correo: currentCliente.correo,
+              cedula: currentCliente.cedula,
+              imagen: currentCliente.imagen,
+              pais: currentCliente.pais,
+              estado: currentCliente.estado,
+              ciudad: currentCliente.ciudad,
+              fechaNacimiento: currentCliente.fechaNacimiento,
+              genero: currentCliente.genero,
+              direccionFacturacion: currentCliente.direccionFacturacion,
+            };
+          }
+        }
+        
+        if (updatedUser) {
+          setUser(updatedUser);
+          localStorage.setItem('vuelavuela_user', JSON.stringify(updatedUser));
+        }
+      }
+    } catch (error) {
+      console.error('Error refrescando datos del usuario:', error);
+    }
+  };
+
   // Función para verificar si un administrador requiere completar su perfil
   const checkProfileCompletion = async (): Promise<boolean> => {
     if (!user || user.rol !== 'admin' || !user.idadmin) {
@@ -437,6 +516,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     loading,
     checkProfileCompletion,
+    refreshUserData,
   };
 
   return (

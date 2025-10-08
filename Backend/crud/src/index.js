@@ -17,15 +17,15 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Middleware de logging para debug
-app.use((req, res, next) => {
-  console.log(`📡 ${req.method} ${req.path} - Origin: ${req.get('Origin')} - User-Agent: ${req.get('User-Agent')?.substring(0, 50)}...`);
-  console.log(`🔑 Headers: ${JSON.stringify(req.headers, null, 2)}`);
-  if (req.body && Object.keys(req.body).length > 0) {
-    console.log(`📦 Body: ${JSON.stringify(req.body, null, 2)}`);
-  }
-  next();
-});
+// Middleware de logging para debug (comentado para producción)
+// app.use((req, res, next) => {
+//   console.log(`📡 ${req.method} ${req.path} - Origin: ${req.get('Origin')} - User-Agent: ${req.get('User-Agent')?.substring(0, 50)}...`);
+//   console.log(`🔑 Headers: ${JSON.stringify(req.headers, null, 2)}`);
+//   if (req.body && Object.keys(req.body).length > 0) {
+//     console.log(`📦 Body: ${JSON.stringify(req.body, null, 2)}`);
+//   }
+//   next();
+// });
 
 // Ruta de prueba simple
 app.get("/api/test", (req, res) => {

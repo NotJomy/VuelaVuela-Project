@@ -2,9 +2,6 @@ import pool from "../database.js";
 
 // Verificar si un email ya existe en cualquiera de las tablas (Cliente, Administrador, Root)
 export const checkEmailExists = async (email) => {
-  console.log('🔍 === Verificando email duplicado ===');
-  console.log('📧 Email a verificar:', email);
-  
   // Nota: Los usuarios ROOT típicamente no tienen email, pero verificamos por consistencia
   // Si en el futuro se agrega campo email a Root, esta función ya estará preparada
   
@@ -13,7 +10,6 @@ export const checkEmailExists = async (email) => {
   const clienteResult = await pool.query(clienteQuery, [email]);
   
   if (clienteResult.rows.length > 0) {
-    console.log('❌ Email ya existe en tabla Cliente');
     return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
   }
   
@@ -22,25 +18,20 @@ export const checkEmailExists = async (email) => {
   const adminResult = await pool.query(adminQuery, [email]);
   
   if (adminResult.rows.length > 0) {
-    console.log('❌ Email ya existe en tabla Administrador');
     return { exists: true, table: 'administrador', data: adminResult.rows[0] };
   }
   
-  console.log('✅ Email disponible en todas las tablas');
   return { exists: false, table: null, data: null };
 };
 
 // Verificar si un usuario ya existe en cualquiera de las tres tablas (Cliente, Administrador, Root)
 export const checkUsernameExists = async (username) => {
-  console.log('🔍 === Verificando username duplicado ===');
-  console.log('👤 Username a verificar:', username);
   
   // Buscar en tabla Root PRIMERO (mayor prioridad)
   const rootQuery = `SELECT 'root' as tabla, usuario FROM Root WHERE usuario = $1`;
   const rootResult = await pool.query(rootQuery, [username]);
   
   if (rootResult.rows.length > 0) {
-    console.log('❌ Username ya existe en tabla Root (SUPER ADMINISTRADOR)');
     return { exists: true, table: 'root', data: rootResult.rows[0] };
   }
   
@@ -49,7 +40,6 @@ export const checkUsernameExists = async (username) => {
   const clienteResult = await pool.query(clienteQuery, [username]);
   
   if (clienteResult.rows.length > 0) {
-    console.log('❌ Username ya existe en tabla Cliente');
     return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
   }
   
@@ -58,26 +48,20 @@ export const checkUsernameExists = async (username) => {
   const adminResult = await pool.query(adminQuery, [username]);
   
   if (adminResult.rows.length > 0) {
-    console.log('❌ Username ya existe en tabla Administrador');
     return { exists: true, table: 'administrador', data: adminResult.rows[0] };
   }
   
-  console.log('✅ Username disponible en todas las tablas');
   return { exists: false, table: null, data: null };
 };
 
 // Verificar si una cédula ya existe en cualquiera de las dos tablas
 export const checkCedulaExists = async (cedula, excludeAdminId = null) => {
-  console.log('🔍 === Verificando cédula duplicada ===');
-  console.log('🆔 Cédula a verificar:', cedula);
-  console.log('🚫 Excluir admin ID:', excludeAdminId);
   
   // Buscar en tabla Cliente
   const clienteQuery = `SELECT 'cliente' as tabla, cedula FROM Cliente WHERE cedula = $1`;
   const clienteResult = await pool.query(clienteQuery, [cedula]);
   
   if (clienteResult.rows.length > 0) {
-    console.log('❌ Cédula ya existe en tabla Cliente');
     return { exists: true, table: 'cliente', data: clienteResult.rows[0] };
   }
   
@@ -93,18 +77,14 @@ export const checkCedulaExists = async (cedula, excludeAdminId = null) => {
   const adminResult = await pool.query(adminQuery, adminParams);
   
   if (adminResult.rows.length > 0) {
-    console.log('❌ Cédula ya existe en tabla Administrador');
     return { exists: true, table: 'administrador', data: adminResult.rows[0] };
   }
   
-  console.log('✅ Cédula disponible');
   return { exists: false, table: null, data: null };
 };
 
 // Función integral para verificar todos los campos únicos
 export const validateUniqueFields = async (email, username, cedula, excludeAdminId = null) => {
-  console.log('🛡️ === VALIDACIÓN INTEGRAL DE CAMPOS ÚNICOS ===');
-  console.log('🚫 Excluir admin ID:', excludeAdminId);
   
   const errors = [];
   

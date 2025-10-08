@@ -2,10 +2,6 @@ import pool from "../database.js";
 
 // Crear código de recuperación
 export const createRecoveryCode = async (email, codigo, tipoUsuario) => {
-  console.log('🔐 === MODELO: Creando código de recuperación ===');
-  console.log('📧 Email:', email);
-  console.log('🔢 Código:', codigo);
-  console.log('👤 Tipo usuario:', tipoUsuario);
   
   // Primero eliminar cualquier código previo para este email
   await deleteExpiredCodes(email);
@@ -20,15 +16,11 @@ export const createRecoveryCode = async (email, codigo, tipoUsuario) => {
   `;
   
   const result = await pool.query(query, [email, codigo, tipoUsuario, expiresAt]);
-  console.log('✅ Código de recuperación creado:', result.rows[0]);
   return result.rows[0];
 };
 
 // Verificar código de recuperación
 export const verifyRecoveryCode = async (email, codigo) => {
-  console.log('🔍 === MODELO: Verificando código de recuperación ===');
-  console.log('📧 Email:', email);
-  console.log('🔢 Código:', codigo);
   
   const query = `
     SELECT * FROM CodigosRecuperacion 
@@ -40,17 +32,14 @@ export const verifyRecoveryCode = async (email, codigo) => {
   const result = await pool.query(query, [email, codigo]);
   
   if (result.rows.length > 0) {
-    console.log('✅ Código válido encontrado');
     return result.rows[0];
   } else {
-    console.log('❌ Código inválido o expirado');
     return null;
   }
 };
 
 // Marcar código como usado
 export const markCodeAsUsed = async (id) => {
-  console.log('✅ === MODELO: Marcando código como usado ===');
   const query = `
     UPDATE CodigosRecuperacion 
     SET usado = true, used_at = NOW() 
@@ -64,7 +53,6 @@ export const markCodeAsUsed = async (id) => {
 
 // Eliminar códigos expirados y usados
 export const deleteExpiredCodes = async (email = null) => {
-  console.log('🧹 === MODELO: Limpiando códigos expirados ===');
   
   let query = `
     DELETE FROM CodigosRecuperacion 
@@ -79,21 +67,17 @@ export const deleteExpiredCodes = async (email = null) => {
   }
   
   const result = await pool.query(query, params);
-  console.log(`🗑️ ${result.rowCount} códigos eliminados`);
   return result.rowCount;
 };
 
 // Buscar usuario por email (en ambas tablas)
 export const findUserByEmail = async (email) => {
-  console.log('🔍 === MODELO: Buscando usuario por email ===');
-  console.log('📧 Email:', email);
   
   // Buscar en tabla de clientes
   const clienteQuery = `SELECT 'cliente' as tipo, idCliente as id, nombre, apellido, correo FROM Cliente WHERE correo = $1`;
   const clienteResult = await pool.query(clienteQuery, [email]);
   
   if (clienteResult.rows.length > 0) {
-    console.log('👤 Usuario encontrado en tabla Cliente');
     return clienteResult.rows[0];
   }
   
@@ -102,17 +86,14 @@ export const findUserByEmail = async (email) => {
   const adminResult = await pool.query(adminQuery, [email]);
   
   if (adminResult.rows.length > 0) {
-    console.log('👨‍💼 Usuario encontrado en tabla Administrador');
     return adminResult.rows[0];
   }
   
-  console.log('❌ Usuario no encontrado');
   return null;
 };
 
 // Actualizar contraseña del cliente
 export const updateClientPassword = async (email, hashedPassword) => {
-  console.log('🔐 === MODELO: Actualizando contraseña de cliente ===');
   
   const query = `
     UPDATE Cliente 
@@ -127,7 +108,6 @@ export const updateClientPassword = async (email, hashedPassword) => {
 
 // Actualizar contraseña del administrador
 export const updateAdminPassword = async (email, hashedPassword) => {
-  console.log('🔐 === MODELO: Actualizando contraseña de administrador ===');
   
   const query = `
     UPDATE Administrador 
@@ -160,7 +140,6 @@ export const createRecoveryCodesTable = async () => {
   
   try {
     await pool.query(query);
-    console.log('✅ Tabla CodigosRecuperacion creada/verificada correctamente');
   } catch (error) {
     console.error('❌ Error creando tabla CodigosRecuperacion:', error);
     throw error;

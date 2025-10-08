@@ -19,7 +19,7 @@ import { Icon } from "../../src/components";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, isCliente, isAdmin, isRoot, logout } = useAuth();
+  const { user, isCliente, isAdmin, isRoot, logout, refreshUserData } = useAuth();
   const [profileMenuAnchor, setProfileMenuAnchor] = React.useState<null | HTMLElement>(null);
 
   React.useEffect(() => {
@@ -34,6 +34,39 @@ export default function DashboardPage() {
       return;
     }
   }, [user, isAdmin, router]);
+
+  // Efecto para refrescar datos del usuario cuando se enfoca la ventana
+  React.useEffect(() => {
+    const handleFocus = () => {
+      if (user && refreshUserData) {
+        refreshUserData();
+      }
+    };
+
+    const handleStorageChange = () => {
+      if (user && refreshUserData) {
+        refreshUserData();
+      }
+    };
+
+    // Refrescar cuando la ventana se enfoca (usuario vuelve de otra pestaña)
+    window.addEventListener('focus', handleFocus);
+    
+    // Refrescar cuando cambia el localStorage (datos actualizados)
+    window.addEventListener('storage', handleStorageChange);
+    
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [user, refreshUserData]);
+
+  // Refrescar datos cuando se monte el componente
+  React.useEffect(() => {
+    if (user && refreshUserData) {
+      refreshUserData();
+    }
+  }, [refreshUserData]);
 
   if (!user) {
     return null;
@@ -141,7 +174,10 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center">
                     <Avatar
-                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+                      src={user.imagen && user.imagen !== 'null' && typeof user.imagen === 'string' ? 
+                        (user.imagen.startsWith('data:image') ? user.imagen : `data:image/jpeg;base64,${user.imagen}`) 
+                        : undefined
+                      }
                       className="w-16 h-16 mr-6 border-4 border-emerald-200"
                     >
                       <Icon name="User" className="text-3xl" />
@@ -198,7 +234,10 @@ export default function DashboardPage() {
                 <Box sx={{ p: 2.5, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
                     <Avatar 
-                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+                      src={user.imagen && user.imagen !== 'null' && typeof user.imagen === 'string' ? 
+                        (user.imagen.startsWith('data:image') ? user.imagen : `data:image/jpeg;base64,${user.imagen}`) 
+                        : undefined
+                      }
                       sx={{ 
                         bgcolor: isRoot ? "#dc2626" : isAdmin ? "#7c3aed" : "#10b981", 
                         width: 56, 

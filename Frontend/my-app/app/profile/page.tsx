@@ -243,15 +243,17 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
   const [passwordValidationErrors, setPasswordValidationErrors] = useState<string[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Función para cargar datos completos del usuario desde la API
   const loadUserData = async () => {
-    if (!user) {
-      router.push("/password/login");
+    if (!user || hasLoaded) {
+      if (!user) router.push("/password/login");
       return;
     }
 
     setLoading(true);
+    setHasLoaded(true);
     try {
       // Cargar datos completos del usuario desde la API en lugar del contexto
       let userId: number;
@@ -269,8 +271,6 @@ export default function ProfilePage() {
         setLoading(false);
         return;
       }
-
-      console.log('🔍 Cargando datos completos del usuario desde:', apiEndpoint);
       
       const response = await fetch(apiEndpoint, {
         headers: {
@@ -281,9 +281,6 @@ export default function ProfilePage() {
 
       if (response.ok) {
         const completeUserData = await response.json();
-        console.log('✅ Datos completos del usuario cargados:', completeUserData);
-        console.log('🏠 Dirección de facturación específica:', completeUserData.direccionFacturacion || completeUserData.direccionfacturacion);
-        console.log('📋 Todos los campos del usuario:', Object.keys(completeUserData));
         
         // Procesar imagen si está en formato Buffer
         if (completeUserData.imagen && Array.isArray(completeUserData.imagen?.data)) {
@@ -296,7 +293,6 @@ export default function ProfilePage() {
         // Normalizar el campo de dirección de facturación (PostgreSQL puede devolver nombres en minúsculas)
         if (!completeUserData.direccionFacturacion && completeUserData.direccionfacturacion) {
           completeUserData.direccionFacturacion = completeUserData.direccionfacturacion;
-          console.log('📝 Normalizando direccionFacturacion desde direccionfacturacion');
         }
         
         // Normalizar otros campos que podrían tener problemas de case
@@ -311,19 +307,16 @@ export default function ProfilePage() {
           const camelField = fieldMappings[lowerField];
           if (!completeUserData[camelField] && completeUserData[lowerField]) {
             completeUserData[camelField] = completeUserData[lowerField];
-            console.log(`📝 Normalizando ${camelField} desde ${lowerField}`);
           }
         });
         
-        console.log('📦 Datos finales normalizados:', completeUserData);
         setUserData(completeUserData as UserData);
       } else {
-        console.warn('⚠️ No se pudieron cargar datos completos, usando datos del contexto');
         // Fallback: usar los datos del contexto de autenticación
         setUserData(user as UserData);
       }
     } catch (error) {
-      console.error('❌ Error cargando datos del usuario:', error);
+      console.error('Error cargando datos del usuario:', error);
       // Fallback: usar los datos del contexto de autenticación
       setUserData(user as UserData);
     } finally {
@@ -333,7 +326,8 @@ export default function ProfilePage() {
 
   useEffect(() => {
     loadUserData();
-  }, [user, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleEditToggle = () => {
     if (editMode) {
@@ -400,12 +394,20 @@ export default function ProfilePage() {
       
       // Manejar imagen solo si hay una nueva imagen seleccionada
       if (imageFile) {
+        // Convertir el archivo a base64 CON el prefijo data:image/...;base64,
+        // porque el servicio API lo espera así para convertirlo a Blob
         const reader = new FileReader();
-        const imageBase64 = await new Promise((resolve) => {
-          reader.onload = () => resolve(reader.result as string);
+        const imageBase64String = await new Promise<string>((resolve, reject) => {
+          reader.onload = () => {
+            const result = reader.result as string;
+            // Mantener el formato completo con prefijo para que el servicio API lo procese
+            resolve(result);
+          };
+          reader.onerror = reject;
           reader.readAsDataURL(imageFile);
         });
-        updateData.imagen = imageBase64;
+        updateData.imagen = imageBase64String;
+        console.log('📸 Imagen preparada para envío');
       }
 
       // Validaciones adicionales antes de enviar
@@ -434,24 +436,16 @@ export default function ProfilePage() {
         Object.entries(updateData).filter(([key, value]) => {
           // Filtrar valores vacíos pero mantener valores válidos como 0 o false
           if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
-            console.log(`🚫 Removiendo campo ${key} (undefined/null/empty):`, value);
             return false;
           }
-          console.log(`✅ Manteniendo campo ${key}:`, value, typeof value);
           return true;
         })
       );
-
-      console.log('📤 Datos originales editedData:', editedData);
-      console.log('📤 Datos con imagen updateData:', updateData);
-      console.log('📤 Enviando datos de actualización (limpio):', cleanedUpdateData);
-      console.log('📤 Número de campos a actualizar:', Object.keys(cleanedUpdateData).length);
 
       // Call appropriate API based on user type
       let updatedUser;
       if (user?.rol === 'cliente') {
         const userId = Number(user.id || user.idcliente);
-        console.log('🔍 Usando ID de usuario para updateCliente:', userId, typeof userId);
         
         if (!userId || isNaN(userId)) {
           setShowError(true);
@@ -463,7 +457,6 @@ export default function ProfilePage() {
         updatedUser = await apiService.updateCliente(userId, cleanedUpdateData);
       } else if (user?.rol === 'admin') {
         const userId = Number(user.id || user.idadmin);
-        console.log('🔍 Usando ID de usuario para updateAdmin:', userId, typeof userId);
         
         if (!userId || isNaN(userId)) {
           setShowError(true);
@@ -476,7 +469,21 @@ export default function ProfilePage() {
       }
 
       if (updatedUser) {
-        setUserData(updatedUser as UserData);
+        // Asegurarse de que todos los campos tengan valores por defecto
+        const normalizedUser = {
+          ...updatedUser,
+          nombre: updatedUser.nombre || "",
+          apellido: updatedUser.apellido || "",
+          cedula: updatedUser.cedula || "",
+          usuario: updatedUser.usuario || "",
+          correo: updatedUser.correo || "",
+          fechaNacimiento: updatedUser.fechaNacimiento || "",
+          genero: updatedUser.genero || "",
+          direccionFacturacion: updatedUser.direccionFacturacion || (updatedUser as any).direccionfacturacion || "",
+          pais: updatedUser.pais || "",
+          imagen: updatedUser.imagen || userData.imagen, // Mantener la imagen actualizada
+        };
+        setUserData(normalizedUser as UserData);
       }
       setEditMode(false);
       setEditedData({});
@@ -844,7 +851,7 @@ export default function ProfilePage() {
                     <ReadOnlyField
                       fullWidth
                       label="Nombre"
-                      value={userData.nombre}
+                      value={userData.nombre || ""}
                       InputProps={{ readOnly: true }}
                     />
                   )}
@@ -863,7 +870,7 @@ export default function ProfilePage() {
                     <ReadOnlyField
                       fullWidth
                       label="Apellido"
-                      value={userData.apellido}
+                      value={userData.apellido || ""}
                       InputProps={{ readOnly: true }}
                     />
                   )}
@@ -874,7 +881,7 @@ export default function ProfilePage() {
                   <ReadOnlyField
                     fullWidth
                     label="Cédula"
-                    value={userData.cedula}
+                    value={userData.cedula || ""}
                     InputProps={{ readOnly: true }}
                   />
                 </Box>
@@ -882,7 +889,7 @@ export default function ProfilePage() {
                   <ReadOnlyField
                     fullWidth
                     label="Usuario"
-                    value={userData.usuario}
+                    value={userData.usuario || ""}
                     InputProps={{ readOnly: true }}
                   />
                 </Box>
@@ -890,7 +897,7 @@ export default function ProfilePage() {
                   <ReadOnlyField
                     fullWidth
                     label="Correo Electrónico"
-                    value={userData.correo}
+                    value={userData.correo || ""}
                     InputProps={{ readOnly: true }}
                   />
                 </Box>
@@ -898,7 +905,7 @@ export default function ProfilePage() {
                   <ReadOnlyField
                     fullWidth
                     label="Fecha de Nacimiento"
-                    value={userData.fechaNacimiento}
+                    value={userData.fechaNacimiento || ""}
                     InputProps={{ readOnly: true }}
                   />
                 </Box>
@@ -906,7 +913,7 @@ export default function ProfilePage() {
                   <ReadOnlyField
                     fullWidth
                     label="Género"
-                    value={userData.genero}
+                    value={userData.genero || ""}
                     InputProps={{ readOnly: true }}
                   />
                 </Box>
@@ -948,7 +955,7 @@ export default function ProfilePage() {
                   <ReadOnlyField
                     fullWidth
                     label="País"
-                    value={userData.pais}
+                    value={userData.pais || ""}
                     InputProps={{ readOnly: true }}
                   />
                 </Box>
@@ -957,7 +964,7 @@ export default function ProfilePage() {
                     <ReadOnlyField
                       fullWidth
                       label="Estado"
-                      value={userData.estado}
+                      value={userData.estado || ""}
                       InputProps={{ readOnly: true }}
                     />
                   </Box>
@@ -967,7 +974,7 @@ export default function ProfilePage() {
                     <ReadOnlyField
                       fullWidth
                       label="Ciudad"
-                      value={userData.ciudad}
+                      value={userData.ciudad || ""}
                       InputProps={{ readOnly: true }}
                     />
                   </Box>

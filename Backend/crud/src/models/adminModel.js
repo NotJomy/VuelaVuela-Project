@@ -31,7 +31,6 @@ export const createAdmin = async (admin) => {
       END $$;
     `);
   } catch (error) {
-    console.log('Columna requiere_completar_perfil ya existe o error al agregar:', error.message);
   }
 
   const query = `INSERT INTO Administrador (
@@ -68,25 +67,20 @@ export const getAllAdmins = async () => {
 // Verificar si un admin requiere completar su perfil
 export const requiresProfileCompletion = async (idadmin) => {
   try {
-    console.log("🔍 AdminModel: Verificando perfil para idadmin:", idadmin);
     const result = await pool.query(
       "SELECT requiere_completar_perfil FROM Administrador WHERE idadmin = $1",
       [idadmin]
     );
     
-    console.log("📊 AdminModel: Resultado de la consulta:", result.rows);
     
     if (result.rows.length === 0) {
-      console.log("❌ AdminModel: No se encontró administrador con ID:", idadmin);
       return false;
     }
     
     const requiresCompletion = result.rows[0].requiere_completar_perfil === true;
-    console.log("✅ AdminModel: ¿Requiere completar perfil?", requiresCompletion);
     return requiresCompletion;
   } catch (error) {
     // Si la columna no existe, asumir que no requiere completar perfil
-    console.log('Error verificando perfil incompleto, asumiendo completo:', error.message);
     return false;
   }
 };
@@ -133,57 +127,23 @@ export const completeAdminProfile = async (idadmin, profileData) => {
 
 // Obtener por ID
 export const getAdminById = async (id) => {
-  console.log("🔍 === MODELO: getAdminById iniciado ===");
-  console.log("🆔 Buscando admin con ID:", id);
-  
   const result = await pool.query("SELECT * FROM Administrador WHERE idadmin = $1", [id]);
-  
-  if (result.rows[0]) {
-    console.log("✅ Admin encontrado:");
-    console.log("📋 Campos disponibles:", Object.keys(result.rows[0]));
-    console.log("🏠 Dirección de facturación:", result.rows[0].direccionFacturacion || result.rows[0].direccionfacturacion);
-    console.log("📦 Objeto completo:", result.rows[0]);
-  } else {
-    console.log("❌ Admin no encontrado con ID:", id);
-  }
-  
   return result.rows[0];
 };
 
 // Obtener admin por usuario (para autenticación)
 export const getAdminByUsuario = async (usuario) => {
-  console.log("🔍 === MODELO: getAdminByUsuario ===");
-  console.log("👤 Usuario buscado:", usuario);
-  
   try {
     const result = await pool.query("SELECT * FROM Administrador WHERE usuario = $1", [usuario]);
-    
-    console.log(`📊 Resultados de la consulta: ${result.rows.length} fila(s) encontrada(s)`);
-    
-    if (result.rows.length > 0) {
-      const user = result.rows[0];
-      console.log("✅ Admin encontrado:");
-      console.log("   - ID:", user.idadmin);
-      console.log("   - Usuario:", user.usuario);
-      console.log("   - Hash contraseña:", user.contrasena ? user.contrasena.substring(0, 10) + '...' : 'NULL');
-      return user;
-    } else {
-      console.log("❌ Admin no encontrado en la base de datos");
-      console.log("🔍 Verifica que el usuario exista en la tabla Administrador");
-      return null;
-    }
+    return result.rows.length > 0 ? result.rows[0] : null;
   } catch (error) {
-    console.error("💥 Error en consulta getAdminByUsuario:", error);
+    console.error("Error en consulta getAdminByUsuario:", error);
     throw error;
   }
 };
 
 // Actualizar admin (parcial - solo campos proporcionados)
 export const updateAdmin = async (id, admin) => {
-  console.log("🔄 === MODELO: updateAdmin iniciado ===");
-  console.log("🆔 ID del admin:", id);
-  console.log("📦 Datos recibidos para actualizar:", admin);
-
   // Construir dinámicamente la query solo con los campos proporcionados
   const fields = [];
   const values = [];
@@ -211,14 +171,10 @@ export const updateAdmin = async (id, admin) => {
       fields.push(`${dbColumn}=$${paramIndex}`);
       values.push(admin[key]);
       paramIndex++;
-      console.log(`✅ Campo ${key} será actualizado:`, admin[key]);
-    } else {
-      console.log(`⚠️ Campo ${key} omitido (no proporcionado)`);
     }
   }
 
   if (fields.length === 0) {
-    console.log("❌ No hay campos para actualizar");
     throw new Error("No hay campos para actualizar");
   }
 
@@ -226,18 +182,12 @@ export const updateAdmin = async (id, admin) => {
   values.push(id);
   
   const query = `UPDATE Administrador SET ${fields.join(', ')} WHERE idadmin=$${paramIndex} RETURNING *`;
-  
-  console.log("🔍 Query construida:", query);
-  console.log("🔍 Valores:", values);
-
   const result = await pool.query(query, values);
 
   if (result.rows.length === 0) {
-    console.log("❌ Admin no encontrado para actualizar");
     return null;
   }
 
-  console.log("✅ Admin actualizado exitosamente");
   return result.rows[0];
 };
 

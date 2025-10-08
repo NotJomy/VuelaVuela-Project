@@ -24,8 +24,8 @@ router.get("/", verifyToken, requireAdminOrRoot, getAdmins);
 // Obtener uno - ROOT y ADMIN
 router.get("/:id", verifyToken, requireAdminOrRoot, getAdminById);
 
-// Actualizar - SOLO ROOT (por seguridad)
-router.put("/:id", upload.single("imagen"), verifyToken, requireRoot, updateAdmin);
+// Actualizar - ROOT puede actualizar cualquier admin, ADMIN solo puede actualizar su propio perfil
+router.put("/:id", upload.single("imagen"), verifyToken, requireAdminOrRoot, updateAdmin);
 
 // Eliminar - SOLO ROOT
 router.delete("/:id", verifyToken, requireRoot, deleteAdmin);

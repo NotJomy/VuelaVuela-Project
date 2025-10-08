@@ -9,29 +9,24 @@ const convertImageToBase64 = (imageData) => {
   try {
     // Si ya es un string (base64), devolverlo
     if (typeof imageData === 'string') {
-      console.log('🖼️ Imagen ya es string, usando tal como está');
       return imageData;
     }
     
     // Si es un Buffer, convertir a base64
     if (Buffer.isBuffer(imageData)) {
-      console.log('🖼️ Imagen es Buffer, convirtiendo a base64');
       return imageData.toString('base64');
     }
     
     // Si es un array de bytes (como puede venir de PostgreSQL bytea)
     if (Array.isArray(imageData)) {
-      console.log('🖼️ Imagen es Array, convirtiendo a Buffer y luego base64');
       return Buffer.from(imageData).toString('base64');
     }
     
     // Si es un objeto con data (como puede venir de PostgreSQL)
     if (imageData && imageData.data && Array.isArray(imageData.data)) {
-      console.log('🖼️ Imagen tiene propiedad data, convirtiendo a base64');
       return Buffer.from(imageData.data).toString('base64');
     }
     
-    console.log('🖼️ Formato de imagen no reconocido:', typeof imageData, imageData);
     return null;
   } catch (error) {
     console.error('❌ Error convirtiendo imagen a base64:', error);
@@ -42,9 +37,6 @@ const convertImageToBase64 = (imageData) => {
 // Crear administrador
 export const createAdmin = async (req, res) => {
   try {
-    console.log("📥 === CONTROLADOR: createAdmin iniciado ===");
-    console.log("📥 req.body:", JSON.stringify(req.body, null, 2));
-
     const password =
       req.body.contrasena ||
       req.body.contraseña ||
@@ -65,8 +57,6 @@ export const createAdmin = async (req, res) => {
     }
 
     // VALIDACIÓN DE CAMPOS ÚNICOS (email, username) - No validamos cédula porque será auto-generada
-    console.log("🛡️ === VALIDANDO CAMPOS ÚNICOS PARA ADMIN ===");
-    
     // Generar cédula temporal única
     const cedulaTemp = Date.now(); // Usar timestamp como cédula temporal
     
@@ -77,7 +67,6 @@ export const createAdmin = async (req, res) => {
     );
 
     if (!validation.isValid) {
-      console.error("❌ Error de validación para admin:", validation.errors);
       return res.status(400).json({
         error: "Datos duplicados encontrados",
         message: "El usuario o correo ya están registrados en el sistema",
@@ -85,13 +74,9 @@ export const createAdmin = async (req, res) => {
       });
     }
 
-    console.log("✅ Todos los campos únicos son válidos para admin");
-
     // Encriptar la contraseña antes de guardarla
-    console.log("🔐 Encriptando contraseña de administrador...");
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
-    console.log("✅ Contraseña de administrador encriptada correctamente");
 
     // Generar datos plantilla para campos NOT NULL
     const adminData = {
@@ -111,13 +96,10 @@ export const createAdmin = async (req, res) => {
       requiere_completar_perfil: true, // Flag para identificar perfiles incompletos
     };
 
-    console.log("📦 Datos finales para crear admin con plantilla:", JSON.stringify(adminData, null, 2));
-
     const nuevoAdmin = await AdminModel.createAdmin(adminData);
     
     // Convertir imagen a base64 usando función helper para la respuesta
     nuevoAdmin.imagen = convertImageToBase64(nuevoAdmin.imagen);
-    console.log('🖼️ Imagen procesada para respuesta de registro de admin:', nuevoAdmin.imagen ? 'Sí tiene imagen' : 'No tiene imagen');
     
     // No devolver datos sensibles en la respuesta
     const respuesta = {
@@ -138,19 +120,15 @@ export const createAdmin = async (req, res) => {
 // Verificar si un admin requiere completar su perfil
 export const checkProfileCompletion = async (req, res) => {
   try {
-    console.log("📥 === CONTROLADOR: checkProfileCompletion iniciado ===");
     const { id } = req.params; // Cambiar de idadmin a id
     const idadmin = id; // Asignar para mantener consistencia
-    console.log("📥 ID del admin a verificar:", idadmin);
     
     if (!idadmin || idadmin === 'undefined' || idadmin === 'null') {
       console.error("❌ No se proporcionó ID de administrador válido:", idadmin);
       return res.status(400).json({ error: "ID de administrador requerido" });
     }
 
-    console.log("🔍 Verificando si el admin requiere completar perfil...");
     const requiresCompletion = await AdminModel.requiresProfileCompletion(idadmin);
-    console.log("📊 Resultado de verificación:", requiresCompletion);
     
     const response = {
       requiere_completar_perfil: requiresCompletion,
@@ -159,7 +137,6 @@ export const checkProfileCompletion = async (req, res) => {
         "Perfil completo"
     };
     
-    console.log("📤 Enviando respuesta:", response);
     res.json(response);
   } catch (error) {
     console.error("❌ Error verificando completitud del perfil:", error);
@@ -170,19 +147,10 @@ export const checkProfileCompletion = async (req, res) => {
 // Completar perfil del administrador (primera vez)
 export const completeProfile = async (req, res) => {
   try {
-    console.log("📥 === CONTROLADOR: completeProfile iniciado ===");
-    console.log("📥 req.params:", req.params);
-    console.log("📥 req.body:", JSON.stringify(req.body, null, 2));
 
     const { id } = req.params; // Cambiar de idadmin a id para coincidir con la ruta
     const idadmin = id; // Asignar a idadmin para mantener el resto del código
     
-    console.log("🔍 id extraído de params:", id);
-    console.log("🔍 idadmin asignado:", idadmin);
-    console.log("🔍 tipo de idadmin:", typeof idadmin);
-    console.log("🔍 validación !idadmin:", !idadmin);
-    console.log("🔍 validación idadmin === 'undefined':", idadmin === 'undefined');
-    console.log("🔍 validación idadmin === 'null':", idadmin === 'null');
     
     if (!idadmin || idadmin === 'undefined' || idadmin === 'null') {
       console.error("❌ Validación falló para idadmin:", idadmin);
@@ -237,7 +205,6 @@ export const completeProfile = async (req, res) => {
     if (nuevaContrasena && nuevaContrasena.trim() !== '') {
       const saltRounds = 10;
       hashedPassword = await bcrypt.hash(nuevaContrasena.trim(), saltRounds);
-      console.log("✅ Nueva contraseña encriptada");
     }
 
     // Procesar imagen si se proporciona
@@ -263,7 +230,6 @@ export const completeProfile = async (req, res) => {
       imagen
     };
 
-    console.log("📦 Datos finales para completar perfil:", JSON.stringify({...profileData, contrasena: hashedPassword ? '[ENCRYPTED]' : null}, null, 2));
 
     const adminActualizado = await AdminModel.completeAdminProfile(idadmin, profileData);
     
@@ -308,20 +274,37 @@ export const getAdminById = async (req, res) => {
 // Actualizar
 export const updateAdmin = async (req, res) => {
   try {
-    let imagen = null;
+    const adminIdToUpdate = parseInt(req.params.id);
+    
+    // Validación de seguridad: si el usuario es admin (no root), solo puede editar su propio perfil
+    if (req.user.rol === 'admin') {
+      const currentAdminId = parseInt(req.user.id);
+      if (currentAdminId !== adminIdToUpdate) {
+        return res.status(403).json({ 
+          error: "Los administradores solo pueden editar su propio perfil" 
+        });
+      }
+    }
+    
+    const updateData = { ...req.body };
+
+    // Solo agregar imagen si hay un archivo en la petición
     if (req.file) {
       if (req.file.size > 5 * 1024 * 1024) {
         return res.status(400).json({ error: "La imagen no puede superar los 5MB" });
       }
-      imagen = req.file.buffer;
+      updateData.imagen = req.file.buffer;
     }
 
-    const admin = await AdminModel.updateAdmin(req.params.id, {
-      ...req.body,
-      imagen: imagen ?? null,
-    });
+    const admin = await AdminModel.updateAdmin(adminIdToUpdate, updateData);
 
     if (!admin) return res.status(404).json({ message: "Admin no encontrado" });
+    
+    // Convertir imagen a base64 para la respuesta
+    if (admin.imagen) {
+      admin.imagen = convertImageToBase64(admin.imagen);
+    }
+    
     res.json(admin);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -342,9 +325,20 @@ export const deleteAdmin = async (req, res) => {
 // Cambiar contraseña
 export const changeAdminPassword = async (req, res) => {
   try {
-    console.log("🔐 === CONTROLADOR: changeAdminPassword iniciado ===");
     const { id } = req.params;
     const { contrasena } = req.body;
+    
+    const adminIdToUpdate = parseInt(id);
+
+    // Validación de seguridad: si el usuario es admin (no root), solo puede cambiar su propia contraseña
+    if (req.user.rol === 'admin') {
+      const currentAdminId = parseInt(req.user.id);
+      if (currentAdminId !== adminIdToUpdate) {
+        return res.status(403).json({ 
+          error: "Los administradores solo pueden cambiar su propia contraseña" 
+        });
+      }
+    }
 
     if (!contrasena) {
       return res.status(400).json({ error: "Nueva contraseña es requerida" });
@@ -354,16 +348,15 @@ export const changeAdminPassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(contrasena, 12);
     
     // Actualizar solo la contraseña
-    const admin = await AdminModel.updateAdminPassword(id, hashedPassword);
+    const admin = await AdminModel.updateAdminPassword(adminIdToUpdate, hashedPassword);
     
     if (!admin) {
       return res.status(404).json({ error: "Admin no encontrado" });
     }
 
-    console.log("✅ Contraseña actualizada exitosamente para admin:", id);
     res.json({ message: "Contraseña actualizada exitosamente" });
   } catch (error) {
-    console.error("❌ Error cambiando contraseña de admin:", error);
+    console.error("Error cambiando contraseña de admin:", error);
     res.status(500).json({ error: error.message });
   }
 };
