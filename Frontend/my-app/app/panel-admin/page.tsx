@@ -19,21 +19,32 @@ import { Icon } from "../../src/components";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, isCliente, isAdmin, isRoot, logout, refreshUserData } = useAuth();
+  const { user, isCliente, isAdmin, isRoot, logout, refreshUserData, loading } = useAuth();
   const [profileMenuAnchor, setProfileMenuAnchor] = React.useState<null | HTMLElement>(null);
 
   React.useEffect(() => {
+    // No hacer nada mientras está cargando
+    if (loading) {
+      console.log('⏳ Panel-admin: Esperando carga de sesión...');
+      return;
+    }
+
+    // Solo redirigir después de que termine la carga
     if (!user) {
+      console.log('❌ Panel-admin: No hay usuario, redirigiendo a login');
       router.push("/password/login");
       return;
     }
     
-    // Verificar que el usuario sea SOLO admin (no root)
-    if (!isAdmin) {
-      router.push("/"); // Redirigir a home si no es admin
+    // Verificar que el usuario sea admin o root
+    if (!isAdmin && !isRoot) {
+      console.log('⚠️ Panel-admin: Usuario sin permisos, redirigiendo a home');
+      router.push("/");
       return;
     }
-  }, [user, isAdmin, router]);
+
+    console.log('✅ Panel-admin: Usuario autorizado -', user.rol);
+  }, [user, isAdmin, isRoot, router, loading]);
 
   // Efecto para refrescar datos del usuario cuando se enfoca la ventana
   React.useEffect(() => {
@@ -68,12 +79,34 @@ export default function DashboardPage() {
     }
   }, [refreshUserData]);
 
+  // Mostrar pantalla de carga mientras se verifica la sesión
+  if (loading) {
+    return (
+      <div 
+        style={{
+          background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center"
+        }}
+      >
+        <div className="bg-white/95 backdrop-blur-xl rounded-3xl border border-white/20 shadow-lg p-8 text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-emerald-600 mx-auto mb-4"></div>
+          <Typography variant="h6" className="text-slate-700">
+            Verificando sesión...
+          </Typography>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
     return null;
   }
 
   // Mostrar pantalla de carga mientras verifica permisos
-  if (!isAdmin) {
+  if (!isAdmin && !isRoot) {
     return null;
   }
 

@@ -104,35 +104,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Cargar usuario del localStorage al iniciar
   useEffect(() => {
-    try {
-      // Intentar cargar datos del usuario directamente
-      const savedUser = localStorage.getItem('vuelavuela_user');
-      if (savedUser) {
-        const userData = JSON.parse(savedUser);
-        setUser(userData);
-        setToken('cliente_authenticated');
-        console.log('👤 Usuario cargado desde localStorage:', userData);
-      } else {
-        // Fallback: intentar cargar desde token JWT (para compatibilidad)
+    const loadUserSession = async () => {
+      try {
+        console.log('🔍 AuthContext: Iniciando carga de sesión...');
+        
+        // Prioridad 1: Verificar token JWT real
         const savedToken = localStorage.getItem('vuelavuela_token');
-        if (savedToken) {
+        const savedUser = localStorage.getItem('vuelavuela_user');
+        
+        console.log('📋 Tokens disponibles:', {
+          jwt_token: savedToken ? 'Existe' : 'No existe',
+          user_data: savedUser ? 'Existe' : 'No existe'
+        });
+
+        if (savedToken && savedUser) {
+          try {
+            // Verificar que el token JWT no haya expirado
+            if (!isTokenExpired(savedToken)) {
+              const userData = JSON.parse(savedUser);
+              console.log('✅ Sesión válida encontrada para:', userData.usuario, '- Rol:', userData.rol);
+              
+              setUser(userData);
+              setToken(savedToken);
+              console.log('🔐 Sesión restaurada exitosamente');
+            } else {
+              console.log('⚠️ Token expirado, limpiando sesión');
+              localStorage.removeItem('vuelavuela_token');
+              localStorage.removeItem('vuelavuela_user');
+              localStorage.removeItem('token'); // Limpiar token legacy
+            }
+          } catch (parseError) {
+            console.error('❌ Error parsing user data:', parseError);
+            localStorage.removeItem('vuelavuela_token');
+            localStorage.removeItem('vuelavuela_user');
+            localStorage.removeItem('token');
+          }
+        } else if (savedToken && !savedUser) {
+          // Caso: Solo tenemos token JWT, intentar decodificar
+          console.log('🔄 Solo token disponible, decodificando...');
           const userData = decodeJWT(savedToken);
-          if (userData) {
+          if (userData && !isTokenExpired(savedToken)) {
+            console.log('✅ Token decodificado exitosamente');
             setUser(userData);
             setToken(savedToken);
-            console.log('👤 Usuario cargado desde token:', userData);
+            localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
           } else {
+            console.log('❌ Token inválido o expirado, limpiando');
             localStorage.removeItem('vuelavuela_token');
+            localStorage.removeItem('token');
           }
+        } else {
+          console.log('❌ No hay sesión válida almacenada');
         }
+      } catch (error) {
+        console.error('❌ Error crítico cargando sesión:', error);
+        // Limpiar todo en caso de error crítico
+        localStorage.removeItem('vuelavuela_user');
+        localStorage.removeItem('vuelavuela_token');
+        localStorage.removeItem('token');
+      } finally {
+        console.log('🏁 Carga de sesión completada');
+        setLoading(false);
       }
-    } catch (error) {
-      console.error('Error al cargar usuario desde localStorage:', error);
-      localStorage.removeItem('vuelavuela_user');
-      localStorage.removeItem('vuelavuela_token');
-    } finally {
-      setLoading(false);
-    }
+    };
+
+    loadUserSession();
   }, []);
 
   // Verificar periódicamente la validez del token
@@ -157,6 +193,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return () => clearInterval(interval);
     }
   }, [token]);
+
+  // Redirección automática según el rol del usuario (solo para casos críticos)
+  useEffect(() => {
+    if (!user || loading) return;
+
+    const currentPath = window.location.pathname;
+    console.log('🔄 Verificando redirección para:', user.rol, 'en ruta:', currentPath);
+
+    // Evitar redirecciones en rutas de autenticación
+    const authRoutes = ['/password/login', '/password/register', '/password/forgot', '/password/reset'];
+    if (authRoutes.some(route => currentPath.startsWith(route))) {
+      return;
+    }
+
+    // Solo redirigir en casos realmente necesarios, con un pequeño delay para evitar conflicts
+    setTimeout(() => {
+      // Solo redirigir clientes que intentan acceder a paneles de admin
+      if (user.rol === 'cliente') {
+        const restrictedRoutes = ['/panel-admin', '/panel-root'];
+        const isInRestrictedRoute = restrictedRoutes.some(route => currentPath.startsWith(route));
+        
+        if (isInRestrictedRoute) {
+          console.log('🔄 Cliente sin permisos, redirigiendo a home');
+          router.push('/');
+        }
+      }
+      // Admin y Root: permitir que cada página maneje sus propias redirecciones
+      // Esto evita conflictos con los useEffect de las páginas individuales
+    }, 100);
+  }, [user, loading, router]);
 
   const login = async (loginData: any) => {
     try {
@@ -359,11 +425,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     console.log('🚪 Cerrando sesión');
     setUser(null);
     setToken(null);
+    
+    // Limpiar todo el localStorage relacionado con la sesión
     localStorage.removeItem('vuelavuela_user');
     localStorage.removeItem('vuelavuela_token');
+    localStorage.removeItem('token'); // Legacy token
     
-    // Redirigir al home
-    router.push('/');
+    console.log('🧹 localStorage limpiado completamente');
+    
+    // Redirigir al login en lugar de home para mayor seguridad
+    router.push('/password/login');
   };
 
   // Función para refrescar datos del usuario desde el backend
