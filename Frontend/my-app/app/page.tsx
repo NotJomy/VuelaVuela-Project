@@ -306,6 +306,16 @@ const cities = [
   "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
 ];
 
+// Rangos de precios en COP
+const priceRanges = [
+  { value: "", label: "Cualquier precio" },
+  { value: "100000-300000", label: "$100,000 - $300,000 COP" },
+  { value: "300000-600000", label: "$300,000 - $600,000 COP" },
+  { value: "600000-1000000", label: "$600,000 - $1,000,000 COP" },
+  { value: "1000000-2000000", label: "$1,000,000 - $2,000,000 COP" },
+  { value: "2000000+", label: "Más de $2,000,000 COP" }
+];
+
 // Styled components
 const GradientAppBar = styled(AppBar)({
   background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
@@ -435,7 +445,8 @@ export default function Home() {
     destination: "",
     departureDate: "",
     returnDate: "",
-    passengers: "1"
+    passengers: "1",
+    priceRange: "" // Nuevo filtro de precio
   });
 
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
@@ -449,7 +460,7 @@ export default function Home() {
   const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, loading } = useAuth();
 
   // Control de la animación de splash (solo primera carga)
   useEffect(() => {
@@ -464,12 +475,38 @@ export default function Home() {
     setIsLoading(false);
   };
 
-  // Redirect root users to their panel
+  // Redirección automática según el rol del usuario
   useEffect(() => {
-    if (isAuthenticated && user && user.rol === 'root') {
-      router.replace('/panel-root');
+    // No hacer nada mientras está cargando la autenticación
+    if (loading) {
+      console.log('⏳ Main page: Esperando carga de autenticación...');
+      return;
     }
-  }, [isAuthenticated, user, router]);
+
+    // Si hay usuario autenticado, verificar permisos de acceso
+    if (isAuthenticated && user) {
+      console.log('🔍 Main page: Verificando permisos para', user.rol);
+      
+      if (user.rol === 'root') {
+        console.log('🔄 Root detectado, redirigiendo a panel-root');
+        router.replace('/panel-root');
+        return;
+      }
+      
+      if (user.rol === 'admin') {
+        console.log('🔄 Admin detectado, redirigiendo a panel-admin');
+        router.replace('/panel-admin');
+        return;
+      }
+      
+      // Solo los clientes pueden acceder a la página principal
+      if (user.rol === 'cliente') {
+        console.log('✅ Cliente autorizado para main page');
+      }
+    } else {
+      console.log('👤 Usuario no autenticado, permitiendo acceso a main page');
+    }
+  }, [isAuthenticated, user, router, loading]);
 
   const validateSearch = (): boolean => {
     const errors: SearchErrors = {};
@@ -550,6 +587,11 @@ export default function Home() {
       passengers: searchData.passengers
     });
 
+    // Agregar filtro de precio si está seleccionado
+    if (searchData.priceRange) {
+      searchParams.set('priceRange', searchData.priceRange);
+    }
+
     // Navegar a la página de resultados
     router.push(`/flights/search?${searchParams.toString()}`);
   };
@@ -587,6 +629,75 @@ export default function Home() {
   // Mostrar splash screen si está cargando
   if (isLoading) {
     return <SplashScreen onComplete={handleSplashComplete} />;
+  }
+
+  // Mostrar pantalla de carga mientras se verifica autenticación
+  if (loading) {
+    return (
+      <Box
+        sx={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            mb: 3,
+          }}
+        >
+          <VuelaVuelaLogoHeader />
+        </Box>
+        
+        <CircularProgress 
+          size={60} 
+          sx={{ 
+            color: 'white',
+            mb: 3
+          }} 
+        />
+        
+        <Typography
+          variant="h6"
+          sx={{
+            color: 'white',
+            fontWeight: '600',
+            textShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+            textAlign: 'center'
+          }}
+        >
+          Verificando permisos de acceso...
+        </Typography>
+        
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'rgba(255, 255, 255, 0.8)',
+            mt: 1,
+            textAlign: 'center'
+          }}
+        >
+          Redirigiendo a la página apropiada
+        </Typography>
+      </Box>
+    );
+  }
+
+  // Evitar mostrar contenido si es admin o root (mientras se redirige)
+  if (isAuthenticated && user && (user.rol === 'admin' || user.rol === 'root')) {
+    return null;
   }
 
   return (
@@ -1023,7 +1134,7 @@ export default function Home() {
       <SearchSection>
         <Container maxWidth="lg">
           <Grid container spacing={2} alignItems="center">
-            <Grid size={{ xs: 12, sm: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <Autocomplete
                 options={cities}
                 value={searchData.origin}
@@ -1060,7 +1171,7 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <Autocomplete
                 options={cities}
                 value={searchData.destination}
@@ -1099,7 +1210,7 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <StyledTextField
                 fullWidth
                 label="Fecha Ida"
@@ -1128,7 +1239,7 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
               <StyledTextField
                 fullWidth
                 label="Fecha Regreso"
@@ -1157,7 +1268,7 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
               <Autocomplete
                 options={[
                   { value: "1", label: "1 pasajero" },
@@ -1203,7 +1314,39 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+              <Autocomplete
+                options={priceRanges}
+                value={priceRanges.find(option => option.value === searchData.priceRange) || priceRanges[0]}
+                onChange={(_, value) => setSearchData({...searchData, priceRange: value?.value || ""})}
+                getOptionLabel={(option) => option.label}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  },
+                  "& .MuiAutocomplete-clearIndicator": {
+                    color: "#64748b",
+                  },
+                }}
+                renderInput={(params) => (
+                  <StyledTextField
+                    {...params}
+                    label="Rango de Precio"
+                    placeholder="Seleccionar presupuesto"
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <span style={{ color: "#64748b", fontSize: "24px" }}>💰</span>
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 1 }}>
               <SearchButton
                 fullWidth
                 variant="contained"

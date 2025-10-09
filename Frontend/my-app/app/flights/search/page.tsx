@@ -52,18 +52,54 @@ const PriceTag = styled(Box)({
   boxShadow: "0 4px 12px rgba(251, 191, 36, 0.3)",
 });
 
-interface Flight {
+const ActionButton = styled(Button)(({ theme, variant }) => ({
+  borderRadius: "8px",
+  padding: "8px 16px",
+  fontWeight: "600",
+  textTransform: "none",
+  fontSize: "0.9rem",
+  minWidth: "120px",
+  ...(variant === "contained" && {
+    backgroundColor: "#10b981",
+    color: "white",
+    "&:hover": {
+      backgroundColor: "#059669",
+      transform: "translateY(-1px)",
+    },
+  }),
+  ...(variant === "outlined" && {
+    borderColor: "#3b82f6",
+    color: "#3b82f6",
+    "&:hover": {
+      borderColor: "#2563eb",
+      backgroundColor: "rgba(59, 130, 246, 0.05)",
+    },
+  }),
+}));
+
+interface FlightDetails {
   id: string;
-  airline: string;
-  flightNumber: string;
-  origin: string;
-  destination: string;
-  departureTime: string;
-  arrivalTime: string;
-  duration: string;
-  price: number;
+  codigovuelo: string; // Código del vuelo
+  origen: string;
+  destino: string;
+  fechasalida: string;
+  fechallegada: string;
+  horasalida: string;
+  horallegada: string;
+  duracion: string;
+  costo: number;
+  aerolinea: string;
   availableSeats: number;
   class: string;
+  // Propiedades legacy para compatibilidad
+  airline?: string;
+  flightNumber?: string;
+  origin?: string;
+  destination?: string;
+  departureTime?: string;
+  arrivalTime?: string;
+  duration?: string;
+  price?: number;
 }
 
 interface SearchParams {
@@ -82,12 +118,13 @@ function SearchResultsContent() {
   const { user, isAuthenticated, logout } = useAuth();
 
   const [loading, setLoading] = useState(true);
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const [returnFlights, setReturnFlights] = useState<Flight[]>([]);
+  const [flights, setFlights] = useState<any[]>([]);
+  const [returnFlights, setReturnFlights] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [searchCriteria, setSearchCriteria] = useState<SearchParams | null>(null);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
+  const [expandedFlight, setExpandedFlight] = useState<string | null>(null);
 
   useEffect(() => {
     // Obtener parámetros de búsqueda
@@ -160,13 +197,13 @@ function SearchResultsContent() {
     }
   };
 
-  const handleSelectFlight = (outboundFlight: Flight, returnFlight: Flight) => {
+  const handleSelectFlight = (outboundFlight: any, returnFlight: any) => {
     // Guardar vuelos seleccionados en localStorage o contexto
     const bookingData = {
       outboundFlight,
       returnFlight,
       searchCriteria,
-      totalPrice: outboundFlight.price + returnFlight.price
+      totalPrice: (outboundFlight.costo || outboundFlight.price || 0) + (returnFlight.costo || returnFlight.price || 0)
     };
 
     localStorage.setItem("selectedFlights", JSON.stringify(bookingData));
@@ -199,6 +236,47 @@ function SearchResultsContent() {
   const handleLogout = () => {
     logout();
     handleProfileMenuClose();
+  };
+
+  const handleToggleExpand = (flightId: string) => {
+    setExpandedFlight(expandedFlight === flightId ? null : flightId);
+  };
+
+  const handleBuyNow = (flight: any) => {
+    // Navegar directamente al checkout
+    const bookingData = {
+      flights: [flight],
+      searchCriteria,
+      action: 'buy'
+    };
+    localStorage.setItem("selectedFlights", JSON.stringify(bookingData));
+    router.push("/checkout");
+  };
+
+  const handleReserve = (flight: any) => {
+    // Navegar al proceso de reserva
+    const reservationData = {
+      flights: [flight],
+      searchCriteria,
+      action: 'reserve'
+    };
+    localStorage.setItem("reservationData", JSON.stringify(reservationData));
+    router.push("/reservation");
+  };
+
+  const handleAddToCart = (flight: any) => {
+    // Agregar al carrito
+    const existingCart = JSON.parse(localStorage.getItem("cart") || "[]");
+    const cartItem = {
+      ...flight,
+      searchCriteria,
+      addedAt: new Date().toISOString()
+    };
+    existingCart.push(cartItem);
+    localStorage.setItem("cart", JSON.stringify(existingCart));
+    
+    // Mostrar feedback al usuario
+    alert("Vuelo agregado al carrito exitosamente");
   };
 
   const formatDate = (dateString: string) => {
@@ -511,80 +589,198 @@ function SearchResultsContent() {
             <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937", mb: 3 }}>
               Vuelos de Ida - {formatDate(searchCriteria!.departureDate)}
             </Typography>
-            {flights.map((flight) => (
-              <FlightCard key={flight.id}>
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 3 }}>
-                    {/* Flight Info */}
-                    <Box sx={{ flex: 1, minWidth: "250px" }}>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
-                        <Icon name="FlightTakeoff" sx={{ fontSize: 32, color: "#058ED0" }} />
-                        <Box>
-                          <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937" }}>
-                            {flight.airline}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: "#64748b" }}>
-                            Vuelo {flight.flightNumber}
-                          </Typography>
+            {flights.map((flight) => {
+              const isExpanded = expandedFlight === flight.id;
+              return (
+                <FlightCard key={flight.id}>
+                  <CardContent sx={{ p: 3 }}>
+                    {/* Vista básica - siempre visible */}
+                    <Box 
+                      sx={{ 
+                        display: "flex", 
+                        alignItems: "center", 
+                        justifyContent: "space-between", 
+                        flexWrap: "wrap", 
+                        gap: 3,
+                        cursor: "pointer"
+                      }}
+                      onClick={() => handleToggleExpand(flight.id)}
+                    >
+                      {/* Información básica del vuelo */}
+                      <Box sx={{ flex: 1, minWidth: "250px" }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
+                          <Icon name="FlightTakeoff" sx={{ fontSize: 32, color: "#058ED0" }} />
+                          <Box>
+                            <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937" }}>
+                              {flight.aerolinea || flight.airline}
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              Vuelo {flight.codigovuelo || flight.flightNumber}
+                            </Typography>
+                          </Box>
+                        </Box>
+
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 3, mb: 2 }}>
+                          <Box>
+                            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937" }}>
+                              {flight.horasalida || flight.departureTime}
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              {flight.origen || flight.origin}
+                            </Typography>
+                          </Box>
+
+                          <Box sx={{ flex: 1, textAlign: "center" }}>
+                            <Typography variant="body2" sx={{ color: "#64748b", mb: 0.5 }}>
+                              {flight.duracion || flight.duration}
+                            </Typography>
+                            <Divider sx={{ borderColor: "#cbd5e1" }} />
+                            <Icon name="FlightTakeoff" sx={{ color: "#64748b", fontSize: 20, mt: 0.5 }} />
+                          </Box>
+
+                          <Box sx={{ textAlign: "right" }}>
+                            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937" }}>
+                              {flight.horallegada || flight.arrivalTime}
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              {flight.destino || flight.destination}
+                            </Typography>
+                          </Box>
+                        </Box>
+
+                        <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+                          <Chip 
+                            label={flight.class} 
+                            size="small" 
+                            sx={{ backgroundColor: "#e0f2fe", color: "#0369a1", fontWeight: "500" }}
+                          />
+                          <Chip 
+                            label={`${flight.availableSeats} asientos disponibles`} 
+                            size="small" 
+                            variant="outlined"
+                            sx={{ borderColor: "#cbd5e1", color: "#64748b" }}
+                          />
+                          <Button 
+                            size="small" 
+                            endIcon={<Icon name={isExpanded ? "ExpandLess" : "ExpandMore"} />}
+                            sx={{ color: "#058ED0", fontWeight: "500", textTransform: "none" }}
+                          >
+                            {isExpanded ? "Menos detalles" : "Ver detalles"}
+                          </Button>
                         </Box>
                       </Box>
 
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 3, mb: 2 }}>
-                        <Box>
-                          <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937" }}>
-                            {flight.departureTime}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: "#64748b" }}>
-                            {flight.origin}
-                          </Typography>
-                        </Box>
-
-                        <Box sx={{ flex: 1, textAlign: "center" }}>
-                          <Typography variant="body2" sx={{ color: "#64748b", mb: 0.5 }}>
-                            {flight.duration}
-                          </Typography>
-                          <Divider sx={{ borderColor: "#cbd5e1" }} />
-                          <Icon name="FlightTakeoff" sx={{ color: "#64748b", fontSize: 20, mt: 0.5 }} />
-                        </Box>
-
-                        <Box sx={{ textAlign: "right" }}>
-                          <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937" }}>
-                            {flight.arrivalTime}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: "#64748b" }}>
-                            {flight.destination}
-                          </Typography>
-                        </Box>
-                      </Box>
-
-                      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-                        <Chip 
-                          label={flight.class} 
-                          size="small" 
-                          sx={{ backgroundColor: "#e0f2fe", color: "#0369a1", fontWeight: "500" }}
-                        />
-                        <Chip 
-                          label={`${flight.availableSeats} asientos disponibles`} 
-                          size="small" 
-                          variant="outlined"
-                          sx={{ borderColor: "#cbd5e1", color: "#64748b" }}
-                        />
+                      {/* Precio y acciones rápidas */}
+                      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+                        <PriceTag>
+                          ${(flight.costo || flight.price)?.toLocaleString('es-CO')} COP
+                        </PriceTag>
+                        <Typography variant="body2" sx={{ color: "#64748b" }}>
+                          por persona
+                        </Typography>
                       </Box>
                     </Box>
 
-                    {/* Price and Action */}
-                    <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                      <PriceTag>
-                        ${flight.price}
-                      </PriceTag>
-                      <Typography variant="body2" sx={{ color: "#64748b" }}>
-                        por persona
-                      </Typography>
-                    </Box>
-                  </Box>
-                </CardContent>
-              </FlightCard>
-            ))}
+                    {/* Detalles expandidos */}
+                    {isExpanded && (
+                      <Box sx={{ mt: 3, pt: 3, borderTop: "1px solid #e5e7eb" }}>
+                        <Typography variant="h6" sx={{ fontWeight: "bold", mb: 3, color: "#1f2937" }}>
+                          Detalles Completos del Vuelo
+                        </Typography>
+                        
+                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 3, mb: 3 }}>
+                          {/* Columna 1 */}
+                          <Box>
+                            <Typography variant="subtitle2" sx={{ fontWeight: "bold", color: "#374151", mb: 1 }}>
+                              Información del Vuelo
+                            </Typography>
+                            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Código de vuelo:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.codigovuelo || flight.flightNumber}</Typography>
+                              </Box>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Aerolínea:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.aerolinea || flight.airline}</Typography>
+                              </Box>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Duración:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.duracion || flight.duration}</Typography>
+                              </Box>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Clase:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.class}</Typography>
+                              </Box>
+                            </Box>
+                          </Box>
+
+                          {/* Columna 2 */}
+                          <Box>
+                            <Typography variant="subtitle2" sx={{ fontWeight: "bold", color: "#374151", mb: 1 }}>
+                              Fechas y Horarios
+                            </Typography>
+                            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Fecha de salida:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.fechasalida || "N/A"}</Typography>
+                              </Box>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Hora de salida:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.horasalida || flight.departureTime}</Typography>
+                              </Box>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Fecha de llegada:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.fechallegada || "N/A"}</Typography>
+                              </Box>
+                              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Hora de llegada:</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.horallegada || flight.arrivalTime}</Typography>
+                              </Box>
+                            </Box>
+                          </Box>
+                        </Box>
+
+                        {/* Botones de acción */}
+                        <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", justifyContent: "center" }}>
+                          <ActionButton 
+                            variant="contained"
+                            startIcon={<Icon name="ShoppingCart" />}
+                            onClick={(e) => { 
+                              e.stopPropagation(); 
+                              handleBuyNow(flight); 
+                            }}
+                          >
+                            Comprar Ahora
+                          </ActionButton>
+                          
+                          <ActionButton 
+                            variant="outlined"
+                            startIcon={<Icon name="BookmarkAdd" />}
+                            onClick={(e) => { 
+                              e.stopPropagation(); 
+                              handleReserve(flight); 
+                            }}
+                          >
+                            Reservar
+                          </ActionButton>
+                          
+                          <ActionButton 
+                            variant="outlined"
+                            startIcon={<Icon name="Add" />}
+                            onClick={(e) => { 
+                              e.stopPropagation(); 
+                              handleAddToCart(flight); 
+                            }}
+                          >
+                            Agregar al Carrito
+                          </ActionButton>
+                        </Box>
+                      </Box>
+                    )}
+                  </CardContent>
+                </FlightCard>
+              );
+            })}
 
             {/* Return Flights */}
             <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937", mb: 3, mt: 6 }}>

@@ -53,6 +53,10 @@ import RouteIcon from '@mui/icons-material/Route';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
+import AddIcon from '@mui/icons-material/Add';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -110,7 +114,11 @@ export type IconName =
   | 'Route'
   | 'Trash'
   | 'Alert'
-  | 'Clock';
+  | 'Clock'
+  | 'ExpandMore'
+  | 'ExpandLess'
+  | 'BookmarkAdd'
+  | 'Add';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -168,6 +176,10 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   Trash: DeleteOutlineIcon,
   Alert: WarningAmberIcon,
   Clock: AccessTimeIcon,
+  ExpandMore: ExpandMoreIcon,
+  ExpandLess: ExpandLessIcon,
+  BookmarkAdd: BookmarkAddIcon,
+  Add: AddIcon,
 };
 
 // Props del componente Icon
