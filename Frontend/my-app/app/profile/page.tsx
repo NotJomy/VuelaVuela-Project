@@ -1,37 +1,19 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../src/contexts/AuthContext";
 import {
-  Box,
-  Container,
-  Paper,
-  Typography,
   TextField,
-  Button,
-  Grid,
   Avatar,
-  Divider,
-  IconButton,
   InputAdornment,
-  Alert,
-  Snackbar,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  CircularProgress,
-  Fade,
+  IconButton,
+  LinearProgress,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
 import { Icon } from "../../src/components";
+import { TailwindStyles, cn } from "../../src/styles/tailwind-components";
 import { apiService } from "../../src/services/api";
-import GradientBackground from "../../src/components/GradientBackground";
-import FloatingElements from "../../src/components/FloatingElements";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
-import LinearProgress from "@mui/material/LinearProgress";
 
 // Función para validar fortaleza de contraseña según NIST
 const validatePassword = (password: string) => {
@@ -106,105 +88,27 @@ const validatePassword = (password: string) => {
   return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
 };
 
-// Componente para mostrar la fortaleza de la contraseña
-const PasswordStrengthIndicator = ({ password }: { password: string }) => {
-  const { score, message, color } = validatePassword(password);
-  
-  if (!password) return null;
-  
-  return (
-    <Box sx={{ mt: 1 }}>
-      <LinearProgress
-        variant="determinate"
-        value={score}
-        sx={{
-          height: 8,
-          borderRadius: 4,
-          backgroundColor: '#f1f5f9',
-          '& .MuiLinearProgress-bar': {
-            backgroundColor: color,
-            borderRadius: 4,
-          },
-        }}
-      />
-      <Typography
-        variant="caption"
-        sx={{
-          display: 'block',
-          mt: 0.5,
-          color: color,
-          fontWeight: 500,
-          fontSize: '0.75rem',
-        }}
-      >
-        {message}
-      </Typography>
-    </Box>
-  );
+// Estilos consistentes para TextField
+const textFieldStyles = {
+  editable: {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '12px',
+      backgroundColor: 'white',
+      '& fieldset': {
+        borderRadius: '12px',
+      },
+    },
+  },
+  readOnly: {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '12px',
+      backgroundColor: '#f8fafc',
+      '& fieldset': {
+        borderRadius: '12px',
+      },
+    },
+  },
 };
-
-// Styled components similar to signup page
-const StyledPaper = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(4),
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "24px",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.1)",
-  position: "relative",
-  overflow: "visible",
-}));
-
-const ProfileSection = styled(Box)(({ theme }) => ({
-  marginBottom: theme.spacing(3),
-  padding: theme.spacing(2),
-  borderRadius: "16px",
-  backgroundColor: "rgba(248, 250, 252, 0.6)",
-  border: "1px solid rgba(226, 232, 240, 0.8)",
-}));
-
-const EditableField = styled(TextField)(({ theme }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    borderRadius: "12px",
-    "& fieldset": {
-      borderColor: "rgba(148, 163, 184, 0.3)",
-    },
-    "&:hover fieldset": {
-      borderColor: "rgba(59, 130, 246, 0.5)",
-    },
-    "&.Mui-focused fieldset": {
-      borderColor: "#3b82f6",
-    },
-  },
-}));
-
-const ReadOnlyField = styled(TextField)(({ theme }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: "rgba(241, 245, 249, 0.8)",
-    borderRadius: "12px",
-    "& fieldset": {
-      borderColor: "rgba(148, 163, 184, 0.2)",
-    },
-    "& input": {
-      color: "rgba(71, 85, 105, 0.8)",
-    },
-  },
-}));
-
-const ActionButton = styled(Button)(({ theme }) => ({
-  borderRadius: "12px",
-  padding: "12px 24px",
-  textTransform: "none",
-  fontWeight: 600,
-  fontSize: "16px",
-  boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    transform: "translateY(-2px)",
-    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.2)",
-  },
-}));
 
 interface UserData {
   idcliente?: number;
@@ -226,7 +130,7 @@ interface UserData {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [userData, setUserData] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
@@ -242,101 +146,114 @@ export default function ProfilePage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
-  const [passwordValidationErrors, setPasswordValidationErrors] = useState<string[]>([]);
-  const [hasLoaded, setHasLoaded] = useState(false);
+  
+  // Usar ref en lugar de state para evitar re-renders
+  const hasLoadedRef = useRef(false);
+
+  // Auto-hide notifications
+  useEffect(() => {
+    if (showSuccess) {
+      const timer = setTimeout(() => setShowSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [showSuccess]);
+
+  useEffect(() => {
+    if (showError) {
+      const timer = setTimeout(() => setShowError(false), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [showError]);
 
   // Función para cargar datos completos del usuario desde la API
-  const loadUserData = async () => {
-    if (!user || hasLoaded) {
-      if (!user) router.push("/password/login");
+  useEffect(() => {
+    // Verificar si ya se cargó usando el ref
+    if (!user || hasLoadedRef.current || authLoading) {
       return;
     }
 
-    setLoading(true);
-    setHasLoaded(true);
-    try {
-      // Cargar datos completos del usuario desde la API en lugar del contexto
-      let userId: number;
-      let apiEndpoint: string;
+    const loadUserData = async () => {
+      console.log('🚀 Iniciando carga de datos...');
+      setLoading(true);
+      hasLoadedRef.current = true; // Marcar como cargado INMEDIATAMENTE
       
-      if (user.rol === 'cliente') {
-        userId = Number(user.id || user.idcliente);
-        apiEndpoint = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/clientes/${userId}`;
-      } else if (user.rol === 'admin') {
-        userId = Number(user.id || user.idadmin);
-        apiEndpoint = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${userId}`;
-      } else {
-        // Para root u otros roles, usar los datos del contexto
-        setUserData(user as UserData);
-        setLoading(false);
-        return;
-      }
-      
-      const response = await fetch(apiEndpoint, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token') || localStorage.getItem('token')}`,
-          'Content-Type': 'application/json',
-        }
-      });
-
-      if (response.ok) {
-        const completeUserData = await response.json();
+      try {
+        let userId: number;
+        let apiEndpoint: string;
         
-        // Procesar imagen si está en formato Buffer
-        if (completeUserData.imagen && Array.isArray(completeUserData.imagen?.data)) {
-          // Convertir Buffer a base64
-          const buffer = completeUserData.imagen.data;
-          const base64String = btoa(String.fromCharCode.apply(null, buffer));
-          completeUserData.imagen = base64String;
+        if (user.rol === 'cliente') {
+          userId = Number(user.id || user.idcliente);
+          apiEndpoint = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/clientes/${userId}`;
+        } else if (user.rol === 'admin') {
+          userId = Number(user.id || user.idadmin);
+          apiEndpoint = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${userId}`;
+        } else {
+          setUserData(user as UserData);
+          setLoading(false);
+          return;
         }
         
-        // Normalizar el campo de dirección de facturación (PostgreSQL puede devolver nombres en minúsculas)
-        if (!completeUserData.direccionFacturacion && completeUserData.direccionfacturacion) {
-          completeUserData.direccionFacturacion = completeUserData.direccionfacturacion;
-        }
-        
-        // Normalizar otros campos que podrían tener problemas de case
-        const fieldMappings: { [key: string]: string } = {
-          'idcliente': 'idcliente',
-          'idadmin': 'idadmin',
-          'fechanacimiento': 'fechaNacimiento',
-          'direccionfacturacion': 'direccionFacturacion'
-        };
-        
-        Object.keys(fieldMappings).forEach(lowerField => {
-          const camelField = fieldMappings[lowerField];
-          if (!completeUserData[camelField] && completeUserData[lowerField]) {
-            completeUserData[camelField] = completeUserData[lowerField];
+        const response = await fetch(apiEndpoint, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token') || localStorage.getItem('token')}`,
+            'Content-Type': 'application/json',
           }
         });
-        
-        setUserData(completeUserData as UserData);
-      } else {
-        // Fallback: usar los datos del contexto de autenticación
-        setUserData(user as UserData);
-      }
-    } catch (error) {
-      console.error('Error cargando datos del usuario:', error);
-      // Fallback: usar los datos del contexto de autenticación
-      setUserData(user as UserData);
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  useEffect(() => {
+        if (response.ok) {
+          const rawData = await response.json();
+          
+          console.log('✅ Datos recibidos, fecha raw:', rawData.fechanacimiento);
+          
+          // Procesar imagen si existe
+          let imagenBase64 = rawData.imagen;
+          if (rawData.imagen && Array.isArray(rawData.imagen?.data)) {
+            const buffer = rawData.imagen.data;
+            imagenBase64 = btoa(String.fromCharCode.apply(null, buffer));
+          }
+          
+          // Crear objeto normalizado con todos los campos en camelCase
+          const normalizedUserData: UserData = {
+            idcliente: rawData.idcliente || rawData.idCliente,
+            idadmin: rawData.idadmin || rawData.idAdmin,
+            cedula: rawData.cedula,
+            usuario: rawData.usuario,
+            nombre: rawData.nombre,
+            apellido: rawData.apellido,
+            correo: rawData.correo,
+            fechaNacimiento: rawData.fechanacimiento || rawData.fechaNacimiento,
+            genero: rawData.genero,
+            direccionFacturacion: rawData.direccionfacturacion || rawData.direccionFacturacion,
+            pais: rawData.pais,
+            estado: rawData.estado,
+            ciudad: rawData.ciudad,
+            imagen: imagenBase64,
+            activo: rawData.activo
+          };
+          
+          console.log('✅ Fecha normalizada:', normalizedUserData.fechaNacimiento);
+          
+          setUserData(normalizedUserData);
+        } else {
+          setUserData(user as UserData);
+        }
+      } catch (error) {
+        console.error('Error cargando datos del usuario:', error);
+        setUserData(user as UserData);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     loadUserData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [user, authLoading]); // Removí hasLoaded de las dependencias
 
   const handleEditToggle = () => {
     if (editMode) {
-      // Cancel edit
       setEditedData({});
       setImageFile(null);
       setImagePreview(null);
     } else {
-      // Start edit
       setEditedData({
         nombre: userData?.nombre || "",
         apellido: userData?.apellido || "",
@@ -347,17 +264,14 @@ export default function ProfilePage() {
   };
 
   const handleInputChange = (field: keyof UserData, value: string) => {
-    // Limpiar error de validación previo para este campo
     setValidationErrors(prev => ({
       ...prev,
       [field]: ''
     }));
     
-    // Validación para nombres y apellidos - solo letras, espacios y acentos
     if ((field === 'nombre' || field === 'apellido') && value) {
       const namePattern = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]*$/;
       if (!namePattern.test(value)) {
-        // Mostrar error pero no actualizar el valor
         setValidationErrors(prev => ({
           ...prev,
           [field]: `El ${field} solo puede contener letras y espacios`
@@ -389,28 +303,21 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
-      // Crear objeto con solo los campos que han sido editados
       const updateData: any = { ...editedData };
       
-      // Manejar imagen solo si hay una nueva imagen seleccionada
       if (imageFile) {
-        // Convertir el archivo a base64 CON el prefijo data:image/...;base64,
-        // porque el servicio API lo espera así para convertirlo a Blob
         const reader = new FileReader();
         const imageBase64String = await new Promise<string>((resolve, reject) => {
           reader.onload = () => {
             const result = reader.result as string;
-            // Mantener el formato completo con prefijo para que el servicio API lo procese
             resolve(result);
           };
           reader.onerror = reject;
           reader.readAsDataURL(imageFile);
         });
         updateData.imagen = imageBase64String;
-        console.log('📸 Imagen preparada para envío');
       }
 
-      // Validaciones adicionales antes de enviar
       if (updateData.nombre) {
         const namePattern = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
         if (!namePattern.test(updateData.nombre)) {
@@ -431,10 +338,8 @@ export default function ProfilePage() {
         }
       }
 
-      // Filtrar campos undefined antes del envío
       const cleanedUpdateData = Object.fromEntries(
         Object.entries(updateData).filter(([key, value]) => {
-          // Filtrar valores vacíos pero mantener valores válidos como 0 o false
           if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
             return false;
           }
@@ -442,7 +347,6 @@ export default function ProfilePage() {
         })
       );
 
-      // Call appropriate API based on user type
       let updatedUser;
       if (user?.rol === 'cliente') {
         const userId = Number(user.id || user.idcliente);
@@ -469,7 +373,7 @@ export default function ProfilePage() {
       }
 
       if (updatedUser) {
-        // Asegurarse de que todos los campos tengan valores por defecto
+        // Normalizar campos que puedan venir en minúsculas desde la BD
         const normalizedUser = {
           ...updatedUser,
           nombre: updatedUser.nombre || "",
@@ -477,12 +381,13 @@ export default function ProfilePage() {
           cedula: updatedUser.cedula || "",
           usuario: updatedUser.usuario || "",
           correo: updatedUser.correo || "",
-          fechaNacimiento: updatedUser.fechaNacimiento || "",
+          fechaNacimiento: updatedUser.fechaNacimiento || (updatedUser as any).fechanacimiento || "",
           genero: updatedUser.genero || "",
           direccionFacturacion: updatedUser.direccionFacturacion || (updatedUser as any).direccionfacturacion || "",
           pais: updatedUser.pais || "",
-          imagen: updatedUser.imagen || userData.imagen, // Mantener la imagen actualizada
+          imagen: updatedUser.imagen || userData.imagen,
         };
+        console.log('✅ Usuario actualizado y normalizado:', normalizedUser);
         setUserData(normalizedUser as UserData);
       }
       setEditMode(false);
@@ -490,6 +395,7 @@ export default function ProfilePage() {
       setImageFile(null);
       setImagePreview(null);
       setShowSuccess(true);
+      setErrorMessage("Perfil actualizado exitosamente");
     } catch (error) {
       console.error("Error updating profile:", error);
       setErrorMessage("Error al actualizar el perfil. Por favor intenta de nuevo.");
@@ -499,7 +405,6 @@ export default function ProfilePage() {
     }
   };
 
-  // Función para validar contraseña con todas las reglas
   const validatePasswordStrength = (password: string): string[] => {
     const errors: string[] = [];
     
@@ -531,14 +436,12 @@ export default function ProfilePage() {
   };
 
   const handleChangePassword = async () => {
-    // Validar que las contraseñas coincidan
     if (newPassword !== confirmPassword) {
       setErrorMessage("Las contraseñas no coinciden");
       setShowError(true);
       return;
     }
 
-    // Validar fortaleza de la contraseña
     const passwordErrors = validatePasswordStrength(newPassword);
     if (passwordErrors.length > 0) {
       setErrorMessage(`Contraseña no válida: ${passwordErrors.join(', ')}`);
@@ -547,10 +450,8 @@ export default function ProfilePage() {
     }
 
     try {
-      // Call password change API
       if (user?.rol === 'cliente') {
         const userId = Number(user.id || user.idcliente);
-        console.log('🔍 Cliente ID para cambio de contraseña:', userId, typeof userId);
         
         if (!userId || isNaN(userId)) {
           setShowError(true);
@@ -562,7 +463,6 @@ export default function ProfilePage() {
         await apiService.changeClientePassword(userId, newPassword);
       } else if (user?.rol === 'admin') {
         const userId = Number(user.id || user.idadmin);
-        console.log('🔍 Admin ID para cambio de contraseña:', userId, typeof userId);
         
         if (!userId || isNaN(userId)) {
           setShowError(true);
@@ -578,6 +478,7 @@ export default function ProfilePage() {
       setNewPassword("");
       setConfirmPassword("");
       setShowSuccess(true);
+      setErrorMessage("Contraseña cambiada exitosamente");
     } catch (error) {
       console.error("Error changing password:", error);
       setErrorMessage("Error al cambiar la contraseña. Por favor intenta de nuevo.");
@@ -591,7 +492,6 @@ export default function ProfilePage() {
     try {
       const pdf = new jsPDF();
       
-      // Helper function to safely convert values to strings
       const safeString = (value: any): string => {
         if (value === null || value === undefined) {
           return 'N/A';
@@ -599,7 +499,6 @@ export default function ProfilePage() {
         return String(value);
       };
 
-      // Helper function to get user type safely
       const getUserType = (): string => {
         if (!user) return 'Usuario';
         
@@ -615,12 +514,10 @@ export default function ProfilePage() {
         }
       };
       
-      // Header
       pdf.setFontSize(20);
       pdf.setTextColor(59, 130, 246);
       pdf.text("VuelaVuela - Datos del Usuario", 20, 30);
       
-      // User info
       pdf.setFontSize(12);
       pdf.setTextColor(0, 0, 0);
       
@@ -640,7 +537,6 @@ export default function ProfilePage() {
         { label: "País:", value: safeString(userData.pais) },
       ];
 
-      // Add optional fields only if they have values
       if (userData.estado && userData.estado.trim() !== '') {
         fields.push({ label: "Estado:", value: safeString(userData.estado) });
       }
@@ -649,7 +545,6 @@ export default function ProfilePage() {
       }
 
       fields.forEach(field => {
-        // Ensure we don't exceed page boundaries
         if (yPosition > 280) {
           pdf.addPage();
           yPosition = 20;
@@ -659,16 +554,13 @@ export default function ProfilePage() {
         pdf.text(field.label, 20, yPosition);
         pdf.setFont("helvetica", "normal");
         
-        // Split long text if necessary
-        const maxWidth = 110; // Maximum width for the value text
+        const maxWidth = 110;
         const lines = pdf.splitTextToSize(field.value, maxWidth);
         pdf.text(lines, 80, yPosition);
         
-        // Adjust position based on number of lines
         yPosition += lineHeight * (Array.isArray(lines) ? lines.length : 1);
       });
 
-      // Footer
       yPosition += 20;
       if (yPosition > 280) {
         pdf.addPage();
@@ -686,12 +578,11 @@ export default function ProfilePage() {
       });
       pdf.text(`Generado el: ${currentDate}`, 20, yPosition);
 
-      // Save PDF with safe filename
       const safeUsername = safeString(userData.usuario).replace(/[^a-zA-Z0-9]/g, '_');
       pdf.save(`perfil-${safeUsername}.pdf`);
       
-      // Show success message
       setShowSuccess(true);
+      setErrorMessage("PDF generado exitosamente");
     } catch (error) {
       console.error("Error generating PDF:", error);
       setErrorMessage("Error al generar el PDF. Por favor intenta de nuevo.");
@@ -699,423 +590,565 @@ export default function ProfilePage() {
     }
   };
 
-  if (loading) {
+  const handleBack = () => {
+    router.back();
+  };
+
+  if (authLoading || loading) {
     return (
-      <GradientBackground>
-        <Container maxWidth="md" sx={{ 
-          minHeight: "100vh", 
-          display: "flex", 
-          alignItems: "center", 
-          justifyContent: "center" 
-        }}>
-          <CircularProgress size={60} sx={{ color: "#3b82f6" }} />
-        </Container>
-      </GradientBackground>
+      <div className={cn(TailwindStyles.loadingContainer, "bg-gradient-to-br from-blue-100 via-blue-200 to-blue-400")}>
+        <div className="text-center">
+          <div className={cn(TailwindStyles.loadingSpinner, "h-12 w-12 mx-auto")}></div>
+          <p className="mt-4 text-white font-medium">Cargando perfil...</p>
+        </div>
+      </div>
     );
   }
 
   if (!userData) {
     return (
-      <GradientBackground>
-        <Container maxWidth="md" sx={{ minHeight: "100vh", display: "flex", alignItems: "center" }}>
-          <Alert severity="error" sx={{ width: "100%" }}>
-            No se pudieron cargar los datos del usuario.
-          </Alert>
-        </Container>
-      </GradientBackground>
+      <div className={cn(TailwindStyles.loadingContainer, "bg-gradient-to-br from-blue-100 via-blue-200 to-blue-400")}>
+        <div className="text-center">
+          <div className="bg-red-500 text-white px-6 py-4 rounded-xl shadow-lg">
+            <p className="font-semibold">No se pudieron cargar los datos del usuario</p>
+          </div>
+        </div>
+      </div>
     );
   }
 
+  const passwordStrength = validatePassword(newPassword);
+
   return (
-    <GradientBackground>
-      <FloatingElements currentPage="signup" />
-      <Container maxWidth="md" sx={{ py: 4, minHeight: "100vh" }}>
-        <Fade in timeout={800}>
-          <StyledPaper elevation={24}>
-            {/* Header */}
-            <Box sx={{ display: "flex", alignItems: "center", mb: 4 }}>
-              <IconButton 
-                onClick={() => router.back()} 
-                sx={{ 
-                  mr: 2, 
-                  color: "#64748b",
-                  "&:hover": { 
-                    backgroundColor: "rgba(59, 130, 246, 0.1)",
-                    color: "#3b82f6"
-                  }
-                }}
+    <div className={cn(
+      "min-h-screen w-full flex items-center justify-center p-4 relative overflow-auto",
+      "bg-gradient-to-br from-blue-100 via-blue-300 to-blue-500"
+    )}>
+      {/* Main Content Container */}
+      <div className={TailwindStyles.mainContainer}>
+        <div className={cn(TailwindStyles.glassPaper, TailwindStyles.fadeIn)}>
+          {/* Header */}
+          <div className="mb-6">
+            {/* Desktop Header */}
+            <div className="hidden md:flex items-center gap-4">
+              <button
+                onClick={handleBack}
+                className="p-2 hover:bg-blue-100 rounded-full transition-colors duration-200"
               >
-                <Icon name="ArrowLeft" />
-              </IconButton>
-              <Typography 
-                variant="h4" 
-                sx={{ 
-                  fontWeight: 700,
-                  background: "linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                  flex: 1
-                }}
-              >
-                Mi Perfil
-              </Typography>
-              <ActionButton
-                variant="contained"
+                <Icon name="ArrowBack" className="text-blue-600" />
+              </button>
+              <div className="flex-1">
+                <h1 className="text-3xl font-bold text-blue-700 mb-1">
+                  Mi Perfil
+                </h1>
+                <p className="text-gray-600 text-sm">
+                  Gestiona tu información personal
+                </p>
+              </div>
+              <button
                 onClick={generatePDF}
-                startIcon={<Icon name="Download" />}
-                sx={{ 
-                  background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                  mr: 1
-                }}
+                className={cn(
+                  "px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl",
+                  "font-medium transition-all duration-200 shadow-md hover:shadow-lg",
+                  "flex items-center gap-2"
+                )}
               >
+                <Icon name="Download" className="text-lg" />
                 Descargar PDF
-              </ActionButton>
-              <ActionButton
-                variant={editMode ? "outlined" : "contained"}
+              </button>
+              <button
                 onClick={handleEditToggle}
-                startIcon={<Icon name={editMode ? "X" : "Edit"} />}
-                sx={editMode ? {
-                  borderColor: "#ef4444",
-                  color: "#ef4444",
-                  "&:hover": { borderColor: "#dc2626", backgroundColor: "rgba(239, 68, 68, 0.04)" }
-                } : {
-                  background: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)"
+                className={cn(
+                  "px-4 py-2 rounded-xl font-medium transition-all duration-200 shadow-md hover:shadow-lg",
+                  "flex items-center gap-2",
+                  editMode 
+                    ? "bg-red-100 hover:bg-red-200 text-red-700 border-2 border-red-300"
+                    : "bg-blue-600 hover:bg-blue-700 text-white"
+                )}
+              >
+                <Icon name={editMode ? "X" : "Edit"} className="text-lg" />
+                {editMode ? "Cancelar" : "Editar"}
+              </button>
+            </div>
+
+            {/* Mobile Header */}
+            <div className="md:hidden">
+              {/* Mobile Top Row */}
+              <div className="flex items-center gap-3 mb-4">
+                <button
+                  onClick={handleBack}
+                  className="p-2 hover:bg-blue-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                >
+                  <Icon name="ArrowBack" className="text-blue-600 text-xl" />
+                </button>
+                <div className="flex-1 min-w-0">
+                  <h1 className="text-2xl font-bold text-blue-700 truncate">
+                    Mi Perfil
+                  </h1>
+                  <p className="text-gray-600 text-xs truncate">
+                    Gestiona tu información personal
+                  </p>
+                </div>
+              </div>
+
+              {/* Mobile Action Buttons */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={generatePDF}
+                  className={cn(
+                    "px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg",
+                    "text-sm font-medium transition-all duration-200 shadow-md",
+                    "flex items-center justify-center gap-1.5"
+                  )}
+                >
+                  <Icon name="Download" className="text-base" />
+                  <span className="hidden xs:inline">PDF</span>
+                </button>
+                <button
+                  onClick={handleEditToggle}
+                  className={cn(
+                    "px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 shadow-md",
+                    "flex items-center justify-center gap-1.5",
+                    editMode 
+                      ? "bg-red-100 hover:bg-red-200 text-red-700 border border-red-300"
+                      : "bg-blue-600 hover:bg-blue-700 text-white"
+                  )}
+                >
+                  <Icon name={editMode ? "X" : "Edit"} className="text-base" />
+                  <span className="hidden xs:inline">{editMode ? "Cancelar" : "Editar"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Profile Image Section */}
+          <div className={TailwindStyles.formSection}>
+            <h3 className="text-xl font-bold text-blue-600 text-center mb-4">
+              <Icon name="Camera" className="mr-1 align-middle text-blue-600" />
+              Foto de Perfil
+            </h3>
+            <div className="flex items-center justify-center gap-6">
+              <Avatar
+                src={imagePreview || (userData.imagen ? `data:image/jpeg;base64,${userData.imagen}` : undefined)}
+                sx={{ 
+                  width: 160, 
+                  height: 160,
+                  border: '4px solid #93c5fd',
+                  boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)'
                 }}
               >
-                {editMode ? "Cancelar" : "Editar"}
-              </ActionButton>
-            </Box>
-
-            {/* Profile Image Section */}
-            <ProfileSection>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, color: "#334155" }}>
-                Foto de Perfil
-              </Typography>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
-                <Avatar
-                  src={imagePreview || (userData.imagen ? `data:image/jpeg;base64,${userData.imagen}` : undefined)}
-                  sx={{ 
-                    width: 100, 
-                    height: 100,
-                    border: "4px solid rgba(59, 130, 246, 0.2)",
-                    boxShadow: "0 4px 12px rgba(59, 130, 246, 0.15)"
-                  }}
-                >
-                  <Icon name="User" style={{ fontSize: 40 }} />
-                </Avatar>
-                {editMode && (
-                  <Box>
-                    <input
-                      accept="image/*"
-                      type="file"
-                      id="profile-image-upload"
-                      style={{ display: "none" }}
-                      onChange={handleImageChange}
-                    />
-                    <label htmlFor="profile-image-upload">
-                      <Button
-                        variant="outlined"
-                        component="span"
-                        startIcon={<Icon name="Camera" />}
-                        sx={{ 
-                          borderRadius: "12px",
-                          textTransform: "none"
-                        }}
-                      >
-                        Cambiar Foto
-                      </Button>
-                    </label>
-                  </Box>
-                )}
-              </Box>
-            </ProfileSection>
-
-            {/* Personal Information */}
-            <ProfileSection>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, color: "#334155" }}>
-                Información Personal
-              </Typography>
-              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 3 }}>
-                {/* Editable Fields */}
-                <Box>
-                  {editMode ? (
-                    <EditableField
-                      fullWidth
-                      label="Nombre"
-                      value={editedData.nombre || ""}
-                      onChange={(e) => handleInputChange("nombre", e.target.value)}
-                      error={!!validationErrors.nombre}
-                      helperText={validationErrors.nombre || "Solo se permiten letras y espacios"}
-                    />
-                  ) : (
-                    <ReadOnlyField
-                      fullWidth
-                      label="Nombre"
-                      value={userData.nombre || ""}
-                      InputProps={{ readOnly: true }}
-                    />
-                  )}
-                </Box>
-                <Box>
-                  {editMode ? (
-                    <EditableField
-                      fullWidth
-                      label="Apellido"
-                      value={editedData.apellido || ""}
-                      onChange={(e) => handleInputChange("apellido", e.target.value)}
-                      error={!!validationErrors.apellido}
-                      helperText={validationErrors.apellido || "Solo se permiten letras y espacios"}
-                    />
-                  ) : (
-                    <ReadOnlyField
-                      fullWidth
-                      label="Apellido"
-                      value={userData.apellido || ""}
-                      InputProps={{ readOnly: true }}
-                    />
-                  )}
-                </Box>
-
-                {/* Read-only Fields */}
-                <Box>
-                  <ReadOnlyField
-                    fullWidth
-                    label="Cédula"
-                    value={userData.cedula || ""}
-                    InputProps={{ readOnly: true }}
+                <Icon name="User" style={{ fontSize: '80px' }} />
+              </Avatar>
+              {editMode && (
+                <div>
+                  <input
+                    accept="image/*"
+                    type="file"
+                    id="profile-image-upload"
+                    className="hidden"
+                    onChange={handleImageChange}
                   />
-                </Box>
-                <Box>
-                  <ReadOnlyField
-                    fullWidth
-                    label="Usuario"
-                    value={userData.usuario || ""}
-                    InputProps={{ readOnly: true }}
-                  />
-                </Box>
-                <Box sx={{ gridColumn: "1 / -1" }}>
-                  <ReadOnlyField
-                    fullWidth
-                    label="Correo Electrónico"
-                    value={userData.correo || ""}
-                    InputProps={{ readOnly: true }}
-                  />
-                </Box>
-                <Box>
-                  <ReadOnlyField
-                    fullWidth
-                    label="Fecha de Nacimiento"
-                    value={userData.fechaNacimiento || ""}
-                    InputProps={{ readOnly: true }}
-                  />
-                </Box>
-                <Box>
-                  <ReadOnlyField
-                    fullWidth
-                    label="Género"
-                    value={userData.genero || ""}
-                    InputProps={{ readOnly: true }}
-                  />
-                </Box>
-              </Box>
-            </ProfileSection>
+                  <label htmlFor="profile-image-upload">
+                    <div
+                      className={cn(
+                        "px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-xl",
+                        "font-medium transition-all duration-200 border-2 border-blue-300",
+                        "flex items-center gap-2 cursor-pointer"
+                      )}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document.getElementById('profile-image-upload')?.click();
+                      }}
+                    >
+                      <Icon name="Camera" className="text-lg" />
+                      Cambiar Foto
+                    </div>
+                  </label>
+                </div>
+              )}
+            </div>
+          </div>
 
-            {/* Address Information */}
-            <ProfileSection>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, color: "#334155" }}>
-                Información de Dirección
-              </Typography>
-              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 3 }}>
-                <Box sx={{ gridColumn: "1 / -1" }}>
-                  {editMode ? (
-                    <EditableField
-                      fullWidth
-                      label="Dirección de Facturación"
-                      value={editedData.direccionFacturacion || ""}
-                      onChange={(e) => handleInputChange("direccionFacturacion", e.target.value)}
-                      multiline
-                      rows={2}
-                    />
-                  ) : (
-                    <ReadOnlyField
-                      fullWidth
-                      label="Dirección de Facturación"
-                      value={
-                        userData.direccionFacturacion || 
-                        (userData as any).direccionfacturacion || 
-                        "No especificada"
-                      }
-                      InputProps={{ readOnly: true }}
-                      multiline
-                      rows={2}
-                    />
-                  )}
-                </Box>
-                <Box>
-                  <ReadOnlyField
-                    fullWidth
-                    label="País"
-                    value={userData.pais || ""}
-                    InputProps={{ readOnly: true }}
-                  />
-                </Box>
-                {userData.estado && (
-                  <Box>
-                    <ReadOnlyField
-                      fullWidth
-                      label="Estado"
-                      value={userData.estado || ""}
-                      InputProps={{ readOnly: true }}
-                    />
-                  </Box>
-                )}
-                {userData.ciudad && (
-                  <Box>
-                    <ReadOnlyField
-                      fullWidth
-                      label="Ciudad"
-                      value={userData.ciudad || ""}
-                      InputProps={{ readOnly: true }}
-                    />
-                  </Box>
-                )}
-              </Box>
-            </ProfileSection>
-
-            {/* Password Section */}
-            <ProfileSection>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 600, color: "#334155" }}>
-                  Seguridad
-                </Typography>
-                <Button
-                  variant="outlined"
-                  onClick={() => setChangePasswordDialog(true)}
-                  startIcon={<Icon name="Key" />}
-                  sx={{ 
-                    borderRadius: "12px",
-                    textTransform: "none"
-                  }}
-                >
-                  Cambiar Contraseña
-                </Button>
-              </Box>
-              <ReadOnlyField
-                fullWidth
-                label="Contraseña"
-                type="password"
-                value="••••••••••••"
-                InputProps={{ readOnly: true }}
-              />
-            </ProfileSection>
-
-            {/* Save Changes Button */}
-            {editMode && (
-              <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 4, gap: 2 }}>
-                <ActionButton
-                  variant="outlined"
-                  onClick={handleEditToggle}
-                  sx={{ 
-                    borderColor: "#6b7280",
-                    color: "#6b7280",
-                    "&:hover": { 
-                      borderColor: "#374151",
-                      backgroundColor: "rgba(107, 114, 128, 0.04)"
-                    }
-                  }}
-                >
-                  Cancelar
-                </ActionButton>
-                <ActionButton
-                  variant="contained"
-                  onClick={handleSaveChanges}
-                  disabled={saving}
-                  startIcon={saving ? <CircularProgress size={20} color="inherit" /> : <Icon name="Save" />}
-                  sx={{ 
-                    background: "linear-gradient(135deg, #10b981 0%, #059669 100%)"
-                  }}
-                >
-                  {saving ? "Guardando..." : "Guardar Cambios"}
-                </ActionButton>
-              </Box>
-            )}
-          </StyledPaper>
-        </Fade>
-
-        {/* Change Password Dialog */}
-        <Dialog
-          open={changePasswordDialog}
-          onClose={() => {
-            setChangePasswordDialog(false);
-            setNewPassword("");
-            setConfirmPassword("");
-            setPasswordValidationErrors([]);
-          }}
-          maxWidth="sm"
-          fullWidth
-          PaperProps={{
-            sx: {
-              borderRadius: "16px",
-              padding: 2
-            }
-          }}
-        >
-          <DialogTitle sx={{ fontWeight: 600, color: "#334155" }}>
-            Cambiar Contraseña
-          </DialogTitle>
-          <DialogContent>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 2 }}>
+          {/* Personal Information */}
+          <div className={TailwindStyles.formSection}>
+            <h3 className="text-xl font-bold text-blue-600 text-center mb-4">
+              <Icon name="Person" className="mr-1 align-middle text-blue-600" />
+              Información Personal
+            </h3>
+            
+            <div className={TailwindStyles.formGrid}>
+              {/* Nombre */}
               <TextField
                 fullWidth
-                type={showPassword ? "text" : "password"}
-                label="Nueva Contraseña"
-                value={newPassword}
-                onChange={(e) => {
-                  const password = e.target.value;
-                  setNewPassword(password);
-                  // Actualizar validaciones en tiempo real
-                  setPasswordValidationErrors(validatePasswordStrength(password));
-                }}
+                label="Nombre"
+                value={editMode ? (editedData.nombre || "") : (userData.nombre || "")}
+                onChange={(e) => handleInputChange("nombre", e.target.value)}
+                error={!!validationErrors.nombre}
+                helperText={validationErrors.nombre || (editMode ? "Solo se permiten letras y espacios" : "")}
                 InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                      >
-                        <Icon name={showPassword ? "EyeOff" : "Eye"} />
-                      </IconButton>
+                  readOnly: !editMode,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Person" className="text-gray-500" />
                     </InputAdornment>
                   ),
                 }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "12px"
-                  }
-                }}
+                sx={editMode ? textFieldStyles.editable : textFieldStyles.readOnly}
               />
-              {/* Indicador de fortaleza de contraseña */}
-              <PasswordStrengthIndicator password={newPassword} />
-              
-              {/* Mostrar errores de validación */}
-              {passwordValidationErrors.length > 0 && (
-                <Box sx={{ mt: 1 }}>
-                  {passwordValidationErrors.map((error, index) => (
-                    <Typography
-                      key={index}
-                      variant="caption"
-                      sx={{
-                        display: 'block',
-                        color: '#ef4444',
-                        fontSize: '0.75rem',
-                        mt: 0.25
-                      }}
-                    >
-                      • {error}
-                    </Typography>
-                  ))}
-                </Box>
+
+              {/* Apellido */}
+              <TextField
+                fullWidth
+                label="Apellido"
+                value={editMode ? (editedData.apellido || "") : (userData.apellido || "")}
+                onChange={(e) => handleInputChange("apellido", e.target.value)}
+                error={!!validationErrors.apellido}
+                helperText={validationErrors.apellido || (editMode ? "Solo se permiten letras y espacios" : "")}
+                InputProps={{
+                  readOnly: !editMode,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Person" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={editMode ? textFieldStyles.editable : textFieldStyles.readOnly}
+              />
+
+              {/* Cédula */}
+              <TextField
+                fullWidth
+                label="Cédula"
+                value={userData.cedula || ""}
+                InputProps={{
+                  readOnly: true,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Badge" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles.readOnly}
+              />
+
+              {/* Usuario */}
+              <TextField
+                fullWidth
+                label="Usuario"
+                value={userData.usuario || ""}
+                InputProps={{
+                  readOnly: true,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="AccountCircle" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles.readOnly}
+              />
+            </div>
+
+            {/* Correo - Full Width */}
+            <div className="mt-4">
+              <TextField
+                fullWidth
+                label="Correo Electrónico"
+                value={userData.correo || ""}
+                InputProps={{
+                  readOnly: true,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Email" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles.readOnly}
+              />
+            </div>
+
+            <div className={cn(TailwindStyles.formGrid, "mt-4")}>
+              {/* Fecha de Nacimiento */}
+              <TextField
+                fullWidth
+                label="Fecha de Nacimiento"
+                value={(() => {
+                  // Intentar acceder al campo en ambos formatos (camelCase y lowercase)
+                  const fechaValue = userData.fechaNacimiento || (userData as any).fechanacimiento;
+                  
+                  console.log('🗓️ Valor de fecha:', {
+                    fechaNacimiento: userData.fechaNacimiento,
+                    fechanacimiento: (userData as any).fechanacimiento,
+                    fechaValue: fechaValue
+                  });
+                  
+                  if (!fechaValue) return "No especificada";
+                  
+                  try {
+                    // Intentar varios formatos de fecha
+                    const fecha = new Date(fechaValue);
+                    if (isNaN(fecha.getTime())) {
+                      // Si la fecha no es válida, mostrar el valor original
+                      return String(fechaValue);
+                    }
+                    // Formatear como DD/MM/YYYY
+                    const formatted = fecha.toLocaleDateString('es-ES', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric'
+                    });
+                    console.log('✅ Fecha formateada:', formatted);
+                    return formatted;
+                  } catch (error) {
+                    console.error('❌ Error formateando fecha:', error);
+                    return String(fechaValue);
+                  }
+                })()}
+                InputProps={{
+                  readOnly: true,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="CalendarToday" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles.readOnly}
+              />
+
+              {/* Género */}
+              <TextField
+                fullWidth
+                label="Género"
+                value={userData.genero || ""}
+                InputProps={{
+                  readOnly: true,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Wc" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles.readOnly}
+              />
+            </div>
+          </div>
+
+          {/* Address Information */}
+          <div className={TailwindStyles.formSection}>
+            <h3 className="text-xl font-bold text-blue-600 text-center mb-4">
+              <Icon name="LocationOn" className="mr-1 align-middle text-blue-600" />
+              Información de Dirección
+            </h3>
+
+            <div className={TailwindStyles.formGrid}>
+              {/* Dirección de Facturación */}
+              <TextField
+                fullWidth
+                label="Dirección de Facturación"
+                value={editMode ? (editedData.direccionFacturacion || "") : (userData.direccionFacturacion || (userData as any).direccionfacturacion || "No especificada")}
+                onChange={(e) => handleInputChange("direccionFacturacion", e.target.value)}
+                InputProps={{
+                  readOnly: !editMode,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Home" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={editMode ? textFieldStyles.editable : textFieldStyles.readOnly}
+              />
+
+              {/* País */}
+              <TextField
+                fullWidth
+                label="País"
+                value={userData.pais || ""}
+                InputProps={{
+                  readOnly: true,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Public" className="text-gray-500" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={textFieldStyles.readOnly}
+              />
+
+              {/* Estado */}
+              {userData.estado && (
+                <TextField
+                  fullWidth
+                  label="Estado"
+                  value={userData.estado || ""}
+                  InputProps={{
+                    readOnly: true,
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Icon name="LocationCity" className="text-gray-500" />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={textFieldStyles.readOnly}
+                />
               )}
+
+              {/* Ciudad */}
+              {userData.ciudad && (
+                <TextField
+                  fullWidth
+                  label="Ciudad"
+                  value={userData.ciudad || ""}
+                  InputProps={{
+                    readOnly: true,
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Icon name="Place" className="text-gray-500" />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={textFieldStyles.readOnly}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Security Section */}
+          <div className={TailwindStyles.formSection}>
+            <div className="flex items-center justify-between mb-4 gap-2">
+              <h3 className="text-xl font-bold text-blue-600 flex-1 min-w-0">
+                <Icon name="Security" className="mr-1 align-middle text-blue-600" />
+                <span className="hidden sm:inline">Seguridad</span>
+                <span className="sm:hidden">Seguridad</span>
+              </h3>
+              <button
+                onClick={() => setChangePasswordDialog(true)}
+                className={cn(
+                  "px-3 py-1.5 sm:px-4 sm:py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg sm:rounded-xl",
+                  "text-sm sm:text-base font-medium transition-all duration-200 border-2 border-blue-300",
+                  "flex items-center gap-1 sm:gap-2 flex-shrink-0"
+                )}
+              >
+                <Icon name="Key" className="text-base sm:text-lg" />
+                <span className="sm:hidden">Cambiar</span>
+                <span className="hidden sm:inline">Cambiar Contraseña</span>
+              </button>
+            </div>
+            <TextField
+              fullWidth
+              label="Contraseña"
+              type="password"
+              value="••••••••••••"
+              InputProps={{
+                readOnly: true,
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Icon name="Lock" className="text-gray-500" />
+                  </InputAdornment>
+                ),
+              }}
+              sx={textFieldStyles.readOnly}
+            />
+          </div>
+
+          {/* Save Changes Button */}
+          {editMode && (
+            <div className="flex gap-3 pt-4">
+              <button
+                onClick={handleEditToggle}
+                disabled={saving}
+                className={cn(
+                  "flex-1 px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700",
+                  "font-semibold rounded-xl transition-all duration-200",
+                  "disabled:opacity-50 disabled:cursor-not-allowed"
+                )}
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleSaveChanges}
+                disabled={saving}
+                className={cn(
+                  "flex-1 px-6 py-3 bg-gradient-to-r from-green-600 to-green-700",
+                  "hover:from-green-700 hover:to-green-800",
+                  "disabled:from-gray-400 disabled:to-gray-500",
+                  "text-white font-semibold rounded-xl",
+                  "shadow-lg hover:shadow-xl",
+                  "transform hover:-translate-y-1 transition-all duration-200",
+                  "disabled:transform-none disabled:cursor-not-allowed",
+                  "flex items-center justify-center gap-2"
+                )}
+              >
+                {saving ? (
+                  <>
+                    <div className={cn(TailwindStyles.loadingSpinner, "h-5 w-5")}></div>
+                    Guardando...
+                  </>
+                ) : (
+                  <>
+                    <Icon name="Save" sx={{ fontSize: 20 }} />
+                    Guardar Cambios
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Change Password Dialog */}
+      {changePasswordDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-scale-in">
+            <div className="mb-6">
+              <h3 className="text-2xl font-bold text-gray-900 mb-2">Cambiar Contraseña</h3>
+              <p className="text-sm text-gray-600">Ingresa tu nueva contraseña</p>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <TextField
+                  fullWidth
+                  type={showPassword ? "text" : "password"}
+                  label="Nueva Contraseña"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  InputProps={{
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          onClick={() => setShowPassword(!showPassword)}
+                          edge="end"
+                        >
+                          <Icon name={showPassword ? "VisibilityOff" : "Visibility"} />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={textFieldStyles.editable}
+                />
+                {/* Indicador de fortaleza */}
+                {newPassword && (
+                  <div className="mt-2">
+                    <LinearProgress
+                      variant="determinate"
+                      value={passwordStrength.score}
+                      className="h-1.5 rounded-full bg-gray-200"
+                      sx={{
+                        '& .MuiLinearProgress-bar': {
+                          backgroundColor: passwordStrength.color,
+                          borderRadius: 3,
+                        },
+                      }}
+                    />
+                    <p 
+                      className="text-xs mt-1 font-medium"
+                      style={{ color: passwordStrength.color }}
+                    >
+                      {passwordStrength.message}
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <TextField
                 fullWidth
                 type="password"
@@ -1128,80 +1161,69 @@ export default function ProfilePage() {
                     ? "Las contraseñas no coinciden"
                     : ""
                 }
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "12px"
-                  }
-                }}
+                sx={textFieldStyles.editable}
               />
-            </Box>
-          </DialogContent>
-          <DialogActions sx={{ padding: 3, gap: 1 }}>
-            <Button
-              onClick={() => {
-                setChangePasswordDialog(false);
-                setNewPassword("");
-                setConfirmPassword("");
-                setPasswordValidationErrors([]);
-              }}
-              sx={{ 
-                borderRadius: "12px",
-                textTransform: "none"
-              }}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="contained"
-              onClick={handleChangePassword}
-              disabled={
-                !newPassword || 
-                !confirmPassword || 
-                passwordValidationErrors.length > 0 ||
-                newPassword !== confirmPassword
-              }
-              sx={{ 
-                borderRadius: "12px",
-                textTransform: "none",
-                background: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)"
-              }}
-            >
-              Cambiar Contraseña
-            </Button>
-          </DialogActions>
-        </Dialog>
+            </div>
 
-        {/* Success/Error Snackbars */}
-        <Snackbar
-          open={showSuccess}
-          autoHideDuration={4000}
-          onClose={() => setShowSuccess(false)}
-          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        >
-          <Alert 
-            onClose={() => setShowSuccess(false)} 
-            severity="success"
-            sx={{ borderRadius: "12px" }}
-          >
-            Perfil actualizado exitosamente
-          </Alert>
-        </Snackbar>
+            <div className="flex flex-col sm:flex-row gap-3 mt-6">
+              <button
+                onClick={() => {
+                  setChangePasswordDialog(false);
+                  setNewPassword("");
+                  setConfirmPassword("");
+                }}
+                className="flex-1 px-4 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-semibold transition-all duration-200 order-2 sm:order-1"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleChangePassword}
+                disabled={
+                  !newPassword || 
+                  !confirmPassword || 
+                  validatePasswordStrength(newPassword).length > 0 ||
+                  newPassword !== confirmPassword
+                }
+                className={cn(
+                  "flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl",
+                  "font-semibold transition-all duration-200 shadow-lg hover:shadow-xl",
+                  "disabled:opacity-50 disabled:cursor-not-allowed order-1 sm:order-2"
+                )}
+              >
+                Cambiar Contraseña
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-        <Snackbar
-          open={showError}
-          autoHideDuration={4000}
-          onClose={() => setShowError(false)}
-          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        >
-          <Alert 
-            onClose={() => setShowError(false)} 
-            severity="error"
-            sx={{ borderRadius: "12px" }}
+      {/* Success Notification */}
+      {showSuccess && (
+        <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center animate-slide-in-right">
+          <Icon name="CheckCircle" className="mr-1" />
+          <span>{errorMessage || "¡Operación exitosa!"}</span>
+          <button 
+            onClick={() => setShowSuccess(false)}
+            className={TailwindStyles.notificationCloseButton}
           >
-            {errorMessage}
-          </Alert>
-        </Snackbar>
-      </Container>
-    </GradientBackground>
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Error Notification */}
+      {showError && (
+        <div className={TailwindStyles.errorNotification}>
+          <Icon name="Alert" className="mr-1" />
+          <span>{errorMessage}</span>
+          <button 
+            onClick={() => setShowError(false)}
+            className={TailwindStyles.notificationCloseButton}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

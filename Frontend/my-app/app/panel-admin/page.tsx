@@ -144,14 +144,6 @@ export default function DashboardPage() {
       action: () => router.push("/reservas"),
     },
     {
-      title: "Vuelos",
-      description: isCliente ? "Buscar vuelos" : "Gestionar vuelos",
-      icon: "Plane",
-      colorClass: "text-green-600",
-      bgClass: "bg-green-100",
-      action: () => router.push("/vuelos"),
-    },
-    {
       title: "Mi Perfil",
       description: "Ver y editar perfil",
       icon: "User",
@@ -164,14 +156,6 @@ export default function DashboardPage() {
   // Solo admins pueden ver las opciones de gestión
   if (isAdmin) {
     dashboardItems.push(
-      {
-        title: "Usuarios",
-        description: "Gestionar usuarios",
-        icon: "Users",
-        colorClass: "text-emerald-700",
-        bgClass: "bg-emerald-100",
-        action: () => router.push("/users"),
-      },
       {
         title: "Crear Vuelo",
         description: "Agregar nuevos vuelos",
@@ -398,7 +382,7 @@ export default function DashboardPage() {
                   Acciones Rápidas
                 </h3>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {dashboardItems.map((item, index) => (
                     <div 
                       key={index}
