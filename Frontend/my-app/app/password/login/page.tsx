@@ -6,68 +6,24 @@ import { object, string, type infer as zodInfer } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
-import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import InputAdornment from "@mui/material/InputAdornment";
 import IconButton from "@mui/material/IconButton";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
-import { styled } from "@mui/material/styles";
 import { Icon } from "../../../src/components";
 import { apiService } from "../../../src/services/api";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { useRouter } from "next/navigation";
+import { cn, MuiStyles, combineMuiStyles, getTextFieldStyles, getTypographyStyles, getButtonStyles } from "../../../src/styles/tailwind-components";
 
+// Schema de validación
 const loginSchema = object({
   username: string().trim().min(1, "El usuario es requerido"),
   password: string().trim().min(1, "La contraseña es requerida"),
 });
 
 type LoginFormData = zodInfer<typeof loginSchema>;
-
-// Styled components for better visual appeal
-const StyledTextField = styled(TextField)(({ theme }) => ({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: "rgba(248, 250, 252, 0.8)",
-    borderRadius: "12px",
-    transition: "all 0.3s ease",
-    "&:hover": {
-      backgroundColor: "rgba(248, 250, 252, 1)",
-      transform: "translateY(-2px)",
-      boxShadow: "0 4px 12px rgba(5, 142, 208, 0.2)",
-    },
-    "&.Mui-focused": {
-      backgroundColor: "white",
-      boxShadow: "0 6px 20px rgba(5, 142, 208, 0.25)",
-    },
-  },
-  "& .MuiInputLabel-root": {
-    color: "#64748b",
-    "&.Mui-focused": {
-      color: "#058ED0",
-    },
-  },
-}));
-
-const AnimatedButton = styled(Button)(({ theme }) => ({
-  borderRadius: "12px",
-  padding: "12px 24px",
-  textTransform: "none",
-  fontSize: "1.1rem",
-  fontWeight: "600",
-  background: "linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    background: "linear-gradient(135deg, #1e40af 0%, #2563eb 100%)",
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 25px rgba(30, 58, 138, 0.4)",
-  },
-  "&:disabled": {
-    background: "linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)",
-    transform: "none",
-    boxShadow: "none",
-  },
-}));
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -77,7 +33,7 @@ export default function LoginPage() {
   const [showAlert, setShowAlert] = useState(false);
   const [hasCredentialsError, setHasCredentialsError] = useState(false);
   
-  const { login, checkProfileCompletion } = useAuth();
+  const { login } = useAuth();
   const router = useRouter();
 
   const {
@@ -91,11 +47,21 @@ export default function LoginPage() {
     reValidateMode: "onBlur",
   });
 
+  const handleBackToHome = () => {
+    router.push('/');
+  };
+
+  const clearCredentialsError = () => {
+    if (hasCredentialsError) {
+      setHasCredentialsError(false);
+    }
+  };
+
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
     setErrorMessage("");
     setSuccessMessage("");
-    setHasCredentialsError(false); // Limpiar errores de credenciales al intentar login
+    setHasCredentialsError(false);
     
     try {
       console.log("🔐 Intentando login con:", data);
@@ -218,309 +184,206 @@ export default function LoginPage() {
   const isFormFilled = username?.trim().length > 0 && password?.trim().length > 0;
 
   return (
-    <>
-      <Box sx={{ 
-        display: 'flex', 
-        minHeight: '100vh',
-        width: '100%'
-      }}>
-        {/* Panel izquierdo - Imagen */}
-        <Box sx={{
-          flex: 1,
-          position: 'relative',
-          backgroundImage: 'url(/imagenlogin.jpg)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          display: { xs: 'none', md: 'flex' },
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          color: 'white',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.4)',
-            zIndex: 1
-          }
-        }}>
-          <Box sx={{ 
-            position: 'relative', 
-            zIndex: 2, 
-            textAlign: 'center',
-            px: 4 
-          }}>
+    <div className="flex min-h-screen w-full">
+      {/* Panel izquierdo - Imagen */}
+      <div 
+        className="hidden md:flex flex-1 relative bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: 'url(/imagenlogin.jpg)' }}
+      >
+        {/* Overlay */}
+        <div className="absolute inset-0 bg-black/40"></div>
+        
+        {/* Contenido */}
+        <div className="relative z-10 flex flex-col justify-center items-center text-white px-8">
+          <div className="text-center max-w-lg">
             <Typography
               variant="h2"
-              sx={{
-                fontWeight: 'bold',
-                mb: 3,
-                fontSize: '3rem',
-                textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-              }}
+              className="text-4xl lg:text-5xl font-bold mb-6 drop-shadow-lg"
             >
               Tu próxima aventura te espera
             </Typography>
             <Typography
               variant="h6"
-              sx={{
-                fontSize: '1.2rem',
-                opacity: 0.9,
-                textShadow: '1px 1px 2px rgba(0,0,0,0.5)',
-                maxWidth: 400,
-                mx: 'auto',
-                lineHeight: 1.6
-              }}
+              className="text-lg lg:text-xl opacity-90 drop-shadow-md leading-relaxed"
             >
               Descubre destinos increíbles y vive experiencias únicas con VuelaVuela
             </Typography>
-          </Box>
-        </Box>
+          </div>
+        </div>
+      </div>
 
-        {/* Panel derecho - Formulario */}
-        <Box sx={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: { xs: 3, md: 6 },
-          backgroundColor: '#f8fafc',
-          minHeight: '100vh'
-        }}>
-          {/* Logo y Header */}
-          <Box sx={{ 
-            width: '100%', 
-            maxWidth: 400, 
-            textAlign: 'center', 
-            mb: 4 
-          }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 3, gap: 2 }}>
-              <Box
-                component="img"
-                src="/vvicon.png"
-                alt="VuelaVuela"
-                sx={{
-                  height: 48,
-                  width: 'auto',
-                  maxWidth: 120,
-                  // Ocultar en dispositivos móviles
-                  display: { xs: "none", sm: "block" },
-                }}
-              />
-              <Typography
-                variant="h3"
-                sx={{
-                  fontWeight: 'bold',
-                  color: '#1e3a8a',
-                  fontSize: { xs: '1.8rem', md: '2.2rem' },
-                  fontFamily: '"Roboto", "Arial", sans-serif',
-                  letterSpacing: '0.5px',
-                  textShadow: '0 1px 2px rgba(30, 58, 138, 0.1)',
-                }}
-              >
-                VUELAVUELA
-              </Typography>
-            </Box>
-            <Typography
-              variant="body1"
-              sx={{
-                color: '#64748b',
-                fontSize: '1rem',
-                mb: 1
-              }}
-            >
-              Inicia sesión para continuar
-            </Typography>
-          </Box>
+      {/* Panel derecho - Formulario */}
+      <div className="flex-1 flex flex-col justify-center items-center p-6 md:p-8 bg-slate-50">
+        {/* Botón de regreso al home */}
+        <button
+          onClick={handleBackToHome}
+          className={cn(
+            "absolute top-4 right-4 p-2 rounded-full",
+            "bg-blue-100 hover:bg-blue-200 text-blue-600",
+            "transition-all duration-200 hover:scale-110",
+            "flex items-center gap-2 text-sm font-medium"
+          )}
+        >
+          <Icon name="Home" className="text-lg" />
+          <span className="hidden sm:inline">Inicio</span>
+        </button>
 
-          {/* Formulario de Login */}
-          <Box
-            component="form"
-            onSubmit={handleSubmit(onSubmit)}
-            sx={{
-              width: "100%",
-              maxWidth: 400,
-              minHeight: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-              overflow: "visible",
-            }}
+        {/* Logo y Header */}
+        <div className="text-center mb-8 w-full max-w-md">
+          {/* Logo visible en todas las pantallas */}
+          <div className="flex justify-center mb-4">
+            <img
+              src="/vvicon.png"
+              alt="VuelaVuela"
+              className="h-10 sm:h-12 w-auto"
+            />
+          </div>
+          
+          {/* Título principal */}
+          <Typography
+            variant="h3"
+            sx={getTypographyStyles('logoTitle')}
           >
-            <StyledTextField
-              fullWidth
-              label="Usuario"
-              variant="outlined"
-              margin="normal"
-              {...register("username")}
-              error={!!errors.username || hasCredentialsError}
-              helperText={
-                errors.username?.message || 
-                (hasCredentialsError ? "Credenciales incorrectas" : "")
-              }
-              onChange={(e) => {
-                // Llamar al onChange original de react-hook-form
-                register("username").onChange(e);
-                // Limpiar el error de credenciales cuando el usuario empiece a escribir
-                if (hasCredentialsError) {
-                  setHasCredentialsError(false);
-                }
-              }}
-              sx={{
-                ...(hasCredentialsError && {
-                  '& .MuiOutlinedInput-root': {
-                    '& fieldset': {
-                      borderColor: '#dc2626 !important',
-                      borderWidth: '2px',
-                    },
-                    '&:hover fieldset': {
-                      borderColor: '#dc2626 !important',
-                    },
-                  },
-                }),
-                mb: 2
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Icon name="Person" sx={{ color: "#64748b" }} />
-                  </InputAdornment>
-                ),
-              }}
-            />
+            VUELAVUELA
+          </Typography>
+          
+          <Typography
+            variant="body1"
+            sx={getTypographyStyles('subtitle')}
+          >
+            Inicia sesión para continuar
+          </Typography>
+        </div>
 
-            <StyledTextField
-              fullWidth
-              label="Contraseña"
-              type={showPassword ? "text" : "password"}
-              variant="outlined"
-              margin="normal"
-              {...register("password")}
-              error={!!errors.password || hasCredentialsError}
-              helperText={
-                errors.password?.message || 
-                (hasCredentialsError ? "Credenciales incorrectas" : "")
+        {/* Formulario de Login */}
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="w-full max-w-md space-y-4"
+        >
+          <TextField
+            fullWidth
+            label="Usuario"
+            variant="outlined"
+            margin="normal"
+            {...register("username")}
+            error={!!errors.username || hasCredentialsError}
+            helperText={
+              errors.username?.message || 
+              (hasCredentialsError ? "Credenciales incorrectas" : "")
+            }
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              register("username").onChange(e);
+              if (hasCredentialsError) {
+                setHasCredentialsError(false);
               }
-              onChange={(e) => {
-                // Llamar al onChange original de react-hook-form
-                register("password").onChange(e);
-                // Limpiar el error de credenciales cuando el usuario empiece a escribir
-                if (hasCredentialsError) {
-                  setHasCredentialsError(false);
-                }
-              }}
-              sx={{
-                ...(hasCredentialsError && {
-                  '& .MuiOutlinedInput-root': {
-                    '& fieldset': {
-                      borderColor: '#dc2626 !important',
-                      borderWidth: '2px',
-                    },
-                    '&:hover fieldset': {
-                      borderColor: '#dc2626 !important',
-                    },
-                  },
-                }),
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Icon name="Lock" sx={{ color: "#64748b" }} />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                      sx={{ color: "#64748b" }}
-                    >
-                      {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
+            }}
+            sx={getTextFieldStyles('base', hasCredentialsError, { mb: 2 })}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Icon name="Person" className="text-slate-600" />
+                </InputAdornment>
+              ),
+            }}
+          />
 
-            <AnimatedButton
+          <TextField
+            fullWidth
+            label="Contraseña"
+            type={showPassword ? "text" : "password"}
+            variant="outlined"
+            margin="normal"
+            {...register("password")}
+            error={!!errors.password || hasCredentialsError}
+            helperText={
+              errors.password?.message || 
+              (hasCredentialsError ? "Credenciales incorrectas" : "")
+            }
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              register("password").onChange(e);
+              if (hasCredentialsError) {
+                setHasCredentialsError(false);
+              }
+            }}
+            sx={getTextFieldStyles('base', hasCredentialsError)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Icon name="Lock" className="text-slate-600" />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    onClick={() => setShowPassword(!showPassword)}
+                    edge="end"
+                    className="text-slate-600"
+                  >
+                    {showPassword ? <Icon name="VisibilityOff" /> : <Icon name="Visibility" />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <div className="pt-4">
+            <Button
               type="submit"
               fullWidth
               variant="contained"
               disabled={!isFormFilled || isLoading}
-              sx={{
-                mb: 2,
-              }}
+              className="mb-2"
+              sx={getButtonStyles('primary')}
             >
               {isLoading ? (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Box
-                    sx={{
-                      width: 20,
-                      height: 20,
-                      border: "2px solid transparent",
-                      borderTop: "2px solid white",
-                      borderRadius: "50%",
-                      animation: "spin 1s linear infinite",
-                    }}
-                  />
+                <div className="flex items-center gap-2">
+                  <div className="w-5 h-5 border-2 border-transparent border-t-white rounded-full animate-spin" />
                   Iniciando sesión...
-                </Box>
+                </div>
               ) : (
                 "Iniciar sesión"
               )}
-            </AnimatedButton>
-
-            <Button
-              href="/password/forgot-password"
-              variant="text"
-              sx={{
-                display: "block",
-                width: "100%",
-                textAlign: "center",
-                color: "#64748b",
-                textTransform: "none",
-                fontSize: "0.875rem",
-                fontWeight: "400",
-                transition: "color 0.3s ease",
-                mb: 2,
-                "&:hover": {
-                  color: "#058ED0",
-                  backgroundColor: "rgba(5, 142, 208, 0.05)",
-                  textDecoration: "underline",
-                },
-              }}
-            >
-              ¿Olvidaste tu contraseña?
             </Button>
+          </div>
 
-            <Box sx={{ textAlign: "center" }}>
-              <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
-                ¿No tienes cuenta?
-              </Typography>
-              <Button
-                href="/password/signup"
-                variant="text"
-                sx={{
-                  color: "#058ED0",
-                  textTransform: "none",
-                  fontWeight: "600",
-                  fontSize: "0.9rem",
-                  "&:hover": {
-                    backgroundColor: "rgba(5, 142, 208, 0.05)",
-                    textDecoration: "underline",
-                  },
-                }}
-              >
-                Crear cuenta nueva
-              </Button>
-            </Box>
-          </Box>
-        </Box>
-      </Box>
+          <Button
+            href="/password/forgot-password"
+            variant="text"
+            sx={getButtonStyles('text', { 
+              display: 'block', 
+              width: '100%', 
+              textAlign: 'center',
+              mb: 2,
+              color: '#2563eb',
+              fontWeight: 500,
+              fontSize: '0.875rem'
+            })}
+          >
+            ¿Olvidaste tu contraseña?
+          </Button>
+
+          <div className="text-center">
+            <Typography variant="body2" className="text-slate-600 mb-1">
+              ¿No tienes cuenta?
+            </Typography>
+            <Button
+              href="/password/signup"
+              variant="text"
+              sx={getButtonStyles('text', { 
+                display: 'block', 
+                width: '100%', 
+                textAlign: 'center',
+                mb: 2,
+                color: '#2563eb',
+                fontWeight: 500,
+                fontSize: '0.875rem'
+              })}
+            >
+              Crear cuenta nueva
+            </Button>
+          </div>
+        </form>
+      </div>
 
       {/* Success/Error Snackbar */}
       <Snackbar
@@ -532,11 +395,11 @@ export default function LoginPage() {
         <Alert
           onClose={() => setShowAlert(false)}
           severity={successMessage ? 'success' : 'error'}
-          sx={{ width: '100%' }}
+          className="w-full"
         >
           {successMessage || errorMessage}
         </Alert>
       </Snackbar>
-    </>
+    </div>
   );
 }

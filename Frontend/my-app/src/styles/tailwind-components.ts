@@ -497,3 +497,226 @@ export const getProgressBarClasses = (
   
   return cn(baseClasses, width, colorClass);
 };
+
+// === ESTILOS PARA MATERIAL-UI ===
+// Estilos reutilizables para componentes MUI que pueden ser usados en cualquier página
+
+export const MuiStyles = {
+  // === TYPOGRAPHY STYLES ===
+  // Título del logo principal
+  logoTitle: {
+    fontSize: { xs: '1.25rem', sm: '1.5rem', md: '1.875rem' }, // 20px, 24px, 30px
+    fontWeight: 'bold',
+    color: '#1e3a8a',
+    letterSpacing: '0.025em',
+    marginBottom: 2
+  },
+
+  // Subtítulo descriptivo
+  subtitle: {
+    fontSize: { xs: '0.875rem', sm: '1rem' }, // 14px en móvil, 16px en desktop
+    color: '#64748b',
+    marginBottom: 1
+  },
+
+  // Título de sección
+  sectionTitle: {
+    fontSize: { xs: '1.125rem', sm: '1.25rem', md: '1.5rem' }, // 18px, 20px, 24px
+    fontWeight: 600,
+    color: '#1e40af',
+    marginBottom: 2
+  },
+
+  // === TEXTFIELD STYLES ===
+  // TextField base con animaciones y hover effects
+  baseTextField: {
+    '& .MuiOutlinedInput-root': {
+      backgroundColor: 'rgba(248, 250, 252, 0.8)',
+      borderRadius: '12px',
+      transition: 'all 0.3s ease',
+      '&:hover': {
+        backgroundColor: 'rgba(248, 250, 252, 1)',
+        transform: 'translateY(-2px)',
+        boxShadow: '0 4px 12px rgba(5, 142, 208, 0.2)',
+      },
+      '&.Mui-focused': {
+        backgroundColor: 'white',
+        boxShadow: '0 6px 20px rgba(5, 142, 208, 0.25)',
+      },
+    },
+    '& .MuiInputLabel-root': {
+      color: '#64748b',
+      '&.Mui-focused': {
+        color: '#058ED0',
+      },
+    },
+  },
+
+  // TextField con estado de error (credenciales incorrectas, validaciones, etc.)
+  errorTextField: {
+    '& .MuiOutlinedInput-root': {
+      '& fieldset': {
+        borderColor: '#dc2626 !important',
+        borderWidth: '2px',
+      },
+      '&:hover fieldset': {
+        borderColor: '#dc2626 !important',
+      },
+    },
+  },
+
+  // TextField para profile/admin pages (tema azul pastel)
+  profileTextField: {
+    '& .MuiOutlinedInput-root': {
+      backgroundColor: 'rgba(219, 234, 254, 0.3)', // blue-100/30
+      borderRadius: '12px',
+      transition: 'all 0.3s ease',
+      '&:hover': {
+        backgroundColor: 'rgba(219, 234, 254, 0.5)', // blue-100/50
+        transform: 'translateY(-1px)',
+        boxShadow: '0 4px 12px rgba(59, 130, 246, 0.15)',
+      },
+      '&.Mui-focused': {
+        backgroundColor: 'white',
+        boxShadow: '0 6px 20px rgba(59, 130, 246, 0.25)',
+      },
+    },
+    '& .MuiInputLabel-root': {
+      color: '#3b82f6',
+      '&.Mui-focused': {
+        color: '#1d4ed8',
+      },
+    },
+  },
+
+  // === BUTTON STYLES ===
+  // Botón primario con gradiente azul (para acciones principales)
+  primaryButton: {
+    borderRadius: '12px',
+    padding: '12px 24px',
+    textTransform: 'none',
+    fontSize: '1.1rem',
+    fontWeight: '600',
+    background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
+    transition: 'all 0.3s ease',
+    '&:hover': {
+      background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
+      transform: 'translateY(-2px)',
+      boxShadow: '0 8px 25px rgba(30, 58, 138, 0.4)',
+    },
+    '&:disabled': {
+      background: 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)',
+      transform: 'none',
+      boxShadow: 'none',
+    },
+  },
+
+  // Botón secundario con borde (para acciones secundarias)
+  secondaryButton: {
+    borderRadius: '8px',
+    padding: '8px 16px',
+    textTransform: 'none',
+    fontSize: '0.875rem',
+    fontWeight: '500',
+    border: '2px solid #3b82f6',
+    color: '#3b82f6',
+    backgroundColor: 'transparent',
+    transition: 'all 0.3s ease',
+    '&:hover': {
+      backgroundColor: '#3b82f6',
+      color: 'white',
+      transform: 'translateY(-1px)',
+    },
+  },
+
+  // Botón de texto (para enlaces/acciones sutiles)
+  textButton: {
+    textTransform: 'none',
+    fontSize: '0.875rem',
+    fontWeight: '400',
+    color: '#64748b',
+    padding: '4px 8px',
+    borderRadius: '6px',
+    transition: 'all 0.2s ease',
+    '&:hover': {
+      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+      color: '#2563eb',
+    },
+  },
+
+  // Botón de peligro (para acciones destructivas)
+  dangerButton: {
+    borderRadius: '8px',
+    padding: '8px 16px',
+    textTransform: 'none',
+    fontSize: '0.875rem',
+    fontWeight: '500',
+    backgroundColor: '#fef2f2',
+    color: '#dc2626',
+    border: '1px solid #fecaca',
+    transition: 'all 0.2s ease',
+    '&:hover': {
+      backgroundColor: '#fee2e2',
+      borderColor: '#fca5a5',
+      transform: 'translateY(-1px)',
+      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.2)',
+    },
+  },
+};
+
+// === FUNCIONES HELPER PARA MUI ===
+// Función para combinar estilos de MUI
+export const combineMuiStyles = (...styleObjects: any[]): any => {
+  return styleObjects.reduce((acc, style) => {
+    if (!style) return acc;
+    
+    // Merge nested objects properly (like sx styles)
+    Object.keys(style).forEach(key => {
+      if (typeof style[key] === 'object' && !Array.isArray(style[key]) && style[key] !== null) {
+        acc[key] = { ...acc[key], ...style[key] };
+      } else {
+        acc[key] = style[key];
+      }
+    });
+    
+    return acc;
+  }, {});
+};
+
+// Función para obtener estilos de TextField basados en estado
+export const getTextFieldStyles = (
+  variant: 'base' | 'profile' = 'base',
+  hasError: boolean = false,
+  additionalStyles: any = {}
+): any => {
+  const baseStyle = variant === 'profile' ? MuiStyles.profileTextField : MuiStyles.baseTextField;
+  
+  return combineMuiStyles(
+    baseStyle,
+    hasError ? MuiStyles.errorTextField : {},
+    additionalStyles
+  );
+};
+
+// Función para obtener estilos de Typography responsivos
+export const getTypographyStyles = (
+  variant: 'logoTitle' | 'subtitle' | 'sectionTitle',
+  additionalStyles: any = {}
+): any => {
+  return combineMuiStyles(MuiStyles[variant], additionalStyles);
+};
+
+// Función para obtener estilos de Button basados en variante
+export const getButtonStyles = (
+  variant: 'primary' | 'secondary' | 'text' | 'danger' = 'primary',
+  additionalStyles: any = {}
+): any => {
+  const styleMap = {
+    primary: MuiStyles.primaryButton,
+    secondary: MuiStyles.secondaryButton,
+    text: MuiStyles.textButton,
+    danger: MuiStyles.dangerButton,
+  };
+  
+  return combineMuiStyles(styleMap[variant], additionalStyles);
+};
