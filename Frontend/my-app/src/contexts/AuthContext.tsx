@@ -97,7 +97,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         tabla: decoded.tabla
       };
     } catch (error) {
-      console.error('Error decodificando JWT:', error);
       return null;
     }
   };
@@ -106,29 +105,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const loadUserSession = async () => {
       try {
-        console.log('🔍 AuthContext: Iniciando carga de sesión...');
-        
         // Prioridad 1: Verificar token JWT real
         const savedToken = localStorage.getItem('vuelavuela_token');
         const savedUser = localStorage.getItem('vuelavuela_user');
-        
-        console.log('📋 Tokens disponibles:', {
-          jwt_token: savedToken ? 'Existe' : 'No existe',
-          user_data: savedUser ? 'Existe' : 'No existe'
-        });
 
         if (savedToken && savedUser) {
           try {
             // Verificar que el token JWT no haya expirado
             if (!isTokenExpired(savedToken)) {
               const userData = JSON.parse(savedUser);
-              console.log('✅ Sesión válida encontrada para:', userData.usuario, '- Rol:', userData.rol);
-              
               setUser(userData);
               setToken(savedToken);
-              console.log('🔐 Sesión restaurada exitosamente');
             } else {
-              console.log('⚠️ Token expirado, limpiando sesión');
               localStorage.removeItem('vuelavuela_token');
               localStorage.removeItem('vuelavuela_user');
               localStorage.removeItem('token'); // Limpiar token legacy
@@ -141,20 +129,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         } else if (savedToken && !savedUser) {
           // Caso: Solo tenemos token JWT, intentar decodificar
-          console.log('🔄 Solo token disponible, decodificando...');
           const userData = decodeJWT(savedToken);
           if (userData && !isTokenExpired(savedToken)) {
-            console.log('✅ Token decodificado exitosamente');
             setUser(userData);
             setToken(savedToken);
             localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
           } else {
-            console.log('❌ Token inválido o expirado, limpiando');
             localStorage.removeItem('vuelavuela_token');
             localStorage.removeItem('token');
           }
-        } else {
-          console.log('❌ No hay sesión válida almacenada');
         }
       } catch (error) {
         console.error('❌ Error crítico cargando sesión:', error);
@@ -163,7 +146,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem('vuelavuela_token');
         localStorage.removeItem('token');
       } finally {
-        console.log('🏁 Carga de sesión completada');
         setLoading(false);
       }
     };
@@ -179,7 +161,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token.includes('.') && token.split('.').length === 3) {
       const checkTokenValidity = () => {
         if (isTokenExpired(token)) {
-          console.log('🚫 Token expirado detectado, cerrando sesión automáticamente');
           logout();
         }
       };
@@ -199,7 +180,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user || loading) return;
 
     const currentPath = window.location.pathname;
-    console.log('🔄 Verificando redirección para:', user.rol, 'en ruta:', currentPath);
 
     // Evitar redirecciones en rutas de autenticación
     const authRoutes = ['/password/login', '/password/register', '/password/forgot', '/password/reset'];
@@ -215,7 +195,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isInRestrictedRoute = restrictedRoutes.some(route => currentPath.startsWith(route));
         
         if (isInRestrictedRoute) {
-          console.log('🔄 Cliente sin permisos, redirigiendo a home');
           router.push('/');
         }
       }
@@ -226,13 +205,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (loginData: any) => {
     try {
-      console.log('✅ Login iniciado con datos:', loginData);
-      
       let userData: User;
       
       // Verificar si es un token JWT (para root/admin)
       if (typeof loginData === 'string') {
-        console.log('🔑 Login con token JWT');
         const decodedData = decodeJWT(loginData);
         if (!decodedData) {
           throw new Error('Token JWT inválido');
@@ -240,8 +216,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         
         // Para administradores, necesitamos obtener el idadmin del backend
         if (decodedData.rol === 'admin') {
-          console.log('🔍 Admin detectado, obteniendo datos completos del backend...');
-          
           try {
             // Hacer petición para obtener datos completos del admin
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';

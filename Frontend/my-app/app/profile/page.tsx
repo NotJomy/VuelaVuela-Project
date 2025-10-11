@@ -11,7 +11,7 @@ import {
   LinearProgress,
 } from "@mui/material";
 import { Icon } from "../../src/components";
-import { TailwindStyles, cn } from "../../src/styles/tailwind-components";
+import { TailwindStyles, MuiStyles, cn, getProfileTextFieldStyles, getPasswordProgressBarStyles } from "../../src/styles/tailwind-components";
 import { apiService } from "../../src/services/api";
 import jsPDF from "jspdf";
 
@@ -86,28 +86,6 @@ const validatePassword = (password: string) => {
   }
   
   return { strength: 'none', score: 0, message: '', color: '#e5e7eb' };
-};
-
-// Estilos consistentes para TextField
-const textFieldStyles = {
-  editable: {
-    '& .MuiOutlinedInput-root': {
-      borderRadius: '12px',
-      backgroundColor: 'white',
-      '& fieldset': {
-        borderRadius: '12px',
-      },
-    },
-  },
-  readOnly: {
-    '& .MuiOutlinedInput-root': {
-      borderRadius: '12px',
-      backgroundColor: '#f8fafc',
-      '& fieldset': {
-        borderRadius: '12px',
-      },
-    },
-  },
 };
 
 interface UserData {
@@ -730,12 +708,7 @@ export default function ProfilePage() {
             <div className="flex items-center justify-center gap-6">
               <Avatar
                 src={imagePreview || (userData.imagen ? `data:image/jpeg;base64,${userData.imagen}` : undefined)}
-                sx={{ 
-                  width: 160, 
-                  height: 160,
-                  border: '4px solid #93c5fd',
-                  boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)'
-                }}
+                sx={MuiStyles.profileAvatar}
               >
                 <Icon name="User" style={{ fontSize: '80px' }} />
               </Avatar>
@@ -793,7 +766,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={editMode ? textFieldStyles.editable : textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(editMode)}
               />
 
               {/* Apellido */}
@@ -812,7 +785,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={editMode ? textFieldStyles.editable : textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(editMode)}
               />
 
               {/* Cédula */}
@@ -828,7 +801,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(false)}
               />
 
               {/* Usuario */}
@@ -844,7 +817,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(false)}
               />
             </div>
 
@@ -862,7 +835,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(false)}
               />
             </div>
 
@@ -911,7 +884,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(false)}
               />
 
               {/* Género */}
@@ -927,7 +900,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(false)}
               />
             </div>
           </div>
@@ -954,7 +927,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={editMode ? textFieldStyles.editable : textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(editMode)}
               />
 
               {/* País */}
@@ -970,7 +943,7 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={textFieldStyles.readOnly}
+                sx={getProfileTextFieldStyles(false)}
               />
 
               {/* Estado */}
@@ -987,7 +960,7 @@ export default function ProfilePage() {
                       </InputAdornment>
                     ),
                   }}
-                  sx={textFieldStyles.readOnly}
+                  sx={getProfileTextFieldStyles(false)}
                 />
               )}
 
@@ -1005,7 +978,7 @@ export default function ProfilePage() {
                       </InputAdornment>
                     ),
                   }}
-                  sx={textFieldStyles.readOnly}
+                  sx={getProfileTextFieldStyles(false)}
                 />
               )}
             </div>
@@ -1045,7 +1018,7 @@ export default function ProfilePage() {
                   </InputAdornment>
                 ),
               }}
-              sx={textFieldStyles.readOnly}
+              sx={getProfileTextFieldStyles(false)}
             />
           </div>
 
@@ -1123,7 +1096,7 @@ export default function ProfilePage() {
                       </InputAdornment>
                     ),
                   }}
-                  sx={textFieldStyles.editable}
+                  sx={getProfileTextFieldStyles(true)}
                 />
                 {/* Indicador de fortaleza */}
                 {newPassword && (
@@ -1132,12 +1105,7 @@ export default function ProfilePage() {
                       variant="determinate"
                       value={passwordStrength.score}
                       className="h-1.5 rounded-full bg-gray-200"
-                      sx={{
-                        '& .MuiLinearProgress-bar': {
-                          backgroundColor: passwordStrength.color,
-                          borderRadius: 3,
-                        },
-                      }}
+                      sx={getPasswordProgressBarStyles(passwordStrength.color)}
                     />
                     <p 
                       className="text-xs mt-1 font-medium"
@@ -1161,7 +1129,7 @@ export default function ProfilePage() {
                     ? "Las contraseñas no coinciden"
                     : ""
                 }
-                sx={textFieldStyles.editable}
+                sx={getProfileTextFieldStyles(true)}
               />
             </div>
 

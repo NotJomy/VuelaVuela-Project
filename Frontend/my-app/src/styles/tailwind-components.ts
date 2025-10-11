@@ -415,6 +415,126 @@ export const TailwindStyles = {
     text-gray-500 text-lg
   `,
 
+  // === ADMIN PANEL STYLES ===
+  // Fondo gradiente para admin panel
+  adminGradientBackground: `
+    min-h-screen w-full
+    bg-gradient-to-br from-emerald-200 via-green-300 to-emerald-400
+  `,
+
+  // Fondo gradiente verde para loading
+  adminLoadingBackground: `
+    min-h-screen bg-gradient-to-br from-emerald-200 via-green-300 to-emerald-400
+    flex items-center justify-center
+  `,
+
+  // Card principal del dashboard admin
+  adminDashboardCard: `
+    bg-white/95 backdrop-blur-xl rounded-3xl 
+    border border-white/20 shadow-lg p-8 mb-8
+  `,
+
+  // Card de loading centrado
+  adminLoadingCard: `
+    bg-white/95 backdrop-blur-xl rounded-3xl 
+    border border-white/20 shadow-lg p-8 text-center
+  `,
+
+  // Título de bienvenida con gradiente
+  adminWelcomeTitle: `
+    text-4xl font-bold text-transparent bg-clip-text 
+    bg-gradient-to-r from-emerald-500 to-green-500 mb-2
+  `,
+
+  // Descripción bajo el título de bienvenida
+  adminWelcomeDescription: `
+    text-base text-slate-500
+  `,
+
+  // Container de acciones rápidas
+  adminActionsContainer: `
+    bg-white/95 backdrop-blur-xl rounded-3xl 
+    border border-white/20 shadow-lg p-8
+  `,
+
+  // Título de la sección de acciones
+  adminActionsTitle: `
+    text-2xl font-semibold text-slate-700 mb-6
+  `,
+
+  // Grid para las tarjetas de acción
+  adminActionsGrid: `
+    grid grid-cols-1 md:grid-cols-2 gap-6
+  `,
+
+  // Tarjeta individual de acción
+  adminActionCard: `
+    bg-white/90 backdrop-blur-xl rounded-2xl border border-slate-200 
+    shadow-md hover:shadow-xl transition-all duration-300 
+    cursor-pointer hover:-translate-y-1
+  `,
+
+  // Contenido de la tarjeta de acción
+  adminActionCardContent: `
+    p-6 pb-2
+  `,
+
+  // Header de la tarjeta con icono
+  adminActionCardHeader: `
+    flex items-center mb-4
+  `,
+
+  // Container del icono
+  adminActionIconContainer: `
+    w-12 h-12 rounded-xl flex items-center justify-center mr-4
+  `,
+
+  // Título de la acción
+  adminActionTitle: `
+    text-lg font-semibold text-slate-700
+  `,
+
+  // Descripción de la acción
+  adminActionDescription: `
+    text-sm text-slate-500
+  `,
+
+  // Footer de la tarjeta con el botón
+  adminActionCardFooter: `
+    px-6 pb-6 pt-0
+  `,
+
+  // Botón de acceder en las tarjetas
+  adminActionButton: `
+    text-sm font-semibold flex items-center gap-2 
+    hover:gap-3 transition-all
+  `,
+
+  // Container del avatar en el header
+  adminAvatarContainer: `
+    flex items-center
+  `,
+
+  // Avatar del usuario admin
+  adminAvatar: `
+    w-16 h-16 mr-6 border-4 border-emerald-200
+  `,
+
+  // Container de la info del usuario
+  adminUserInfo: `
+    flex-1
+  `,
+
+  // Spinner de loading
+  adminLoadingSpinner: `
+    animate-spin rounded-full h-16 w-16 border-b-2 border-emerald-600 mx-auto mb-4
+  `,
+
+  // Texto de loading
+  adminLoadingText: `
+    text-slate-700
+  `,
+
   // Filtros y acciones
   filterPanel: `
     bg-white rounded-xl shadow-sm border-2 border-gray-100 p-4 mb-6
@@ -662,6 +782,163 @@ export const MuiStyles = {
       boxShadow: '0 4px 12px rgba(220, 38, 38, 0.2)',
     },
   },
+
+  // === ADMIN PANEL SPECIFIC STYLES ===
+  // IconButton para el menú del perfil
+  adminProfileMenuButton: {
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    '&:hover': {
+      backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    }
+  },
+
+  // Menú dropdown del perfil
+  adminProfileMenu: {
+    "& .MuiPaper-root": {
+      backgroundColor: "white",
+      color: "#1f2937",
+      minWidth: 320,
+      borderRadius: "16px",
+      boxShadow: "0 8px 32px rgba(0, 0, 0, 0.15)",
+      border: "1px solid rgba(0, 0, 0, 0.08)",
+    }
+  },
+
+  // Header del menú de perfil
+  adminProfileMenuHeader: {
+    p: 2.5, 
+    borderBottom: "1px solid rgba(0, 0, 0, 0.08)"
+  },
+
+  // Container de avatar y info en el menú
+  adminProfileMenuUserInfo: {
+    display: "flex", 
+    alignItems: "center", 
+    gap: 2, 
+    mb: 2
+  },
+
+  // Avatar en el menú
+  adminProfileMenuAvatar: {
+    width: 56, 
+    height: 56,
+    fontSize: "1.3rem",
+    fontWeight: "bold"
+  },
+
+  // Container de detalles del usuario
+  adminProfileMenuDetails: {
+    display: "flex", 
+    flexDirection: "column", 
+    gap: 1
+  },
+
+  // Nombre de usuario en el menú
+  adminProfileMenuName: {
+    fontWeight: "bold", 
+    fontSize: "1.1rem"
+  },
+
+  // Username en el menú
+  adminProfileMenuUsername: {
+    color: "#64748b", 
+    fontSize: "0.85rem"
+  },
+
+  // Información adicional (email, país)
+  adminProfileMenuInfo: {
+    display: "flex", 
+    alignItems: "center", 
+    gap: 1.5
+  },
+
+  // Texto de información
+  adminProfileMenuInfoText: {
+    color: "#64748b", 
+    fontSize: "0.85rem"
+  },
+
+  // MenuItem del perfil
+  adminProfileMenuItem: {
+    py: 1.5,
+    px: 2.5,
+    "&:hover": {
+      backgroundColor: "rgba(16, 185, 129, 0.05)",
+    }
+  },
+
+  // MenuItem de logout
+  adminProfileMenuLogout: {
+    py: 1.5,
+    px: 2.5,
+    color: "#dc2626",
+    "&:hover": {
+      backgroundColor: "rgba(220, 38, 38, 0.05)",
+    }
+  },
+
+  // Chips de rol
+  adminRoleChipRoot: {
+    bgcolor: "#dc2626", 
+    color: "white", 
+    fontSize: "0.7rem",
+    height: "20px",
+    fontWeight: "bold"
+  },
+
+  adminRoleChipAdmin: {
+    bgcolor: "#7c3aed", 
+    color: "white", 
+    fontSize: "0.7rem",
+    height: "20px",
+    fontWeight: "bold"
+  },
+
+  adminRoleChipCliente: {
+    bgcolor: "#10b981", 
+    color: "white", 
+    fontSize: "0.7rem",
+    height: "20px",
+    fontWeight: "bold"
+  },
+
+  // === PROFILE PAGE SPECIFIC STYLES ===
+  // Avatar principal del perfil
+  profileAvatar: {
+    width: 160, 
+    height: 160,
+    border: '4px solid #93c5fd',
+    boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)'
+  },
+
+  // TextField editable (modo edición)
+  profileTextFieldEditable: {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '12px',
+      backgroundColor: 'white',
+      '& fieldset': {
+        borderRadius: '12px',
+      },
+    },
+  },
+
+  // TextField solo lectura
+  profileTextFieldReadOnly: {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '12px',
+      backgroundColor: '#f8fafc',
+      '& fieldset': {
+        borderRadius: '12px',
+      },
+    },
+  },
+
+  // Progress bar de contraseña
+  passwordProgressBar: {
+    '& .MuiLinearProgress-bar': {
+      borderRadius: 3,
+    },
+  },
 };
 
 // === FUNCIONES HELPER PARA MUI ===
@@ -719,4 +996,28 @@ export const getButtonStyles = (
   };
   
   return combineMuiStyles(styleMap[variant], additionalStyles);
+};
+
+// Función para obtener estilos de TextField específicos del perfil
+export const getProfileTextFieldStyles = (
+  isEditable: boolean = true,
+  hasError: boolean = false,
+  additionalStyles: any = {}
+): any => {
+  const baseStyle = isEditable ? MuiStyles.profileTextFieldEditable : MuiStyles.profileTextFieldReadOnly;
+  
+  return combineMuiStyles(
+    baseStyle,
+    hasError ? MuiStyles.errorTextField : {},
+    additionalStyles
+  );
+};
+
+// Función para obtener estilos dinámicos del progress bar de contraseña
+export const getPasswordProgressBarStyles = (color: string): any => {
+  return combineMuiStyles(MuiStyles.passwordProgressBar, {
+    '& .MuiLinearProgress-bar': {
+      backgroundColor: color,
+    },
+  });
 };
