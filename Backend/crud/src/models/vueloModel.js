@@ -40,7 +40,7 @@ export const searchVuelos = async (origen, destino, fechaSalida) => {
      WHERE LOWER(origen) = LOWER($1) 
      AND LOWER(destino) = LOWER($2) 
      AND fechaSalida = $3 
-     AND estado = 'activo'
+     AND estado = 'disponible'
      AND asientosDisponibles > 0
      ORDER BY horaSalida ASC`,
     [origen, destino, fechaSalida]

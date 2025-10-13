@@ -306,15 +306,7 @@ const cities = [
   "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
 ];
 
-// Rangos de precios en COP
-const priceRanges = [
-  { value: "", label: "Cualquier precio" },
-  { value: "100000-300000", label: "$100,000 - $300,000 COP" },
-  { value: "300000-600000", label: "$300,000 - $600,000 COP" },
-  { value: "600000-1000000", label: "$600,000 - $1,000,000 COP" },
-  { value: "1000000-2000000", label: "$1,000,000 - $2,000,000 COP" },
-  { value: "2000000+", label: "Más de $2,000,000 COP" }
-];
+// Los rangos de precio se movieron a la página de búsqueda
 
 // Styled components
 const GradientAppBar = styled(AppBar)({
@@ -444,9 +436,7 @@ export default function Home() {
     origin: "",
     destination: "",
     departureDate: "",
-    returnDate: "",
-    passengers: "1",
-    priceRange: "" // Nuevo filtro de precio
+    returnDate: ""
   });
 
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
@@ -583,17 +573,13 @@ export default function Home() {
       origin: searchData.origin,
       destination: searchData.destination,
       departureDate: searchData.departureDate,
-      returnDate: searchData.returnDate,
-      passengers: searchData.passengers
+      returnDate: searchData.returnDate
     });
 
-    // Agregar filtro de precio si está seleccionado
-    if (searchData.priceRange) {
-      searchParams.set('priceRange', searchData.priceRange);
-    }
+    // El filtro de precio se manejará en la página de búsqueda
 
-    // Navegar a la página de resultados
-    router.push(`/flights/search?${searchParams.toString()}`);
+    // Navegar a la página de búsqueda
+    router.push(`/busqueda?${searchParams.toString()}`);
   };
 
   const handleCloseSnackbar = () => {
@@ -1133,8 +1119,34 @@ export default function Home() {
       {/* Search Section */}
       <SearchSection>
         <Container maxWidth="lg">
-          <Grid container spacing={2} alignItems="center">
-            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+          <Box sx={{ textAlign: "center", mb: 4 }}>
+            <Typography 
+              variant="h4" 
+              component="h1" 
+              gutterBottom 
+              sx={{ 
+                fontWeight: "bold", 
+                color: "#1e40af", 
+                mb: 2
+              }}
+            >
+              ¿A dónde quieres volar?
+            </Typography>
+            <Typography 
+              variant="body1" 
+              sx={{ 
+                color: "#64748b",
+                maxWidth: "500px",
+                mx: "auto"
+              }}
+            >
+              Encuentra los mejores vuelos para tu próximo destino. 
+              Completa la información básica y te llevaremos a opciones personalizadas.
+            </Typography>
+          </Box>
+          
+          <Grid container spacing={3} alignItems="center" justifyContent="center">
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
               <Autocomplete
                 options={cities}
                 value={searchData.origin}
@@ -1154,7 +1166,7 @@ export default function Home() {
                     {...params}
                     label="Origen"
                     color="primary"
-                    placeholder="Seleccionar ciudad"
+                    placeholder="¿Desde dónde viajas?"
                     required
                     error={!!searchErrors.origin}
                     helperText={searchErrors.origin}
@@ -1171,7 +1183,7 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
               <Autocomplete
                 options={cities}
                 value={searchData.destination}
@@ -1193,7 +1205,7 @@ export default function Home() {
                   <StyledTextField
                     {...params}
                     label="Destino"
-                    placeholder="Seleccionar ciudad"
+                    placeholder="¿A dónde vas?"
                     required
                     error={!!searchErrors.destination}
                     helperText={searchErrors.destination}
@@ -1210,10 +1222,10 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
               <StyledTextField
                 fullWidth
-                label="Fecha Ida"
+                label="Fecha de Ida"
                 type="date"
                 value={searchData.departureDate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1239,10 +1251,10 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
               <StyledTextField
                 fullWidth
-                label="Fecha Regreso"
+                label="Fecha de Regreso"
                 type="date"
                 value={searchData.returnDate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1268,94 +1280,19 @@ export default function Home() {
               />
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 6, md: 1.5 }}>
-              <Autocomplete
-                options={[
-                  { value: "1", label: "1 pasajero" },
-                  { value: "2", label: "2 pasajeros" },
-                  { value: "3", label: "3 pasajeros" },
-                  { value: "4", label: "4 pasajeros" },
-                  { value: "5", label: "5 pasajeros" }
-                ]}
-                value={
-                  [
-                    { value: "1", label: "1 pasajero" },
-                    { value: "2", label: "2 pasajeros" },
-                    { value: "3", label: "3 pasajeros" },
-                    { value: "4", label: "4 pasajeros" },
-                    { value: "5", label: "5 pasajeros" }
-                  ].find(option => option.value === searchData.passengers) || null
-                }
-                onChange={(_, value) => setSearchData({...searchData, passengers: value?.value || "1"})}
-                getOptionLabel={(option) => option.label}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Pasajeros"
-                    placeholder="Seleccionar pasajeros"
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="Person" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
-              <Autocomplete
-                options={priceRanges}
-                value={priceRanges.find(option => option.value === searchData.priceRange) || priceRanges[0]}
-                onChange={(_, value) => setSearchData({...searchData, priceRange: value?.value || ""})}
-                getOptionLabel={(option) => option.label}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Rango de Precio"
-                    placeholder="Seleccionar presupuesto"
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <span style={{ color: "#64748b", fontSize: "24px" }}>💰</span>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 1 }}>
+            <Grid size={{ xs: 12 }} sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
               <SearchButton
-                fullWidth
                 variant="contained"
                 startIcon={searchLoading ? <CircularProgress size={20} sx={{ color: "#1e40af" }} /> : <Icon name="Search" />}
                 onClick={handleSearch}
                 disabled={searchLoading}
-                sx={{ height: "56px" }}
+                sx={{ 
+                  height: "56px", 
+                  minWidth: "200px",
+                  px: 4
+                }}
               >
-                {searchLoading ? "BUSCANDO..." : "BUSCAR"}
+                {searchLoading ? "BUSCANDO..." : "BUSCAR VUELOS"}
               </SearchButton>
             </Grid>
           </Grid>

@@ -99,6 +99,26 @@ INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaL
 ('AV1001', 'Bogotá', 'San Andrés', '2025-10-20', '09:00:00', '2025-10-20', '11:15:00', 135, 850000.00, 'nacional', 'disponible', 150, 123, 'Avianca'),
 ('LA3001', 'Bogotá', 'San Andrés', '2025-10-20', '15:30:00', '2025-10-20', '17:45:00', 135, 1200000.00, 'nacional', 'disponible', 120, 54, 'LATAM'),
 ('AV1101', 'San Andrés', 'Bogotá', '2025-10-20', '13:00:00', '2025-10-20', '15:15:00', 135, 870000.00, 'nacional', 'disponible', 150, 145, 'Avianca'),
+-- VUELOS DE REGRESO PARA COMPLETAR BÚSQUEDAS (16/10/2025)
+-- Rutas Medellín - Bogotá (16 de octubre - fecha de regreso común)
+('AV8110', 'Medellín', 'Bogotá', '2025-10-16', '08:00:00', '2025-10-16', '09:15:00', 75, 250000.00, 'nacional', 'disponible', 180, 145, 'Avianca'),
+('AV8111', 'Medellín', 'Bogotá', '2025-10-16', '12:30:00', '2025-10-16', '13:45:00', 75, 280000.00, 'nacional', 'disponible', 180, 167, 'Avianca'),
+('LA2310', 'Medellín', 'Bogotá', '2025-10-16', '15:45:00', '2025-10-16', '17:00:00', 75, 320000.00, 'nacional', 'disponible', 150, 123, 'LATAM'),
+('VV3510', 'Medellín', 'Bogotá', '2025-10-16', '18:15:00', '2025-10-16', '19:30:00', 75, 290000.00, 'nacional', 'disponible', 186, 189, 'Viva Air'),
+('AV8112', 'Medellín', 'Bogotá', '2025-10-16', '20:45:00', '2025-10-16', '22:00:00', 75, 310000.00, 'nacional', 'disponible', 180, 156, 'Avianca'),
+
+-- Rutas Cali - Bogotá (17 de octubre)
+('AV7110', 'Cali', 'Bogotá', '2025-10-17', '07:30:00', '2025-10-17', '08:40:00', 70, 235000.00, 'nacional', 'disponible', 180, 178, 'Avianca'),
+('LA2211', 'Cali', 'Bogotá', '2025-10-17', '11:15:00', '2025-10-17', '12:25:00', 70, 345000.00, 'nacional', 'disponible', 150, 98, 'LATAM'),
+('VV3411', 'Cali', 'Bogotá', '2025-10-17', '14:45:00', '2025-10-17', '15:55:00', 70, 270000.00, 'nacional', 'disponible', 186, 167, 'Viva Air'),
+('AV7111', 'Cali', 'Bogotá', '2025-10-17', '19:20:00', '2025-10-17', '20:30:00', 70, 285000.00, 'nacional', 'disponible', 180, 145, 'Avianca'),
+
+-- Rutas Cartagena - Bogotá (18 de octubre)
+('AV9110', 'Cartagena', 'Bogotá', '2025-10-18', '06:45:00', '2025-10-18', '08:05:00', 80, 385000.00, 'nacional', 'disponible', 180, 134, 'Avianca'),
+('LA2610', 'Cartagena', 'Bogotá', '2025-10-18', '10:30:00', '2025-10-18', '11:50:00', 80, 525000.00, 'nacional', 'disponible', 150, 87, 'LATAM'),
+('VV3910', 'Cartagena', 'Bogotá', '2025-10-18', '16:15:00', '2025-10-18', '17:35:00', 80, 425000.00, 'nacional', 'disponible', 186, 189, 'Viva Air'),
+('AV9111', 'Cartagena', 'Bogotá', '2025-10-18', '21:00:00', '2025-10-18', '22:20:00', 80, 450000.00, 'nacional', 'disponible', 180, 156, 'Avianca'),
+
 -- Vuelos para el fin de semana (precios más altos)
 ('AV8010', 'Bogotá', 'Medellín', '2025-10-25', '07:15:00', '2025-10-25', '08:30:00', 75, 350000.00, 'nacional', 'disponible', 180, 67, 'Avianca'),
 ('LA2210', 'Bogotá', 'Medellín', '2025-10-25', '13:45:00', '2025-10-25', '15:00:00', 75, 450000.00, 'nacional', 'disponible', 150, 34, 'LATAM'),
