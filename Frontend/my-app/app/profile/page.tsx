@@ -1022,6 +1022,51 @@ export default function ProfilePage() {
             />
           </div>
 
+          {/* Payment Methods Section */}
+          <div className={TailwindStyles.formSection}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-blue-600">
+                <Icon name="ShoppingCart" className="mr-1 align-middle text-blue-600" />
+                Métodos de Pago
+              </h3>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => router.push('/tarjetas')}
+                  className={cn(
+                    "px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700",
+                    "hover:from-blue-700 hover:to-blue-800",
+                    "text-white font-medium rounded-xl",
+                    "shadow-lg hover:shadow-xl",
+                    "transform hover:-translate-y-1 transition-all duration-200",
+                    "flex items-center gap-2"
+                  )}
+                >
+                  <Icon name="Add" sx={{ fontSize: 20 }} />
+                  Agregar Tarjetas
+                </button>
+                <button
+                  onClick={() => router.push('/agregar-saldo')}
+                  className={cn(
+                    "px-4 py-2 bg-gradient-to-r from-green-600 to-green-700",
+                    "hover:from-green-700 hover:to-green-800",
+                    "text-white font-medium rounded-xl",
+                    "shadow-lg hover:shadow-xl",
+                    "transform hover:-translate-y-1 transition-all duration-200",
+                    "flex items-center gap-2"
+                  )}
+                >
+                  <Icon name="Add" sx={{ fontSize: 20 }} />
+                  Agregar Saldo
+                </button>
+              </div>
+            </div>
+            <div className="bg-gray-50 rounded-xl p-4 text-center text-gray-500">
+              <Icon name="ShoppingCart" className="text-4xl text-gray-300 mb-2" />
+              <p>No tienes tarjetas guardadas</p>
+              <p className="text-sm">Agrega una tarjeta para facilitar tus pagos</p>
+            </div>
+          </div>
+
           {/* Save Changes Button */}
           {editMode && (
             <div className="flex gap-3 pt-4">
