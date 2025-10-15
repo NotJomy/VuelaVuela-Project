@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import Image from 'next/image';
 
 export type SeatStatus = 'available' | 'reserved' | 'occupied' | 'selected';
 export type SeatType = 'economy' | 'premium';
@@ -14,47 +15,56 @@ interface SeatProps {
 }
 
 export function Seat({ row, column, status, type, onSelect }: SeatProps) {
-  const getSeatColor = () => {
+  const getColorStyle = () => {
     switch (status) {
       case 'available':
-        return 'bg-[#78ac66] hover:bg-[#6a9b5a] cursor-pointer';
+        // Verde #78ac66
+        return {
+          filter: 'brightness(0) saturate(100%) invert(62%) sepia(17%) saturate(1015%) hue-rotate(57deg) brightness(95%) contrast(88%)'
+        };
       case 'reserved':
-        return 'bg-[#decd34] cursor-not-allowed';
+        // Amarillo #decd34
+        return {
+          filter: 'brightness(0) saturate(100%) invert(84%) sepia(45%) saturate(968%) hue-rotate(7deg) brightness(98%) contrast(89%)'
+        };
       case 'occupied':
-        return 'bg-[#bb576f] cursor-not-allowed';
+        // Rojo #bb576f
+        return {
+          filter: 'brightness(0) saturate(100%) invert(45%) sepia(16%) saturate(1547%) hue-rotate(299deg) brightness(91%) contrast(83%)'
+        };
       case 'selected':
-        return 'bg-blue-600 cursor-pointer';
+        // Azul para seleccionado
+        return {
+          filter: 'brightness(0) saturate(100%) invert(28%) sepia(96%) saturate(2466%) hue-rotate(213deg) brightness(99%) contrast(101%)'
+        };
       default:
-        return 'bg-gray-300';
+        return {
+          filter: 'grayscale(1)'
+        };
     }
   };
 
   const isClickable = status === 'available' || status === 'selected';
+  const seatImage = type === 'premium' ? '/AsientoPremium.png' : '/AsientoNormal.png';
 
   return (
     <button
       onClick={isClickable ? onSelect : undefined}
       disabled={!isClickable}
       className={`
-        w-10 h-10 rounded-lg transition-all duration-200 flex items-center justify-center
-        ${getSeatColor()}
-        ${isClickable ? 'transform hover:scale-110' : ''}
-        shadow-sm border border-white/20
+        w-10 h-10 transition-all duration-200 flex items-center justify-center
+        ${isClickable ? 'transform hover:scale-110 cursor-pointer' : 'cursor-not-allowed'}
       `}
       title={`${column}${row} - ${status}`}
     >
-      <svg 
-        width="24" 
-        height="24" 
-        viewBox="0 0 24 24" 
-        fill="none" 
-        className="text-white"
-      >
-        <path 
-          d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V9c0-1.1.9-2 2-2h4V5c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v2z" 
-          fill="currentColor"
-        />
-      </svg>
+      <Image
+        src={seatImage}
+        alt={`Asiento ${column}${row}`}
+        width={40}
+        height={40}
+        className="transition-all duration-200"
+        style={getColorStyle()}
+      />
     </button>
   );
 }
