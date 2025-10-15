@@ -3,25 +3,16 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { TailwindStyles, cn } from "../../src/styles/tailwind-components";
-import { Icon } from "../../src/components";
+import { Icon, Header } from "../../src/components";
 import { FlightCard } from "./FlightCard";
 import { cartWithFlightService, EnrichedCartItem } from "../../src/services/cartWithFlightService";
 
-const discountCodes: Record<string, number> = {
-  "VERANO2024": 10,
-  "BIENVENIDA": 5,
-  "VIP20": 20,
-};
+
 
 export default function CartPage() {
   const router = useRouter();
   const [flights, setFlights] = useState<EnrichedCartItem[]>([]);
   const [selectedFlights, setSelectedFlights] = useState<number[]>([]);
-  const [discountCode, setDiscountCode] = useState("");
-  const [appliedDiscount, setAppliedDiscount] = useState<{ 
-    code: string; 
-    percentage: number 
-  } | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [filterClass, setFilterClass] = useState<string>("all");
   const [notification, setNotification] = useState<{
@@ -119,27 +110,7 @@ export default function CartPage() {
     }
   };
 
-  const handleApplyDiscount = () => {
-    const code = discountCode.toUpperCase();
-    if (discountCodes[code]) {
-      setAppliedDiscount({
-        code,
-        percentage: discountCodes[code],
-      });
-      showNotification(
-        `¡Código de descuento aplicado! ${discountCodes[code]}% de descuento`,
-        "success"
-      );
-      setDiscountCode("");
-    } else {
-      showNotification("Código de descuento inválido", "error");
-    }
-  };
 
-  const handleRemoveDiscount = () => {
-    setAppliedDiscount(null);
-    showNotification("Código de descuento removido", "info");
-  };
 
   const handleCheckout = () => {
     showNotification("Procediendo al pago...", "success");
@@ -156,21 +127,18 @@ export default function CartPage() {
     (sum, flight) => sum + flight.costo * flight.passengers,
     0
   );
-  const discountAmount = appliedDiscount
-    ? (subtotal * appliedDiscount.percentage) / 100
-    : 0;
-  const total = subtotal - discountAmount;
+  const total = subtotal;
 
   return (
-    <div className={TailwindStyles.gradientBackground}>
-      {/* Overlay de fondo */}
-      <div className={TailwindStyles.backgroundOverlay} />
+    <>
+      {/* Header */}
+      <Header showCartButton={false} />
 
       {/* Notificaciones */}
       {notification && (
         <div
           className={cn(
-            "fixed top-6 right-6 z-50 px-6 py-4 rounded-xl shadow-2xl",
+            "fixed top-20 right-6 z-50 px-6 py-4 rounded-xl shadow-2xl",
             "flex items-center gap-3 animate-slide-in-right",
             "backdrop-blur-xl border-2",
             notification.type === "success" &&
@@ -201,32 +169,19 @@ export default function CartPage() {
         </div>
       )}
 
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl shadow-lg border-b-2 border-gray-100">
-        <div className={TailwindStyles.mainContainer}>
-          <div className="flex items-center justify-between py-4">
-            <div className={TailwindStyles.logoContainer}>
-              <Icon name="Plane" className="w-10 h-10 text-blue-600" />
-              <h1 className="text-2xl md:text-3xl font-extrabold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
-                VUELAVUELA
-              </h1>
-            </div>
+      <div className="min-h-screen bg-white">
+        {/* Contenido principal */}
+        <div className={cn(TailwindStyles.mainContainer, "pt-8 pb-12")}>
+          <div className="mb-6">
             <div className="flex items-center gap-3">
-              <Icon name="ShoppingCart" className="w-6 h-6 text-slate-600" />
-              <span className="text-slate-700 font-semibold">
-                Carrito de Compras
-              </span>
-              <span className={TailwindStyles.cartCountBadge}>
-                {filteredFlights.length}
+              <Icon name="ShoppingCart" className="w-8 h-8 text-blue-600" />
+              <h1 className="text-3xl font-bold text-slate-800">Carrito de Compras</h1>
+              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
+                {filteredFlights.length} {filteredFlights.length === 1 ? 'vuelo' : 'vuelos'}
               </span>
             </div>
           </div>
-        </div>
-      </header>
-
-      {/* Contenido principal */}
-      <div className={cn(TailwindStyles.mainContainer, "pt-32 pb-12")}>
-        <div className="grid lg:grid-cols-3 gap-8">
+          <div className="grid lg:grid-cols-3 gap-8">
           {/* Lista de vuelos */}
           <div className="lg:col-span-2">
             {/* Panel de filtros y acciones */}
@@ -242,7 +197,6 @@ export default function CartPage() {
                 >
                   <option value="all">Todas las clases</option>
                   <option value="Clase Estándar">Clase Estándar</option>
-                  <option value="Clase Business">Clase Business</option>
                   <option value="Primera Clase">Primera Clase</option>
                 </select>
               </div>
@@ -321,81 +275,8 @@ export default function CartPage() {
                 Resumen de compra
               </h2>
 
-              {/* Código de descuento */}
-              <div className="mb-6">
-                <label className={TailwindStyles.inputLabel}>
-                  Código de descuento
-                </label>
-                {appliedDiscount ? (
-                  <div className={TailwindStyles.discountBadge}>
-                    <div className="flex items-center gap-2">
-                      <Icon name="CheckCircle" className="w-5 h-5 text-green-600" />
-                      <span className="text-sm font-semibold text-green-700">
-                        {appliedDiscount.code} (-{appliedDiscount.percentage}%)
-                      </span>
-                    </div>
-                    <button
-                      onClick={handleRemoveDiscount}
-                      className="p-1 hover:bg-green-100 rounded-lg transition-colors"
-                    >
-                      <Icon name="X" className="w-4 h-4 text-green-600" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex gap-2 mt-2">
-                    <input
-                      type="text"
-                      placeholder="Ej: VERANO2024"
-                      value={discountCode}
-                      onChange={(e) => setDiscountCode(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => e.key === "Enter" && handleApplyDiscount()}
-                      className={TailwindStyles.discountInput}
-                    />
-                    <button
-                      onClick={handleApplyDiscount}
-                      disabled={!discountCode}
-                      className={TailwindStyles.discountButton}
-                    >
-                      Aplicar
-                    </button>
-                  </div>
-                )}
-                <p className="text-xs text-slate-500 mt-2">
-                  Códigos disponibles: VERANO2024, BIENVENIDA, VIP20
-                </p>
-              </div>
-
-              {/* Separador */}
-              <div className="border-t-2 border-gray-200 my-6" />
-
               {/* Resumen de precios */}
               <div className="space-y-3">
-                <div className={TailwindStyles.priceLine}>
-                  <span className="font-medium">Subtotal</span>
-                  <span className="font-semibold">
-                    $
-                    {subtotal.toLocaleString("es-CO", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}{" "}
-                    COP
-                  </span>
-                </div>
-                {appliedDiscount && (
-                  <div className="flex justify-between items-center py-2 text-green-600">
-                    <span className="font-medium">
-                      Descuento ({appliedDiscount.percentage}%)
-                    </span>
-                    <span className="font-semibold">
-                      -$
-                      {discountAmount.toLocaleString("es-CO", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{" "}
-                      COP
-                    </span>
-                  </div>
-                )}
                 <div className={TailwindStyles.priceLineTotal}>
                   <span>Total</span>
                   <span>
@@ -484,6 +365,7 @@ export default function CartPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
