@@ -15,6 +15,7 @@ import { styled } from "@mui/material/styles";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
+import Slider from "@mui/material/Slider";
 import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, Header } from "../../src/components";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
@@ -39,15 +40,10 @@ const cities = [
 
 const passengers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-// Rangos de precios en COP
-const priceRanges = [
-  { value: "", label: "Cualquier precio" },
-  { value: "100000-300000", label: "$100,000 - $300,000 COP" },
-  { value: "300000-600000", label: "$300,000 - $600,000 COP" },
-  { value: "600000-1000000", label: "$600,000 - $1,000,000 COP" },
-  { value: "1000000-2000000", label: "$1,000,000 - $2,000,000 COP" },
-  { value: "2000000+", label: "Más de $2,000,000 COP" }
-];
+// Constantes para el slider de precios
+const MIN_PRICE = 100000;
+const MAX_PRICE = 5000000;
+const MIN_DISTANCE = 100000;
 
 // Styled components
 const SearchSection = styled(Box)({
@@ -153,7 +149,7 @@ interface SearchData {
   departureDate: string;
   returnDate: string;
   passengers: string;
-  priceRange: string;
+  priceRange: number[];
   isOneWay: boolean;
 }
 
@@ -178,7 +174,7 @@ function BusquedaContent() {
     departureDate: "",
     returnDate: "",
     passengers: "1",
-    priceRange: "",
+    priceRange: [MIN_PRICE, MAX_PRICE],
     isOneWay: false
   });
   
@@ -203,13 +199,28 @@ function BusquedaContent() {
 
   // Cargar parámetros iniciales de la URL
   useEffect(() => {
+    const priceRangeParam = searchParams.get("priceRange");
+    let priceRange = [MIN_PRICE, MAX_PRICE];
+    
+    if (priceRangeParam) {
+      try {
+        const rangeParts = priceRangeParam.split('-').map(Number);
+        if (rangeParts.length === 2 && !isNaN(rangeParts[0]) && !isNaN(rangeParts[1])) {
+          priceRange = [rangeParts[0], rangeParts[1]];
+        }
+      } catch (e) {
+        // Si hay error parseando, usar valores por defecto
+        priceRange = [MIN_PRICE, MAX_PRICE];
+      }
+    }
+
     const params: SearchData = {
       origin: searchParams.get("origin") || "",
       destination: searchParams.get("destination") || "",
       departureDate: searchParams.get("departureDate") || "",
       returnDate: searchParams.get("returnDate") || "",
       passengers: searchParams.get("passengers") || "1", // Por defecto 1 pasajero
-      priceRange: searchParams.get("priceRange") || "",
+      priceRange: priceRange,
       isOneWay: searchParams.get("isOneWay") === "true" || false
     };
 
@@ -300,15 +311,12 @@ function BusquedaContent() {
       let filteredReturn = params.isOneWay ? [] : response.returnFlights;
 
       // Aplicar filtro de precio si está seleccionado
-      if (params.priceRange && params.priceRange !== "") {
+      if (params.priceRange && params.priceRange.length === 2) {
+        const [minPrice, maxPrice] = params.priceRange;
         const filterByPrice = (flights: any[]) => {
           return flights.filter(flight => {
             const price = flight.costo;
-            if (params.priceRange === "2000000+") {
-              return price >= 2000000;
-            }
-            const [min, max] = params.priceRange.split('-').map(Number);
-            return price >= min && price <= max;
+            return price >= minPrice && price <= maxPrice;
           });
         };
 
@@ -367,6 +375,30 @@ function BusquedaContent() {
     setSearchErrors({});
     setSearchLoading(true);
     searchFlights(searchData);
+  };
+
+  // Funciones para el slider de precios
+  const handlePriceRangeChange = (event: Event, newValue: number[], activeThumb: number) => {
+    if (activeThumb === 0) {
+      setSearchData({
+        ...searchData, 
+        priceRange: [Math.min(newValue[0], searchData.priceRange[1] - MIN_DISTANCE), searchData.priceRange[1]]
+      });
+    } else {
+      setSearchData({
+        ...searchData, 
+        priceRange: [searchData.priceRange[0], Math.max(newValue[1], searchData.priceRange[0] + MIN_DISTANCE)]
+      });
+    }
+  };
+
+  const formatPriceLabel = (value: number) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(value);
   };
 
   const handleSelectFlight = async (outboundFlight: any, returnFlight: any) => {
@@ -706,39 +738,6 @@ function BusquedaContent() {
               />
             </Box>
 
-            {/* Rango de Precio */}
-            <Box sx={{ flex: "1 1 200px", minWidth: "200px" }}>
-              <Autocomplete
-                options={priceRanges}
-                value={priceRanges.find(option => option.value === searchData.priceRange) || priceRanges[0]}
-                onChange={(_, value) => setSearchData({...searchData, priceRange: value?.value || ""})}
-                getOptionLabel={(option) => option.label}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Rango de Precio"
-                    placeholder="Seleccionar presupuesto"
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <span style={{ color: "#64748b", fontSize: "24px" }}>💰</span>
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Box>
-
             {/* Botón de Búsqueda */}
             <Box sx={{ flex: "0 0 auto", minWidth: "120px" }}>
               <SearchButton
@@ -751,6 +750,130 @@ function BusquedaContent() {
               >
                 {searchLoading ? "BUSCANDO..." : "BUSCAR"}
               </SearchButton>
+            </Box>
+          </Box>
+
+          {/* Grid separado para el slider de precios */}
+          <Box sx={{ 
+            display: "flex", 
+            justifyContent: "center",
+            mt: 3
+          }}>
+            <Box sx={{ width: "100%", maxWidth: "100%" }}>
+              <Box sx={{ 
+                backgroundColor: "#ffffff",
+                borderRadius: "16px",
+                padding: "28px 32px",
+                border: "1px solid #e2e8f0",
+                transition: "all 0.3s ease",
+                position: "relative",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.06)",
+                "&:hover": {
+                  boxShadow: "0 4px 16px rgba(0, 0, 0, 0.12)",
+                }
+              }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 4 }}>
+                  <span style={{ color: "#64748b", fontSize: "28px" }}></span>
+                  <Typography variant="h6" sx={{ color: "#1e40af", fontWeight: "600", fontSize: "1.1rem" }}>
+                    Filtrar por Rango de Precio
+                  </Typography>
+                </Box>
+                
+                <Typography variant="h5" sx={{ 
+                  color: "#059669", 
+                  fontWeight: "bold", 
+                  mb: 5,
+                  textAlign: "center",
+                  fontSize: "1.3rem"
+                }}>
+                  {formatPriceLabel(searchData.priceRange[0])} - {formatPriceLabel(searchData.priceRange[1])}
+                </Typography>
+                
+                {/* Contenedor del slider con espacio para tooltips */}
+                <Box sx={{ 
+                  px: 3, 
+                  pt: 4, 
+                  pb: 3,
+                  position: "relative",
+                  "&::before": {
+                    content: '""',
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: "50px",
+                    pointerEvents: "none"
+                  }
+                }}>
+                  <Slider
+                    value={searchData.priceRange}
+                    onChange={handlePriceRangeChange}
+                    valueLabelDisplay="auto"
+                    valueLabelFormat={(value) => {
+                      const formatted = formatPriceLabel(value);
+                      return formatted.replace('$', '').replace(' COP', '').replace(',', '.').slice(0, -3) + 'K';
+                    }}
+                    min={MIN_PRICE}
+                    max={MAX_PRICE}
+                    step={50000}
+                    disableSwap
+                    sx={{
+                      color: "#10b981",
+                      height: 10,
+                      width: "100%",
+                      "& .MuiSlider-track": {
+                        border: "none",
+                        background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                        height: 10,
+                      },
+                      "& .MuiSlider-rail": {
+                        color: "#e2e8f0",
+                        opacity: 1,
+                        height: 10,
+                      },
+                      "& .MuiSlider-thumb": {
+                        height: 26,
+                        width: 26,
+                        backgroundColor: "#ffffff",
+                        border: "4px solid #10b981",
+                        boxShadow: "0 3px 12px rgba(16, 185, 129, 0.3)",
+                        "&:focus, &:hover, &.Mui-active": {
+                          boxShadow: "0 6px 16px rgba(16, 185, 129, 0.5)",
+                        },
+                        "&::before": {
+                          display: "none",
+                        },
+                      },
+                      "& .MuiSlider-valueLabel": {
+                        fontSize: "12px",
+                        fontWeight: "600",
+                        backgroundColor: "#1e40af",
+                        color: "white",
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        "&::before": {
+                          border: "5px solid transparent",
+                          borderTopColor: "#1e40af",
+                          content: '""',
+                          position: "absolute",
+                          left: "50%",
+                          bottom: "-10px",
+                          transform: "translateX(-50%)",
+                        },
+                      },
+                    }}
+                  />
+                </Box>
+                
+                <Box sx={{ display: "flex", justifyContent: "space-between", mt: 2, px: 3 }}>
+                  <Typography variant="body2" sx={{ color: "#94a3b8", fontWeight: "500" }}>
+                    Mínimo: {formatPriceLabel(MIN_PRICE)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: "#94a3b8", fontWeight: "500" }}>
+                    Máximo: {formatPriceLabel(MAX_PRICE)}
+                  </Typography>
+                </Box>
+              </Box>
             </Box>
           </Box>
         </Container>
