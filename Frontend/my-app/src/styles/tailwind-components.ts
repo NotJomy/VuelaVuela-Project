@@ -123,8 +123,7 @@ export const TailwindStyles = {
 
   // Título de sección
   sectionTitle: `
-    text-xl font-semibold text-blue-600 text-center mb-4
-    font-bold
+    text-xl font-bold text-blue-600 text-center mb-4
   `,
 
   // === AVATARES Y IMÁGENES ===
@@ -381,7 +380,7 @@ export const TailwindStyles = {
 
   priceLineTotal: `
     flex justify-between items-center py-3 text-xl font-bold
-    text-blue-600 border-t-2 border-gray-200 mt-2 pt-4
+    text-blue-600 font-extrabold border-t-2 border-gray-200 mt-2 pt-4
   `,
 
   // Botón de checkout
@@ -560,7 +559,304 @@ export const TailwindStyles = {
   `,
 
   cartBenefitItem: `
-    text-sm text-blue-700 flex items-center gap-2
+    text-sm text-blue-700 font-semibold flex items-center gap-2
+  `,
+
+  // === HEADER COMPONENT STYLES ===
+  // Container principal del toolbar
+  headerToolbar: `
+    py-2 px-4 sm:px-6
+  `,
+
+  // Logo container responsivo
+  headerLogoContainer: `
+    flex items-center flex-1 cursor-pointer
+  `,
+
+  // Logo pequeño para móvil
+  headerLogoMobile: `
+    block md:hidden
+  `,
+
+  // Logo completo para desktop
+  headerLogoDesktop: `
+    hidden md:block
+  `,
+
+  // Menú desktop
+  headerDesktopMenu: `
+    hidden md:flex gap-4 items-center
+  `,
+
+  // Menú móvil
+  headerMobileMenu: `
+    flex md:hidden items-center
+  `,
+
+  // Container de botones de usuario
+  headerUserSection: `
+    flex items-center gap-2
+  `,
+
+  // Box de información del usuario en dropdown
+  headerProfileDropdownHeader: `
+    p-4 border-b border-gray-100
+  `,
+
+  headerProfileDropdownUserInfo: `
+    flex items-center gap-3
+  `,
+
+  headerProfileDropdownUserDetails: `
+    flex-1
+  `,
+
+  headerProfileDropdownUserName: `
+    font-semibold text-sm
+  `,
+
+  headerProfileDropdownUserEmail: `
+    text-gray-500 text-xs
+  `,
+
+  // Container de icono en menuitems
+  headerProfileDropdownIconContainer: `
+    mr-3 text-blue-500 font-medium
+  `,
+
+  headerProfileDropdownLogoutIcon: `
+    mr-3 text-red-600
+  `,
+
+  // === MAIN PAGE STYLES ===
+  // Container principal de la página
+  mainPageContainer: `
+    min-h-screen flex flex-col
+  `,
+
+  // Sección de búsqueda
+  searchSection: `
+    bg-slate-50 py-10 px-5 border-b border-gray-200
+  `,
+
+  // Título principal de búsqueda
+  searchTitle: `
+    text-3xl md:text-4xl font-bold text-blue-800 text-center mb-4
+  `,
+
+  // Subtítulo de búsqueda
+  searchSubtitle: `
+    text-gray-600 text-center max-w-lg mx-auto mb-8
+  `,
+
+  // Container del formulario de búsqueda
+  searchFormContainer: `
+    max-w-6xl mx-auto
+  `,
+
+  // Botón de búsqueda principal
+  searchMainButton: `
+    h-14 min-w-48 px-8 bg-gradient-to-r from-yellow-400 to-amber-500
+    hover:from-amber-500 hover:to-orange-500 text-blue-800 font-bold
+    rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-1
+    transition-all duration-300 disabled:transform-none
+  `,
+
+  // TextField de búsqueda personalizado
+  searchTextField: {
+    "& .MuiOutlinedInput-root": {
+      backgroundColor: "white",
+      borderRadius: "12px",
+      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+      "& fieldset": {
+        borderColor: "rgba(0, 0, 0, 0.23)",
+        borderWidth: "1px",
+      },
+      "&:hover fieldset": {
+        borderColor: "rgba(0, 0, 0, 0.5)",
+        borderWidth: "1px",
+      },
+      "&.Mui-focused fieldset": {
+        borderColor: "#058ED0",
+        borderWidth: "2px",
+      },
+      "& input": {
+        color: "#1f2937",
+        fontSize: "0.95rem",
+      },
+      "& .MuiInputBase-input": {
+        color: "#1f2937",
+        fontSize: "0.95rem",
+      },
+    },
+    "& .MuiInputLabel-root": {
+      color: "#374151",
+      fontSize: "0.9rem",
+      fontWeight: "500",
+      "&.Mui-focused": {
+        color: "#058ED0",
+      },
+      "&.MuiInputLabel-shrink": {
+        color: "#374151",
+      },
+    },
+    "& .MuiAutocomplete-inputRoot": {
+      color: "#1f2937",
+    },
+  },
+
+  // DatePicker específico con el mismo estilo
+  searchDatePicker: {
+    "& .MuiOutlinedInput-root": {
+      backgroundColor: "white",
+      borderRadius: "12px",
+      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+      "& fieldset": {
+        borderColor: "rgba(0, 0, 0, 0.23)",
+        borderWidth: "1px",
+        borderRadius: "12px",
+      },
+      "&:hover fieldset": {
+        borderColor: "rgba(0, 0, 0, 0.5)",
+        borderWidth: "1px",
+      },
+      "&.Mui-focused fieldset": {
+        borderColor: "#058ED0",
+        borderWidth: "2px",
+      },
+      "& input": {
+        color: "#1f2937",
+        fontSize: "0.95rem",
+      },
+    },
+    "& .MuiInputLabel-root": {
+      color: "#374151",
+      fontSize: "0.9rem",
+      fontWeight: "500",
+      "&.Mui-focused": {
+        color: "#058ED0",
+      },
+      "&.MuiInputLabel-shrink": {
+        color: "#374151",
+      },
+    },
+  },
+
+  // Contenido principal
+  mainContent: `
+    flex-1 py-12 bg-slate-50
+  `,
+
+  // Container de destinos populares
+  popularDestinationsContainer: `
+    max-w-6xl mx-auto px-4
+  `,
+
+  // Título de destinos populares
+  popularDestinationsTitle: `
+    text-3xl md:text-4xl font-bold text-gray-800 text-center mb-8
+  `,
+
+  // Card de destino popular
+  destinationCard: `
+    rounded-2xl overflow-hidden transition-all duration-300
+    hover:-translate-y-2 hover:shadow-xl cursor-pointer
+  `,
+
+  // Header de usuario autenticado
+  userWelcomeCard: `
+    mb-12 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800
+    text-white rounded-3xl overflow-hidden shadow-2xl
+    border border-blue-500/20 backdrop-blur-sm
+    transform hover:scale-[1.02] transition-all duration-300
+  `,
+
+  userWelcomeCardContent: `
+    p-10
+  `,
+
+  userWelcomeAvatar: `
+    w-24 h-24 border-4 border-yellow-400 shadow-xl
+    ring-4 ring-yellow-400/30
+  `,
+
+  userWelcomeInfo: `
+    flex-1
+  `,
+
+  userWelcomeTitle: `
+    text-3xl md:text-4xl font-bold mb-3 text-white
+    drop-shadow-lg
+  `,
+
+  userWelcomeSubtitle: `
+    text-lg opacity-90 mb-3 font-medium text-white
+  `,
+
+  userWelcomeLocation: `
+    flex items-center gap-2 opacity-80 text-base text-white
+  `,
+
+  userWelcomeActions: `
+    flex flex-col gap-4 items-center md:items-end
+  `,
+
+  userWelcomeActionTitle: `
+    text-lg font-semibold text-center md:text-right text-yellow-200
+    drop-shadow-sm
+  `,
+
+  userWelcomeButtonGroup: `
+    flex gap-3 flex-wrap justify-center md:justify-end items-center
+  `,
+
+  // Footer
+  mainFooter: `
+    bg-gradient-to-r from-blue-800 to-blue-900 text-white py-8 mt-auto
+  `,
+
+  footerContainer: `
+    max-w-6xl mx-auto px-4
+  `,
+
+  footerGrid: `
+    grid grid-cols-1 md:grid-cols-5 gap-8
+  `,
+
+  footerLogoSection: `
+    md:col-span-1
+  `,
+
+  footerLogoContainer: `
+    flex items-center mb-4
+  `,
+
+  footerDescription: `
+    text-sm opacity-80 leading-relaxed
+  `,
+
+  footerSection: `
+    md:col-span-1
+  `,
+
+  footerSectionTitle: `
+    text-lg font-bold mb-4
+  `,
+
+  footerLinkList: `
+    flex flex-col gap-2
+  `,
+
+  footerLink: `
+    text-sm opacity-80 cursor-pointer hover:opacity-100 transition-opacity
+  `,
+
+  footerBottom: `
+    border-t border-white/20 mt-8 pt-6 text-center
+  `,
+
+  footerCopyright: `
+    text-sm opacity-70
   `,
 };
 
@@ -856,6 +1152,172 @@ export const MuiStyles = {
   adminProfileMenuInfoText: {
     color: "#64748b", 
     fontSize: "0.85rem"
+  },
+
+  // === HEADER COMPONENT STYLES ===
+  // AppBar con gradiente principal
+  headerAppBar: {
+    background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
+    boxShadow: "0 4px 20px rgba(5, 142, 208, 0.3)",
+  },
+
+  // Botones del menú desktop
+  headerMenuButton: {
+    color: "white",
+    fontSize: "0.9rem",
+    fontWeight: "500",
+    textTransform: "none",
+    px: 2,
+    py: 1,
+    borderRadius: "6px",
+    "&:hover": { 
+      backgroundColor: "rgba(255, 255, 255, 0.15)",
+      transform: "translateY(-1px)"
+    }
+  },
+
+  // Chip del usuario autenticado
+  headerUserChip: {
+    color: "white",
+    borderColor: "rgba(255, 255, 255, 0.3)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    "& .MuiChip-label": {
+      color: "white",
+      fontWeight: "500",
+    },
+    "&:hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
+    }
+  },
+
+  // Chip del usuario en móvil
+  headerUserChipMobile: {
+    color: "white",
+    borderColor: "rgba(255, 255, 255, 0.3)",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    mr: 1,
+    "& .MuiChip-label": {
+      color: "white",
+      fontWeight: "500",
+      fontSize: "0.75rem",
+    },
+    "&:hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
+    }
+  },
+
+  // Avatar del usuario en header
+  headerUserAvatar: {
+    bgcolor: "#fbbf24", 
+    color: "#1e3a8a"
+  },
+
+  // Avatar del usuario en móvil
+  headerUserAvatarMobile: {
+    bgcolor: "#fbbf24", 
+    color: "#1e3a8a", 
+    width: 24, 
+    height: 24, 
+    fontSize: "0.8rem"
+  },
+
+  // Botón de login
+  headerLoginButton: {
+    backgroundColor: "#1e40af",
+    color: "white",
+    fontSize: "0.9rem",
+    fontWeight: "600",
+    textTransform: "none",
+    px: 3,
+    py: 1,
+    borderRadius: "8px",
+    boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
+    "&:hover": { 
+      backgroundColor: "#1e3a8a",
+      transform: "translateY(-1px)",
+      boxShadow: "0 4px 12px rgba(30, 58, 138, 0.4)"
+    }
+  },
+
+  // Botón de login en móvil
+  headerLoginButtonMobile: {
+    backgroundColor: "#1e40af",
+    color: "white",
+    fontSize: "0.8rem",
+    fontWeight: "600",
+    textTransform: "none",
+    px: 2,
+    py: 0.5,
+    borderRadius: "6px",
+    mr: 1,
+    minWidth: "auto",
+    boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
+    "&:hover": { 
+      backgroundColor: "#1e3a8a",
+    }
+  },
+
+  // Botón del carrito
+  headerCartButton: {
+    color: "white",
+    minWidth: "48px",
+    width: "48px",
+    height: "48px",
+    borderRadius: "8px",
+    "&:hover": { 
+      backgroundColor: "rgba(255, 255, 255, 0.15)",
+      transform: "translateY(-1px)"
+    }
+  },
+
+  // Botón del carrito en móvil
+  headerCartButtonMobile: {
+    color: "white",
+    minWidth: "40px",
+    width: "40px",
+    height: "40px",
+    borderRadius: "6px",
+    "&:hover": { 
+      backgroundColor: "rgba(255, 255, 255, 0.15)",
+    }
+  },
+
+  // Menú desplegable del perfil
+  headerProfileMenu: {
+    "& .MuiPaper-root": {
+      backgroundColor: "white",
+      color: "#1f2937",
+      minWidth: 200,
+      borderRadius: "12px",
+      boxShadow: "0 8px 32px rgba(0, 0, 0, 0.15)",
+      border: "1px solid rgba(0, 0, 0, 0.08)",
+    }
+  },
+
+  // MenuItem del menú de perfil
+  headerProfileMenuItem: {
+    py: 1.5,
+    px: 2,
+    "&:hover": {
+      backgroundColor: "rgba(5, 142, 208, 0.05)",
+    }
+  },
+
+  // MenuItem de logout
+  headerProfileMenuLogout: {
+    py: 1.5,
+    px: 2,
+    color: "#dc2626",
+    "&:hover": {
+      backgroundColor: "rgba(220, 38, 38, 0.05)",
+    }
+  },
+
+  // Avatar en el menú de perfil
+  headerProfileMenuAvatar: {
+    bgcolor: "#058ED0", 
+    width: 40, 
+    height: 40
   },
 
   // MenuItem del perfil

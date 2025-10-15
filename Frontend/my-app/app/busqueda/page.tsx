@@ -8,8 +8,6 @@ import Container from "@mui/material/Container";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
 import TextField from "@mui/material/TextField";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
@@ -17,16 +15,14 @@ import { styled } from "@mui/material/styles";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon } from "../../src/components";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, Header } from "../../src/components";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useAuth } from "../../src/contexts/AuthContext";
-import Avatar from "@mui/material/Avatar";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { apiService } from "../../src/services/api";
+import { cartService, type CartItem } from "../../src/services/cartService";
 import Snackbar from "@mui/material/Snackbar";
 import Collapse from "@mui/material/Collapse";
 
@@ -54,11 +50,6 @@ const priceRanges = [
 ];
 
 // Styled components
-const GradientAppBar = styled(AppBar)({
-  background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
-  boxShadow: "0 4px 20px rgba(5, 142, 208, 0.3)",
-});
-
 const SearchSection = styled(Box)({
   background: "linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)",
   padding: "2rem 0",
@@ -193,6 +184,7 @@ function BusquedaContent() {
   
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
   const [searchLoading, setSearchLoading] = useState(false);
+  const [addingToCart, setAddingToCart] = useState<string | null>(null); // ID del vuelo que se está agregando
   
   // Estados para los resultados
   const [loading, setLoading] = useState(false);
@@ -202,8 +194,6 @@ function BusquedaContent() {
   const [hasSearched, setHasSearched] = useState(false);
   
   // Estados para la interfaz
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
   const [expandedFlight, setExpandedFlight] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState({
     open: false,
@@ -379,46 +369,93 @@ function BusquedaContent() {
     searchFlights(searchData);
   };
 
-  const handleSelectFlight = (outboundFlight: any, returnFlight: any) => {
-    const params = new URLSearchParams({
-      outboundFlightId: outboundFlight.id,
-      passengers: searchData.passengers,
-      isOneWay: searchData.isOneWay.toString()
-    });
-    
-    // Solo agregar returnFlightId si no es vuelo único
-    if (returnFlight && !searchData.isOneWay) {
-      params.append('returnFlightId', returnFlight.id);
+  const handleSelectFlight = async (outboundFlight: any, returnFlight: any) => {
+    // Verificar que el usuario esté autenticado
+    if (!isAuthenticated || !user || !user.idcliente) {
+      setSnackbar({
+        open: true,
+        message: "Debes iniciar sesión para agregar vuelos al carrito",
+        severity: "error"
+      });
+      router.push('/password/login');
+      return;
     }
-    
-    router.push(`/cart?${params.toString()}`);
-  };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
+    const flightKey = `${outboundFlight.id}${returnFlight ? `-${returnFlight.id}` : ''}`;
+    setAddingToCart(flightKey);
 
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
+    try {
+      setSnackbar({
+        open: true,
+        message: "Agregando vuelos al carrito...",
+        severity: "info"
+      });
 
-  const handleProfileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setProfileMenuAnchor(event.currentTarget);
-  };
+      // Agregar vuelo de ida al carrito
+      const outboundCartItem: CartItem = {
+        idVuelo: parseInt(outboundFlight.id),
+        passengers: parseInt(searchData.passengers),
+        codigoVuelo: outboundFlight.codigovuelo,
+        origen: outboundFlight.origen,
+        destino: outboundFlight.destino,
+        fechaSalida: outboundFlight.fechasalida,
+        horaSalida: outboundFlight.horasalida,
+        fechaLlegada: outboundFlight.fechallegada,
+        horaLlegada: outboundFlight.horallegada,
+        duracion: outboundFlight.duracion,
+        costo: outboundFlight.costo,
+        tipo: outboundFlight.tipo || 'Económica',
+        aerolinea: outboundFlight.aerolinea,
+        image: cartService.getDestinationImage(outboundFlight.destino)
+      };
 
-  const handleProfileMenuClose = () => {
-    setProfileMenuAnchor(null);
-  };
+      await cartService.addToCart(user.idcliente, outboundCartItem);
 
-  const handleProfileClick = () => {
-    router.push('/profile');
-    handleProfileMenuClose();
-  };
+      // Agregar vuelo de regreso si existe
+      if (returnFlight && !searchData.isOneWay) {
+        const returnCartItem: CartItem = {
+          idVuelo: parseInt(returnFlight.id),
+          passengers: parseInt(searchData.passengers),
+          codigoVuelo: returnFlight.codigovuelo,
+          origen: returnFlight.origen,
+          destino: returnFlight.destino,
+          fechaSalida: returnFlight.fechasalida,
+          horaSalida: returnFlight.horasalida,
+          fechaLlegada: returnFlight.fechallegada,
+          horaLlegada: returnFlight.horallegada,
+          duracion: returnFlight.duracion,
+          costo: returnFlight.costo,
+          tipo: returnFlight.tipo || 'Económica',
+          aerolinea: returnFlight.aerolinea,
+          image: cartService.getDestinationImage(returnFlight.destino)
+        };
 
-  const handleLogout = () => {
-    logout();
-    handleProfileMenuClose();
-    router.push('/');
+        await cartService.addToCart(user.idcliente, returnCartItem);
+      }
+
+      // Mostrar mensaje de éxito
+      const flightCount = returnFlight && !searchData.isOneWay ? 2 : 1;
+      setSnackbar({
+        open: true,
+        message: `¡${flightCount} vuelo${flightCount > 1 ? 's' : ''} agregado${flightCount > 1 ? 's' : ''} al carrito exitosamente!`,
+        severity: "success"
+      });
+
+      // Redirigir al carrito después de un breve delay
+      setTimeout(() => {
+        router.push('/cart');
+      }, 1500);
+
+    } catch (error: any) {
+      console.error('Error agregando vuelos al carrito:', error);
+      setSnackbar({
+        open: true,
+        message: error.message || "Error al agregar vuelos al carrito. Por favor intenta nuevamente.",
+        severity: "error"
+      });
+    } finally {
+      setAddingToCart(null);
+    }
   };
 
   const formatDate = (dateString: string) => {
@@ -442,97 +479,7 @@ function BusquedaContent() {
   return (
     <>
       {/* Header */}
-      <GradientAppBar position="sticky">
-        <Toolbar>
-          <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
-            <IconButton
-              edge="start"
-              color="inherit"
-              onClick={() => router.push('/')}
-              sx={{ mr: 2 }}
-            >
-              <VuelaVuelaLogoSmall />
-            </IconButton>
-            <Typography variant="h6" component="div" sx={{ flexGrow: 1, ml: 1 }}>
-              Búsqueda de Vuelos
-            </Typography>
-          </Box>
-
-          {/* Usuario autenticado */}
-          {isAuthenticated && user ? (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <Typography variant="body2" sx={{ color: "#e2e8f0" }}>
-                ¡Hola, {user.nombre || user.usuario}!
-              </Typography>
-              <IconButton
-                onClick={handleProfileMenuOpen}
-                color="inherit"
-              >
-                <Avatar 
-                  src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
-                  sx={{ 
-                    bgcolor: "#fbbf24", 
-                    color: "#1e3a8a",
-                    width: 32, 
-                    height: 32,
-                    fontSize: "0.9rem",
-                    fontWeight: "bold"
-                  }}
-                >
-                  {user.nombre && user.apellido 
-                    ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
-                    : user.usuario 
-                      ? user.usuario.charAt(0).toUpperCase()
-                      : "U"
-                  }
-                </Avatar>
-              </IconButton>
-              <Menu
-                anchorEl={profileMenuAnchor}
-                open={Boolean(profileMenuAnchor)}
-                onClose={handleProfileMenuClose}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              >
-                <MenuItem onClick={handleProfileClick}>
-                  <Icon name="Person" sx={{ mr: 1 }} />
-                  Mi Perfil
-                </MenuItem>
-                <MenuItem onClick={handleLogout}>
-                  <Icon name="Logout" sx={{ mr: 1 }} />
-                  Cerrar Sesión
-                </MenuItem>
-              </Menu>
-            </Box>
-          ) : (
-            <Box sx={{ display: "flex", gap: 1 }}>
-              <Button 
-                color="inherit" 
-                onClick={() => router.push('/password/login')}
-                sx={{ textTransform: "none", fontWeight: "500" }}
-              >
-                Iniciar Sesión
-              </Button>
-              <Button 
-                variant="outlined" 
-                onClick={() => router.push('/password/signup')}
-                sx={{ 
-                  color: "white", 
-                  borderColor: "white",
-                  textTransform: "none", 
-                  fontWeight: "500",
-                  "&:hover": { 
-                    borderColor: "#fbbf24", 
-                    backgroundColor: "rgba(251, 191, 36, 0.1)" 
-                  }
-                }}
-              >
-                Registrarse
-              </Button>
-            </Box>
-          )}
-        </Toolbar>
-      </GradientAppBar>
+      <Header showCartButton={true} showReserveButton={false} />
 
       {/* Formulario de Búsqueda */}
       <SearchSection>
@@ -993,8 +940,14 @@ function BusquedaContent() {
                             variant="contained" 
                             size="large"
                             onClick={() => handleSelectFlight(outboundFlight, null)}
+                            disabled={!!addingToCart}
+                            startIcon={
+                              addingToCart === outboundFlight.id ? 
+                                <CircularProgress size={16} sx={{ color: "white" }} /> : 
+                                <Icon name="ShoppingCart" />
+                            }
                           >
-                            Seleccionar Vuelo
+                            {addingToCart === outboundFlight.id ? "Agregando..." : "Agregar al Carrito"}
                           </ActionButton>
                         </Box>
                       )}
@@ -1095,8 +1048,14 @@ function BusquedaContent() {
                                   variant="contained" 
                                   size="small"
                                   onClick={() => handleSelectFlight(outboundFlight, returnFlight)}
+                                  disabled={!!addingToCart}
+                                  startIcon={
+                                    addingToCart === `${outboundFlight.id}-${returnFlight.id}` ? 
+                                      <CircularProgress size={14} sx={{ color: "white" }} /> : 
+                                      <Icon name="ShoppingCart" />
+                                  }
                                 >
-                                  Seleccionar
+                                  {addingToCart === `${outboundFlight.id}-${returnFlight.id}` ? "Agregando..." : "Agregar al Carrito"}
                                 </ActionButton>
                               </Box>
                             </CardContent>

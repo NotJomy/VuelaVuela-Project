@@ -10,24 +10,68 @@ import Button from "@mui/material/Button";
 import Grid from "@mui/material/Grid";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
 import Avatar from "@mui/material/Avatar";
 import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
 import { styled } from "@mui/material/styles";
-import IconButton from "@mui/material/IconButton";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoFooter, VuelaVuelaLogoSmall, Icon } from "../src/components";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
+import { VuelaVuelaLogoFooter, VuelaVuelaLogoHeader, Icon, Header, UserWelcomeSection } from "../src/components";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useAuth } from "../src/contexts/AuthContext";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import CircularProgress from "@mui/material/CircularProgress";
+import { TailwindStyles, getButtonStyles } from "../src/styles/tailwind-components";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import dayjs from "dayjs";
+
+// Styled components for DatePicker with proper border radius
+const StyledDatePickerField = styled(TextField)(({ theme }) => ({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "white",
+    borderRadius: "12px",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+    transition: "all 0.3s ease",
+    "& fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.23)",
+      borderWidth: "1px",
+      borderRadius: "12px",
+    },
+    "&:hover fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.5)",
+      borderWidth: "1px",
+    },
+    "&.Mui-focused fieldset": {
+      borderColor: "#058ED0",
+      borderWidth: "2px",
+    },
+    "& input": {
+      color: "#1f2937",
+      fontSize: "0.95rem",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: "#64748b",
+    "&.Mui-focused": {
+      color: "#058ED0",
+    },
+  },
+}));
+
+// Componente personalizado para DatePicker que filtra props problemáticas
+const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) => {
+  const { 
+    sectionListRef, 
+    areAllSectionsEmpty,
+    enableAccessibleFieldDOMStructure,
+    timezoneToRender,
+    ...filteredProps 
+  } = props;
+  return <StyledDatePickerField {...filteredProps} ref={ref} />;
+});
 
 // Componente de animación de carga
 const SplashScreen = ({ onComplete }: { onComplete: () => void }) => {
@@ -309,84 +353,11 @@ const cities = [
 // Los rangos de precio se movieron a la página de búsqueda
 
 // Styled components
-const GradientAppBar = styled(AppBar)({
-  background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
-  boxShadow: "0 4px 20px rgba(5, 142, 208, 0.3)",
-});
-
 const SearchSection = styled(Box)({
   backgroundColor: "#f8fafc",
   padding: "40px 20px",
   marginTop: "0px",
   borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
-});
-
-const StyledCard = styled(Card)(({ theme }) => ({
-  borderRadius: "16px",
-  overflow: "hidden",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    transform: "translateY(-8px)",
-    boxShadow: "0 12px 40px rgba(0, 0, 0, 0.15)",
-  },
-}));
-
-const StyledTextField = styled(TextField)({
-  "& .MuiOutlinedInput-root": {
-    backgroundColor: "white",
-    borderRadius: "12px",
-    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
-    "& fieldset": {
-      borderColor: "rgba(0, 0, 0, 0.23)",
-      borderWidth: "1px",
-    },
-    "&:hover fieldset": {
-      borderColor: "rgba(0, 0, 0, 0.5)",
-      borderWidth: "1px",
-    },
-    "&.Mui-focused fieldset": {
-      borderColor: "#058ED0",
-      borderWidth: "2px",
-    },
-    "& input": {
-      color: "#1f2937",
-      fontSize: "0.95rem",
-    },
-    "& .MuiInputBase-input": {
-      color: "#1f2937",
-      fontSize: "0.95rem",
-    },
-  },
-  "& .MuiInputLabel-root": {
-    color: "#374151",
-    fontSize: "0.9rem",
-    fontWeight: "500",
-    "&.Mui-focused": {
-      color: "#058ED0",
-    },
-    "&.MuiInputLabel-shrink": {
-      color: "#374151",
-    },
-  },
-  "& .MuiAutocomplete-inputRoot": {
-    color: "#1f2937",
-  },
-});
-
-const SearchButton = styled(Button)({
-  borderRadius: "12px",
-  padding: "14px 28px",
-  background: "#fbbf24",
-  color: "#1e40af",
-  fontWeight: "bold",
-  fontSize: "1rem",
-  textTransform: "none",
-  boxShadow: "0 4px 15px rgba(251, 191, 36, 0.3)",
-  "&:hover": {
-    background: "#f59e0b",
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 25px rgba(251, 191, 36, 0.5)",
-  },
 });
 
 // Datos de destinos populares
@@ -435,8 +406,8 @@ export default function Home() {
   const [searchData, setSearchData] = useState({
     origin: "",
     destination: "",
-    departureDate: "",
-    returnDate: ""
+    departureDate: null as dayjs.Dayjs | null,
+    returnDate: null as dayjs.Dayjs | null
   });
 
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
@@ -446,8 +417,6 @@ export default function Home() {
     severity: "error" as "error" | "success" | "info" | "warning"
   });
 
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { user, isAuthenticated, logout, loading } = useAuth();
@@ -525,11 +494,10 @@ export default function Home() {
       errors.departureDate = "La fecha de ida es requerida";
       isValid = false;
     } else {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const departureDate = new Date(searchData.departureDate);
+      const today = dayjs().startOf('day');
+      const departureDate = dayjs(searchData.departureDate);
       
-      if (departureDate < today) {
+      if (departureDate.isBefore(today)) {
         errors.departureDate = "La fecha de ida no puede ser anterior a hoy";
         isValid = false;
       }
@@ -540,10 +508,10 @@ export default function Home() {
       errors.returnDate = "La fecha de regreso es requerida";
       isValid = false;
     } else if (searchData.departureDate) {
-      const departureDate = new Date(searchData.departureDate);
-      const returnDate = new Date(searchData.returnDate);
+      const departureDate = dayjs(searchData.departureDate);
+      const returnDate = dayjs(searchData.returnDate);
       
-      if (returnDate < departureDate) {
+      if (returnDate.isBefore(departureDate)) {
         errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de ida";
         isValid = false;
       }
@@ -572,8 +540,8 @@ export default function Home() {
     const searchParams = new URLSearchParams({
       origin: searchData.origin,
       destination: searchData.destination,
-      departureDate: searchData.departureDate,
-      returnDate: searchData.returnDate
+      departureDate: searchData.departureDate ? searchData.departureDate.format("YYYY-MM-DD") : "",
+      returnDate: searchData.returnDate ? searchData.returnDate.format("YYYY-MM-DD") : ""
     });
 
     // El filtro de precio se manejará en la página de búsqueda
@@ -586,30 +554,8 @@ export default function Home() {
     setSnackbar({ ...snackbar, open: false });
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleProfileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setProfileMenuAnchor(event.currentTarget);
-  };
-
-  const handleProfileMenuClose = () => {
-    setProfileMenuAnchor(null);
-  };
-
   const handleProfileClick = () => {
     router.push('/profile');
-    handleProfileMenuClose();
-  };
-
-  const handleLogout = () => {
-    logout();
-    handleProfileMenuClose();
   };
 
   // Mostrar splash screen si está cargando
@@ -687,458 +633,26 @@ export default function Home() {
   }
 
   return (
-    <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <Box className={TailwindStyles.mainPageContainer}>
       {/* Header */}
-      <GradientAppBar position="static">
-        <Toolbar sx={{ py: 1, px: { xs: 2, sm: 3 } }}>
-          {/* Logo Section */}
-          <Box sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
-            {/* Logo responsivo - pequeño en móvil, normal en desktop */}
-            <Box sx={{ display: { xs: "block", md: "none" } }}>
-              <VuelaVuelaLogoSmall />
-            </Box>
-            <Box sx={{ display: { xs: "none", md: "block" } }}>
-              <VuelaVuelaLogoHeader />
-            </Box>
-          </Box>
-
-          {/* Desktop Menu */}
-          <Box sx={{ 
-            display: { xs: "none", md: "flex" }, 
-            gap: 2, 
-            alignItems: "center" 
-          }}>
-            <Button
-              color="inherit"
-              sx={{
-                color: "white",
-                fontSize: "0.9rem",
-                fontWeight: "500",
-                textTransform: "none",
-                px: 2,
-                py: 1,
-                borderRadius: "6px",
-                "&:hover": { 
-                  backgroundColor: "rgba(255, 255, 255, 0.15)",
-                  transform: "translateY(-1px)"
-                }
-              }}
-            >
-              CHECK IN
-            </Button>
-            <Button
-              color="inherit"
-              sx={{
-                color: "white",
-                fontSize: "0.9rem",
-                fontWeight: "500",
-                textTransform: "none",
-                px: 2,
-                py: 1,
-                borderRadius: "6px",
-                "&:hover": { 
-                  backgroundColor: "rgba(255, 255, 255, 0.15)",
-                  transform: "translateY(-1px)"
-                }
-              }}
-            >
-              NOTICIAS
-            </Button>
-            <Button
-              color="inherit"
-              sx={{
-                color: "white",
-                fontSize: "0.9rem",
-                fontWeight: "500",
-                textTransform: "none",
-                px: 2,
-                py: 1,
-                borderRadius: "6px",
-                "&:hover": { 
-                  backgroundColor: "rgba(255, 255, 255, 0.15)",
-                  transform: "translateY(-1px)"
-                }
-              }}
-            >
-              RESERVAR
-            </Button>
-            
-            {/* Perfil del usuario o botón de login */}
-            {isAuthenticated && user ? (
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Chip
-                  avatar={
-                    <Avatar 
-                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
-                      sx={{ bgcolor: "#fbbf24", color: "#1e3a8a" }}
-                    >
-                      {user.usuario?.charAt(0).toUpperCase() || "U"}
-                    </Avatar>
-                  }
-                  label={user.usuario || "Usuario"}
-                  variant="outlined"
-                  sx={{
-                    color: "white",
-                    borderColor: "rgba(255, 255, 255, 0.3)",
-                    backgroundColor: "rgba(255, 255, 255, 0.1)",
-                    "& .MuiChip-label": {
-                      color: "white",
-                      fontWeight: "500",
-                    },
-                    "&:hover": {
-                      backgroundColor: "rgba(255, 255, 255, 0.2)",
-                    }
-                  }}
-                  onClick={handleProfileMenuOpen}
-                  clickable
-                />
-              </Box>
-            ) : (
-              <Button
-                href="/password/login"
-                variant="contained"
-                sx={{
-                  backgroundColor: "#1e40af",
-                  color: "white",
-                  fontSize: "0.9rem",
-                  fontWeight: "600",
-                  textTransform: "none",
-                  px: 3,
-                  py: 1,
-                  borderRadius: "8px",
-                  boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
-                  "&:hover": { 
-                    backgroundColor: "#1e3a8a",
-                    transform: "translateY(-1px)",
-                    boxShadow: "0 4px 12px rgba(30, 58, 138, 0.4)"
-                  }
-                }}
-              >
-                INICIAR SESIÓN
-              </Button>
-            )}
-            
-            <Button
-              onClick={() => router.push('/cart')}
-              sx={{
-                color: "white",
-                minWidth: "48px",
-                width: "48px",
-                height: "48px",
-                borderRadius: "8px",
-                "&:hover": { 
-                  backgroundColor: "rgba(255, 255, 255, 0.15)",
-                  transform: "translateY(-1px)"
-                }
-              }}
-            >
-              <Icon name="ShoppingCart" sx={{ fontSize: 24 }} />
-            </Button>
-          </Box>
-
-          {/* Mobile Menu */}
-          <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center" }}>
-            {isAuthenticated && user ? (
-              <Chip
-                avatar={
-                  <Avatar 
-                    src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
-                    sx={{ bgcolor: "#fbbf24", color: "#1e3a8a", width: 24, height: 24, fontSize: "0.8rem" }}
-                  >
-                    {user.usuario?.charAt(0).toUpperCase() || "U"}
-                  </Avatar>
-                }
-                label={user.usuario || "Usuario"}
-                variant="outlined"
-                size="small"
-                sx={{
-                  color: "white",
-                  borderColor: "rgba(255, 255, 255, 0.3)",
-                  backgroundColor: "rgba(255, 255, 255, 0.1)",
-                  mr: 1,
-                  "& .MuiChip-label": {
-                    color: "white",
-                    fontWeight: "500",
-                    fontSize: "0.75rem",
-                  },
-                  "&:hover": {
-                    backgroundColor: "rgba(255, 255, 255, 0.2)",
-                  }
-                }}
-                onClick={handleProfileMenuOpen}
-                clickable
-              />
-            ) : (
-              <Button
-                href="/password/login"
-                variant="contained"
-                size="small"
-                sx={{
-                  backgroundColor: "#1e40af",
-                  color: "white",
-                  fontSize: "0.8rem",
-                  fontWeight: "600",
-                  textTransform: "none",
-                  px: 2,
-                  py: 0.5,
-                  borderRadius: "6px",
-                  mr: 1,
-                  minWidth: "auto",
-                  boxShadow: "0 2px 8px rgba(30, 64, 175, 0.3)",
-                  "&:hover": { 
-                    backgroundColor: "#1e3a8a",
-                  }
-                }}
-              >
-                LOGIN
-              </Button>
-            )}
-            <IconButton
-              edge="end"
-              color="inherit"
-              aria-label="menu"
-              onClick={handleMenuOpen}
-              sx={{
-                color: "white",
-                "&:hover": {
-                  backgroundColor: "rgba(255, 255, 255, 0.15)",
-                }
-              }}
-            >
-              <Icon name="Menu" />
-            </IconButton>
-          </Box>
-        </Toolbar>
-
-        {/* Mobile Menu Dropdown */}
-        <Menu
-          anchorEl={anchorEl}
-          open={Boolean(anchorEl)}
-          onClose={handleMenuClose}
-          sx={{
-            display: { xs: "block", md: "none" },
-            "& .MuiPaper-root": {
-              backgroundColor: "#1e40af",
-              color: "white",
-              minWidth: 200,
-            }
-          }}
-        >
-          <MenuItem 
-            onClick={handleMenuClose}
-            sx={{
-              "&:hover": {
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-              }
-            }}
-          >
-            <Icon name="CheckCircle" sx={{ mr: 1 }} /> CHECK IN
-          </MenuItem>
-          <MenuItem 
-            onClick={handleMenuClose}
-            sx={{
-              "&:hover": {
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-              }
-            }}
-          >
-            <Icon name="Info" sx={{ mr: 1 }} /> NOTICIAS
-          </MenuItem>
-          <MenuItem 
-            onClick={handleMenuClose}
-            sx={{
-              "&:hover": {
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-              }
-            }}
-          >
-            <Icon name="FlightTakeoff" sx={{ mr: 1 }} /> RESERVAR
-          </MenuItem>
-          <MenuItem 
-            onClick={() => {
-              handleMenuClose();
-              router.push('/cart');
-            }}
-            sx={{
-              "&:hover": {
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-              }
-            }}
-          >
-            <Icon name="ShoppingCart" sx={{ mr: 1 }} /> CARRITO
-          </MenuItem>
-        </Menu>
-
-        {/* Profile Menu Dropdown */}
-        <Menu
-          anchorEl={profileMenuAnchor}
-          open={Boolean(profileMenuAnchor)}
-          onClose={handleProfileMenuClose}
-          sx={{
-            "& .MuiPaper-root": {
-              backgroundColor: "white",
-              color: "#1f2937",
-              minWidth: 280,
-              borderRadius: "12px",
-              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.15)",
-              border: "1px solid rgba(0, 0, 0, 0.08)",
-            }
-          }}
-          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        >
-          {isAuthenticated && user ? (
-            (() => {
-              // Determinar el tipo de usuario basado en la presencia de campos
-              const isCliente = user.nombre && user.apellido && user.correo;
-              const isAdmin = user.usuario && !isCliente && user.correo; // Admin tiene correo pero no nombre/apellido
-              const isRoot = user.usuario && !user.nombre && !user.correo; // Root solo tiene usuario
-
-              return [
-                /* User Info Header */
-                <Box key="user-header" sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.08)" }}>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Avatar 
-                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
-                      sx={{ 
-                        bgcolor: isRoot ? "#dc2626" : isAdmin ? "#7c3aed" : "#058ED0", 
-                        width: 48, 
-                        height: 48,
-                        fontSize: "1.2rem",
-                        fontWeight: "bold"
-                      }}
-                    >
-                      {isCliente && user.nombre && user.apellido 
-                        ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
-                        : user.usuario 
-                          ? user.usuario.charAt(0).toUpperCase()
-                          : "U"
-                      }
-                    </Avatar>
-                    <Box sx={{ flex: 1 }}>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-                        <Typography variant="h6" sx={{ fontWeight: "bold", fontSize: "1rem" }}>
-                          {isCliente && user.nombre && user.apellido 
-                            ? `${user.nombre} ${user.apellido}`
-                            : user.usuario || "Usuario"
-                          }
-                        </Typography>
-                        {isRoot && (
-                          <Chip 
-                            label="ROOT" 
-                            size="small" 
-                            sx={{ 
-                              bgcolor: "#dc2626", 
-                              color: "white", 
-                              fontSize: "0.7rem",
-                              height: "20px",
-                              fontWeight: "bold"
-                            }} 
-                          />
-                        )}
-                        {isAdmin && (
-                          <Chip 
-                            label="ADMIN" 
-                            size="small" 
-                            sx={{ 
-                              bgcolor: "#7c3aed", 
-                              color: "white", 
-                              fontSize: "0.7rem",
-                              height: "20px",
-                              fontWeight: "bold"
-                            }} 
-                          />
-                        )}
-                      </Box>
-                      <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.85rem" }}>
-                        @{user.usuario || "usuario"}
-                      </Typography>
-                    </Box>
-                  </Box>
-                  
-                  {/* User Details - Solo para clientes y admins con información disponible */}
-                  {(isCliente || (isAdmin && user.correo)) && (
-                    <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
-                      {user.correo && (
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Icon name="Email" sx={{ fontSize: 16, color: "#64748b" }} />
-                          <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
-                            {user.correo}
-                          </Typography>
-                        </Box>
-                      )}
-                      {user.pais && (
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Icon name="LocationOn" sx={{ fontSize: 16, color: "#64748b" }} />
-                          <Typography variant="body2" sx={{ color: "#64748b", fontSize: "0.8rem" }}>
-                            {user.pais}
-                          </Typography>
-                        </Box>
-                      )}
-                    </Box>
-                  )}
-                </Box>,
-
-                /* Menu Items */
-                <MenuItem 
-                  key="profile-item"
-                  onClick={handleProfileClick}
-                  sx={{
-                    py: 1.5,
-                    "&:hover": {
-                      backgroundColor: "rgba(5, 142, 208, 0.05)",
-                    }
-                  }}
-                >
-                  <Icon name="AccountCircle" sx={{ mr: 2, color: "#058ED0" }} /> 
-                  Mi Perfil
-                </MenuItem>,
-                
-                <Divider key="divider" />,
-                
-                <MenuItem 
-                  key="logout-item"
-                  onClick={handleLogout}
-                  sx={{
-                    py: 1.5,
-                    color: "#dc2626",
-                    "&:hover": {
-                      backgroundColor: "rgba(220, 38, 38, 0.05)",
-                    }
-                  }}
-                >
-                  <Icon name="Logout" sx={{ mr: 2, color: "#dc2626" }} /> 
-                  Cerrar Sesión
-                </MenuItem>
-              ];
-            })()
-          ) : null}
-        </Menu>
-      </GradientAppBar>
+      <Header showCartButton={true} showReserveButton={false} />
 
       {/* Search Section */}
       <SearchSection>
         <Container maxWidth="lg">
-          <Box sx={{ textAlign: "center", mb: 4 }}>
+          <Box className={TailwindStyles.searchFormContainer}>
             <Typography 
               variant="h4" 
               component="h1" 
-              gutterBottom 
-              sx={{ 
-                fontWeight: "bold", 
-                color: "#1e40af", 
-                mb: 2
-              }}
+              className={TailwindStyles.searchTitle}
+              sx={{ textAlign: "center", mb: 2, fontWeight: "bold" }}
             >
               ¿A dónde quieres volar?
             </Typography>
             <Typography 
-              variant="body1" 
-              sx={{ 
-                color: "#64748b",
-                maxWidth: "500px",
-                mx: "auto"
-              }}
+              variant="body1"
+              className={TailwindStyles.searchSubtitle}
+              sx={{ textAlign: "center", maxWidth: "500px", mx: "auto", mb: 4 }}
             >
               Encuentra los mejores vuelos para tu próximo destino. 
               Completa la información básica y te llevaremos a opciones personalizadas.
@@ -1162,14 +676,14 @@ export default function Home() {
                   }
                 }}
                 renderInput={(params) => (
-                  <StyledTextField
+                  <TextField
                     {...params}
                     label="Origen"
                     color="primary"
                     placeholder="¿Desde dónde viajas?"
-                    required
                     error={!!searchErrors.origin}
                     helperText={searchErrors.origin}
+                    sx={TailwindStyles.searchTextField}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
@@ -1202,13 +716,13 @@ export default function Home() {
                   },
                 }}
                 renderInput={(params) => (
-                  <StyledTextField
+                  <TextField
                     {...params}
                     label="Destino"
                     placeholder="¿A dónde vas?"
-                    required
                     error={!!searchErrors.destination}
                     helperText={searchErrors.destination}
+                    sx={TailwindStyles.searchTextField}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
@@ -1223,189 +737,112 @@ export default function Home() {
             </Grid>
 
             <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
-              <StyledTextField
-                fullWidth
-                label="Fecha de Ida"
-                type="date"
-                value={searchData.departureDate}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setSearchData({...searchData, departureDate: e.target.value});
-                  if (searchErrors.departureDate) {
-                    setSearchErrors({...searchErrors, departureDate: undefined});
-                  }
-                }}
-                required
-                error={!!searchErrors.departureDate}
-                helperText={searchErrors.departureDate}
-                InputLabelProps={{ shrink: true }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="CalendarToday" sx={{ color: searchErrors.departureDate ? "#dc2626" : "#64748b" }} />
-                    </InputAdornment>
-                  ),
-                  inputProps: {
-                    min: new Date().toISOString().split('T')[0]
-                  }
-                }}
-              />
+              <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <DatePicker
+                  label="Fecha de Ida"
+                  value={searchData.departureDate}
+                  onChange={(newValue: dayjs.Dayjs | null) => {
+                    setSearchData({...searchData, departureDate: newValue});
+                    if (searchErrors.departureDate) {
+                      setSearchErrors({...searchErrors, departureDate: undefined});
+                    }
+                  }}
+                  minDate={dayjs()}
+                  format="DD/MM/YYYY"
+                  enableAccessibleFieldDOMStructure={false}
+                  slots={{
+                    textField: DatePickerTextField
+                  }}
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      error: !!searchErrors.departureDate,
+                      helperText: searchErrors.departureDate,
+                      InputProps: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="CalendarToday" sx={{ color: searchErrors.departureDate ? "#dc2626" : "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }
+                    }
+                  }}
+                />
+              </LocalizationProvider>
             </Grid>
 
             <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
-              <StyledTextField
-                fullWidth
-                label="Fecha de Regreso"
-                type="date"
-                value={searchData.returnDate}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setSearchData({...searchData, returnDate: e.target.value});
-                  if (searchErrors.returnDate) {
-                    setSearchErrors({...searchErrors, returnDate: undefined});
-                  }
-                }}
-                required
-                error={!!searchErrors.returnDate}
-                helperText={searchErrors.returnDate}
-                InputLabelProps={{ shrink: true }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="CalendarToday" sx={{ color: searchErrors.returnDate ? "#dc2626" : "#64748b" }} />
-                    </InputAdornment>
-                  ),
-                  inputProps: {
-                    min: searchData.departureDate || new Date().toISOString().split('T')[0]
-                  }
-                }}
-              />
+              <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <DatePicker
+                  label="Fecha de Regreso"
+                  value={searchData.returnDate}
+                  onChange={(newValue: dayjs.Dayjs | null) => {
+                    setSearchData({...searchData, returnDate: newValue});
+                    if (searchErrors.returnDate) {
+                      setSearchErrors({...searchErrors, returnDate: undefined});
+                    }
+                  }}
+                  minDate={searchData.departureDate || dayjs()}
+                  format="DD/MM/YYYY"
+                  enableAccessibleFieldDOMStructure={false}
+                  slots={{
+                    textField: DatePickerTextField
+                  }}
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      error: !!searchErrors.returnDate,
+                      helperText: searchErrors.returnDate,
+                      InputProps: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="CalendarToday" sx={{ color: searchErrors.returnDate ? "#dc2626" : "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }
+                    }
+                  }}
+                />
+              </LocalizationProvider>
             </Grid>
 
             <Grid size={{ xs: 12 }} sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
-              <SearchButton
+              <Button
                 variant="contained"
-                startIcon={searchLoading ? <CircularProgress size={20} sx={{ color: "#1e40af" }} /> : <Icon name="Search" />}
+                startIcon={searchLoading ? <CircularProgress size={20} sx={{ color: "white" }} /> : <Icon name="Search" />}
                 onClick={handleSearch}
                 disabled={searchLoading}
-                sx={{ 
+                sx={{
+                  ...getButtonStyles('primary'),
                   height: "56px", 
                   minWidth: "200px",
-                  px: 4
+                  px: 4,
+                  fontSize: "1rem",
+                  fontWeight: "bold"
                 }}
               >
                 {searchLoading ? "BUSCANDO..." : "BUSCAR VUELOS"}
-              </SearchButton>
+              </Button>
             </Grid>
           </Grid>
         </Container>
       </SearchSection>
 
       {/* Main Content */}
-      <Box sx={{ flexGrow: 1, py: 6, backgroundColor: "#f8fafc" }}>
+      <Box className={TailwindStyles.mainContent}>
         <Container maxWidth="lg">
           {/* Sección de bienvenida para usuarios autenticados */}
-          {isAuthenticated && user && (
-            <Card 
-              sx={{ 
-                mb: 6, 
-                background: "linear-gradient(135deg, #058ED0 0%, #0369a1 50%, #1e40af 100%)",
-                color: "white",
-                borderRadius: "16px",
-                overflow: "hidden"
-              }}
-            >
-              <CardContent sx={{ p: 4 }}>
-                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 3 }}>
-                  {/* User Info */}
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
-                    <Avatar 
-                      src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
-                      sx={{ 
-                        bgcolor: "#fbbf24", 
-                        color: "#1e3a8a",
-                        width: 80, 
-                        height: 80,
-                        fontSize: "2rem",
-                        fontWeight: "bold",
-                        boxShadow: "0 8px 24px rgba(251, 191, 36, 0.3)"
-                      }}
-                    >
-                      {user.nombre && user.apellido 
-                        ? `${user.nombre.charAt(0)}${user.apellido.charAt(0)}`.toUpperCase()
-                        : user.usuario 
-                          ? user.usuario.charAt(0).toUpperCase()
-                          : "U"
-                      }
-                    </Avatar>
-                    <Box>
-                      <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
-                        ¡Bienvenido, {user.nombre || user.usuario || "Usuario"}!
-                      </Typography>
-                      <Typography variant="h6" sx={{ opacity: 0.9, mb: 1 }}>
-                        @{user.usuario}
-                      </Typography>
-                      {user.pais && (
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Icon name="LocationOn" sx={{ fontSize: 18 }} />
-                          <Typography variant="body1" sx={{ opacity: 0.8 }}>
-                            {user.pais}
-                          </Typography>
-                        </Box>
-                      )}
-                    </Box>
-                  </Box>
-
-                  {/* Quick Actions */}
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 2, alignItems: { xs: "center", md: "flex-end" } }}>
-                    <Typography variant="h6" sx={{ fontWeight: "500", textAlign: { xs: "center", md: "right" } }}>
-                      ¿Listo para tu próxima aventura?
-                    </Typography>
-                    <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", justifyContent: { xs: "center", md: "flex-end" } }}>
-                      <Button
-                        variant="contained"
-                        startIcon={<Icon name="FlightTakeoff" />}
-                        sx={{
-                          backgroundColor: "#fbbf24",
-                          color: "#1e3a8a",
-                          fontWeight: "bold",
-                          "&:hover": {
-                            backgroundColor: "#f59e0b",
-                            transform: "translateY(-2px)"
-                          }
-                        }}
-                      >
-                        Buscar Vuelos
-                      </Button>
-                      <Button
-                        variant="outlined"
-                        startIcon={<Icon name="AccountCircle" />}
-                        onClick={handleProfileClick}
-                        sx={{
-                          borderColor: "white",
-                          color: "white",
-                          "&:hover": {
-                            borderColor: "white",
-                            backgroundColor: "rgba(255, 255, 255, 0.1)"
-                          }
-                        }}
-                      >
-                        Mi Perfil
-                      </Button>
-                    </Box>
-                  </Box>
-                </Box>
-              </CardContent>
-            </Card>
-          )}
+          <UserWelcomeSection 
+            user={user} 
+            isAuthenticated={isAuthenticated} 
+            onProfileClick={handleProfileClick}
+          />
 
           {/* Destinos Populares */}
-          <Typography
+          <Typography 
             variant="h4"
-            sx={{
-              textAlign: "center",
-              mb: 4,
-              fontWeight: "bold",
-              color: "#1f2937",
-            }}
+            className={TailwindStyles.popularDestinationsTitle}
+            sx={{ textAlign: "center", mb: 4, fontWeight: "bold", color: "#1f2937" }}
           >
             Destinos Populares
           </Typography>
@@ -1413,7 +850,7 @@ export default function Home() {
           <Grid container spacing={3} sx={{ mb: 6 }}>
             {popularDestinations.map((destination, index) => (
               <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-                <StyledCard>
+                <Card className={TailwindStyles.destinationCard}>
                   <Box
                     sx={{
                       height: 200,
@@ -1462,7 +899,7 @@ export default function Home() {
                       </Button>
                     </Box>
                   </CardContent>
-                </StyledCard>
+                </Card>
               </Grid>
             ))}
           </Grid>
@@ -1470,22 +907,14 @@ export default function Home() {
       </Box>
 
       {/* Footer */}
-      <Box
-        component="footer"
-        sx={{
-          background: "linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%)",
-          color: "white",
-          py: 4,
-          mt: "auto",
-        }}
-      >
+      <Box component="footer" className={TailwindStyles.mainFooter}>
         <Container maxWidth="lg">
           <Grid container spacing={4}>
             <Grid size={{ xs: 12, sm: 2 }}>
-              <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
+              <Box className={TailwindStyles.footerLogoContainer}>
                 <VuelaVuelaLogoFooter />
               </Box>
-              <Typography variant="body2" sx={{ opacity: 0.8, lineHeight: 1.6 }}>
+              <Typography className={TailwindStyles.footerDescription}>
                 Tu aerolínea de confianza para volar a cualquier destino. 
                 Conectamos personas y culturas alrededor del mundo con 
                 seguridad y comodidad.
@@ -1493,95 +922,88 @@ export default function Home() {
             </Grid>
 
             <Grid size={{ xs: 12, md: 2 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+              <Typography className={TailwindStyles.footerSectionTitle}>
                 EMPRESA
               </Typography>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+              <Box className={TailwindStyles.footerLinkList}>
+                <Typography className={TailwindStyles.footerLink}>
                   Acerca de nosotros
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Nuestra flota
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Carreras
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Noticias
                 </Typography>
               </Box>
             </Grid>
 
             <Grid size={{ xs: 12, md: 2 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+              <Typography className={TailwindStyles.footerSectionTitle}>
                 SERVICIOS
               </Typography>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+              <Box className={TailwindStyles.footerLinkList}>
+                <Typography className={TailwindStyles.footerLink}>
                   Reservar vuelos
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Check-in online
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Estado del vuelo
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Equipaje
                 </Typography>
               </Box>
             </Grid>
 
             <Grid size={{ xs: 12, md: 2 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+              <Typography className={TailwindStyles.footerSectionTitle}>
                 DESTINOS
               </Typography>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+              <Box className={TailwindStyles.footerLinkList}>
+                <Typography className={TailwindStyles.footerLink}>
                   Nacionales
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Internacionales
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Ofertas especiales
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Paquetes turísticos
                 </Typography>
               </Box>
             </Grid>
 
             <Grid size={{ xs: 12, md: 2 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: "bold" }}>
+              <Typography className={TailwindStyles.footerSectionTitle}>
                 SOPORTE
               </Typography>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+              <Box className={TailwindStyles.footerLinkList}>
+                <Typography className={TailwindStyles.footerLink}>
                   Centro de ayuda
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Contacto
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Política de privacidad
                 </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.8, cursor: "pointer", "&:hover": { opacity: 1 } }}>
+                <Typography className={TailwindStyles.footerLink}>
                   Términos de uso
                 </Typography>
               </Box>
             </Grid>
           </Grid>
 
-          <Box
-            sx={{
-              borderTop: "1px solid rgba(255, 255, 255, 0.2)",
-              mt: 4,
-              pt: 3,
-              textAlign: "center",
-            }}
-          >
-            <Typography variant="body2" sx={{ opacity: 0.7 }}>
+          <Box className={TailwindStyles.footerBottom}>
+            <Typography className={TailwindStyles.footerCopyright}>
               © 2025 VuelaVuela. Todos los derechos reservados.
             </Typography>
           </Box>

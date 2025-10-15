@@ -14,6 +14,10 @@ export {
   VuelaVuelaLogoSmall 
 } from './VuelaVuelaLogo';
 
+// Layout Components
+export { default as Header } from './Header';
+export { UserWelcomeSection } from './UserWelcomeSection';
+
 // Other Components
 export { default as AuthForm } from './AuthForm';
 export { default as PasswordRecovery } from './PasswordRecovery';
