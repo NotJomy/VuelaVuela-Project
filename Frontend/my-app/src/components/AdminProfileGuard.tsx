@@ -42,13 +42,18 @@ export default function AdminProfileGuard({
         if (needsProfileCompletion) {
           // Agregar delay antes de redirigir para que se pueda ver el debug
           setTimeout(() => {
+            console.log('🔄 AdminProfileGuard: Redirigiendo a completar perfil...');
             router.push(redirectTo);
-          }, 2000);
+          }, 1000); // Reducir delay a 1 segundo
+        } else {
+          console.log('✅ AdminProfileGuard: Perfil completo, permitiendo acceso.');
         }
         setChecking(false);
       }).catch((error) => {
-        console.error('❌ Error verificando perfil:', error);
+        console.error('❌ Error verificando perfil en AdminProfileGuard:', error);
         setDebugInfo(`Error verificando perfil: ${error.message}`);
+        // En caso de error, permitir acceso
+        setNeedsCompletion(false);
         setChecking(false);
       });
     } else {

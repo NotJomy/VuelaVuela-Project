@@ -54,6 +54,18 @@ export const searchVuelos = async (req, res) => {
   const { origin, destination, departureDate, returnDate, passengers, isOneWay } = req.query;
 
   try {
+    // Debug de parámetros recibidos
+    console.log('📋 Parámetros recibidos:', {
+      origin,
+      destination,
+      departureDate,
+      returnDate,
+      passengers,
+      isOneWay,
+      isOneWayType: typeof isOneWay,
+      returnDateType: typeof returnDate
+    });
+
     // Validar parámetros requeridos
     if (!origin || !destination || !departureDate) {
       return res.status(400).json({ 
@@ -64,7 +76,13 @@ export const searchVuelos = async (req, res) => {
 
     // Si no es vuelo único, validar returnDate
     const isOneWayFlight = isOneWay === 'true';
-    if (!isOneWayFlight && !returnDate) {
+    console.log('🔍 Determinando tipo de vuelo:', { isOneWay, isOneWayFlight, returnDate });
+    
+    // Verificar si returnDate es el string "undefined" o está vacío
+    const validReturnDate = returnDate && returnDate !== 'undefined' && returnDate.trim() !== '';
+    console.log('📅 Validación de fecha de retorno:', { returnDate, validReturnDate });
+    
+    if (!isOneWayFlight && !validReturnDate) {
       return res.status(400).json({ 
         error: "returnDate es requerido para vuelos de ida y vuelta",
         required: ["returnDate"]
@@ -78,10 +96,12 @@ export const searchVuelos = async (req, res) => {
 
     // Buscar vuelos de regreso solo si no es vuelo único
     let returnFlights = [];
-    if (!isOneWayFlight && returnDate) {
+    if (!isOneWayFlight && validReturnDate) {
       console.log(`🔍 Buscando vuelos de regreso: ${destination} → ${origin} (${returnDate})`);
       returnFlights = await VueloModel.searchVuelos(destination, origin, returnDate);
       console.log(`✅ Vuelos de regreso encontrados: ${returnFlights.length}`);
+    } else {
+      console.log('⏭️ Saltando búsqueda de vuelos de regreso:', { isOneWayFlight, validReturnDate });
     }
 
     // Formatear respuesta
@@ -90,7 +110,7 @@ export const searchVuelos = async (req, res) => {
         origin,
         destination,
         departureDate,
-        returnDate: isOneWayFlight ? null : returnDate,
+        returnDate: isOneWayFlight ? null : validReturnDate ? returnDate : null,
         passengers: passengers || "1",
         isOneWay: isOneWayFlight
       },

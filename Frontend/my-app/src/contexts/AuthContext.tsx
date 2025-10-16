@@ -507,14 +507,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       // Buscar el token JWT real en diferentes ubicaciones
-      let authToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+      let authToken = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token') || token;
       
-      // Si no hay token JWT válido, no podemos hacer la verificación con el backend actual
-      // Esto indica que el admin se logueó de manera directa, no desde root
+      // Si no hay token JWT válido, intentar verificar con la sesión actual
       if (!authToken || !authToken.includes('.') || authToken === 'admin_authenticated') {
-        // Para admins logueados directamente (sin token JWT de root), 
-        // asumimos que requieren completar el perfil si están en esta página
-        return true;
+        console.log('⚠️ Admin sin token JWT válido, intentando verificar con API usando sesión actual.');
+        
+        // Intentar hacer la verificación sin token de autorización
+        const apiUrl = `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`;
+        
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'GET',
+            credentials: 'include', // Incluir cookies de sesión si las hay
+            headers: {
+              'Content-Type': 'application/json'
+            }
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            return data.requiere_completar_perfil;
+          } else if (response.status === 401 || response.status === 403) {
+            // Si falla la autenticación, permitir acceso ya que el usuario ya está logueado en el frontend
+            console.log('⚠️ Verificación de backend falló, pero usuario ya autenticado en frontend. Permitiendo acceso.');
+            return false;
+          }
+        } catch (fetchError) {
+          console.log('⚠️ Error en verificación sin token, permitiendo acceso ya que usuario está autenticado.');
+          return false;
+        }
+        
+        // Si no pudimos verificar de ninguna manera, permitir acceso
+        return false;
       }
 
       const apiUrl = `${process.env.NEXT_PUBLIC_API_URL}/admins/${user.idadmin}/profile-completion`;
@@ -532,15 +557,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         // Si es un error 401/403, probablemente el token no es válido
         if (response.status === 401 || response.status === 403) {
-          return true;
+          console.log('⚠️ Token inválido, pero usuario autenticado en frontend. Permitiendo acceso.');
+          return false;
         }
         
-        return true;
+        return false;
       }
     } catch (error) {
       console.error('❌ Error verificando completitud del perfil:', error);
-      // En caso de error de red, asumimos que requiere completar el perfil
-      return true;
+      // En caso de error de red, permitir acceso si el usuario ya está autenticado
+      return false;
     }
   };
 
