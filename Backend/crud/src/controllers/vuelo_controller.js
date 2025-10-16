@@ -54,18 +54,6 @@ export const searchVuelos = async (req, res) => {
   const { origin, destination, departureDate, returnDate, passengers, isOneWay } = req.query;
 
   try {
-    // Debug de parámetros recibidos
-    console.log('📋 Parámetros recibidos:', {
-      origin,
-      destination,
-      departureDate,
-      returnDate,
-      passengers,
-      isOneWay,
-      isOneWayType: typeof isOneWay,
-      returnDateType: typeof returnDate
-    });
-
     // Validar parámetros requeridos
     if (!origin || !destination || !departureDate) {
       return res.status(400).json({ 
@@ -74,34 +62,35 @@ export const searchVuelos = async (req, res) => {
       });
     }
 
-    // Si no es vuelo único, validar returnDate
+    // Verificar si es vuelo único
     const isOneWayFlight = isOneWay === 'true';
-    console.log('🔍 Determinando tipo de vuelo:', { isOneWay, isOneWayFlight, returnDate });
     
-    // Verificar si returnDate es el string "undefined" o está vacío
-    const validReturnDate = returnDate && returnDate !== 'undefined' && returnDate.trim() !== '';
-    console.log('📅 Validación de fecha de retorno:', { returnDate, validReturnDate });
-    
-    if (!isOneWayFlight && !validReturnDate) {
+    // Normalizar returnDate - si viene como "undefined" o está vacío, tratarlo como null
+    const normalizedReturnDate = returnDate && returnDate !== 'undefined' && returnDate.trim() !== '' ? returnDate : null;
+
+    // Si no es vuelo único, validar returnDate
+    if (!isOneWayFlight && !normalizedReturnDate) {
       return res.status(400).json({ 
         error: "returnDate es requerido para vuelos de ida y vuelta",
         required: ["returnDate"]
       });
     }
 
+    console.log(`🔍 Tipo de vuelo: ${isOneWayFlight ? 'Solo ida' : 'Ida y vuelta'}`);
+    
     // Buscar vuelos de ida
     console.log(`🔍 Buscando vuelos de ida: ${origin} → ${destination} (${departureDate})`);
     const outboundFlights = await VueloModel.searchVuelos(origin, destination, departureDate);
     console.log(`✅ Vuelos de ida encontrados: ${outboundFlights.length}`);
 
-    // Buscar vuelos de regreso solo si no es vuelo único
+    // Buscar vuelos de regreso solo si no es vuelo único y hay fecha de regreso válida
     let returnFlights = [];
-    if (!isOneWayFlight && validReturnDate) {
-      console.log(`🔍 Buscando vuelos de regreso: ${destination} → ${origin} (${returnDate})`);
-      returnFlights = await VueloModel.searchVuelos(destination, origin, returnDate);
+    if (!isOneWayFlight && normalizedReturnDate) {
+      console.log(`🔍 Buscando vuelos de regreso: ${destination} → ${origin} (${normalizedReturnDate})`);
+      returnFlights = await VueloModel.searchVuelos(destination, origin, normalizedReturnDate);
       console.log(`✅ Vuelos de regreso encontrados: ${returnFlights.length}`);
-    } else {
-      console.log('⏭️ Saltando búsqueda de vuelos de regreso:', { isOneWayFlight, validReturnDate });
+    } else if (isOneWayFlight) {
+      console.log(`ℹ️ Vuelo de solo ida - no se buscan vuelos de regreso`);
     }
 
     // Formatear respuesta
@@ -110,7 +99,7 @@ export const searchVuelos = async (req, res) => {
         origin,
         destination,
         departureDate,
-        returnDate: isOneWayFlight ? null : validReturnDate ? returnDate : null,
+        returnDate: isOneWayFlight ? null : normalizedReturnDate,
         passengers: passengers || "1",
         isOneWay: isOneWayFlight
       },

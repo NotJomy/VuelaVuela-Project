@@ -264,8 +264,8 @@ function BusquedaContent() {
       }
 
       if (searchData.departureDate && searchData.returnDate && 
-          new Date(searchData.departureDate) >= new Date(searchData.returnDate)) {
-        errors.returnDate = "La fecha de regreso debe ser posterior a la de salida";
+          new Date(searchData.departureDate) > new Date(searchData.returnDate)) {
+        errors.returnDate = "La fecha de regreso no puede ser anterior a la fecha de salida";
         isValid = false;
       }
     }

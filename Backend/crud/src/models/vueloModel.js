@@ -37,8 +37,8 @@ export const deleteVuelo = async (id) => {
 export const searchVuelos = async (origen, destino, fechaSalida) => {
   const result = await pool.query(
     `SELECT * FROM Vuelo 
-     WHERE LOWER(TRANSLATE(origen, 'áéíóúñ', 'aeioun')) = LOWER(TRANSLATE($1, 'áéíóúñ', 'aeioun'))
-     AND LOWER(TRANSLATE(destino, 'áéíóúñ', 'aeioun')) = LOWER(TRANSLATE($2, 'áéíóúñ', 'aeioun'))
+     WHERE LOWER(origen) = LOWER($1) 
+     AND LOWER(destino) = LOWER($2) 
      AND fechaSalida = $3 
      AND estado = 'disponible'
      AND asientosDisponibles > 0

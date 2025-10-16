@@ -173,12 +173,21 @@ export default function CartPage() {
         {/* Contenido principal */}
         <div className={cn(TailwindStyles.mainContainer, "pt-8 pb-12")}>
           <div className="mb-6">
-            <div className="flex items-center gap-3">
-              <Icon name="ShoppingCart" className="w-8 h-8 text-blue-600" />
-              <h1 className="text-3xl font-bold text-slate-800">Carrito de Compras</h1>
-              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
-                {filteredFlights.length} {filteredFlights.length === 1 ? 'vuelo' : 'vuelos'}
-              </span>
+            {/* Header con botón de volver */}
+            <div className="flex items-center gap-4 mb-4">
+              <button
+                onClick={() => router.back()}
+                className="p-2 hover:bg-blue-100 rounded-full transition-colors duration-200 flex-shrink-0"
+              >
+                <Icon name="ArrowBack" className="w-6 h-6 text-blue-600" />
+              </button>
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Icon name="ShoppingCart" className="w-8 h-8 text-blue-600" />
+                <h1 className="text-3xl font-bold text-slate-800">Carrito de Compras</h1>
+                <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
+                  {filteredFlights.length} {filteredFlights.length === 1 ? 'vuelo' : 'vuelos'}
+                </span>
+              </div>
             </div>
           </div>
           <div className="grid lg:grid-cols-3 gap-8">

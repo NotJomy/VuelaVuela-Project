@@ -6,16 +6,13 @@ export const createRecoveryCode = async (email, codigo, tipoUsuario) => {
   // Primero eliminar cualquier código previo para este email
   await deleteExpiredCodes(email);
   
-  const expiresAt = new Date();
-  expiresAt.setMinutes(expiresAt.getMinutes() + 15); // Expira en 15 minutos
-  
   const query = `
     INSERT INTO CodigosRecuperacion (email, codigo, tipo_usuario, expires_at, usado, created_at) 
-    VALUES ($1, $2, $3, $4, false, NOW()) 
+    VALUES ($1, $2, $3, NOW() + INTERVAL '15 minutes', false, NOW()) 
     RETURNING *
   `;
   
-  const result = await pool.query(query, [email, codigo, tipoUsuario, expiresAt]);
+  const result = await pool.query(query, [email, codigo, tipoUsuario]);
   return result.rows[0];
 };
 

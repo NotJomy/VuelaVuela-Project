@@ -1094,17 +1094,23 @@ class ApiService {
     origin: string;
     destination: string;
     departureDate: string;
-    returnDate: string;
+    returnDate?: string;
     passengers: string;
+    isOneWay: boolean;
   }): Promise<FlightSearchResponse> {
     try {
       const queryParams = new URLSearchParams({
         origin: searchParams.origin,
         destination: searchParams.destination,
         departureDate: searchParams.departureDate,
-        returnDate: searchParams.returnDate,
-        passengers: searchParams.passengers
+        passengers: searchParams.passengers,
+        isOneWay: searchParams.isOneWay.toString()
       });
+
+      // Solo agregar returnDate si no es vuelo único y returnDate existe
+      if (!searchParams.isOneWay && searchParams.returnDate) {
+        queryParams.set('returnDate', searchParams.returnDate);
+      }
 
       const response = await fetch(`${API_BASE_URL}/vuelos/search?${queryParams.toString()}`, {
         method: 'GET',

@@ -294,6 +294,9 @@ export default function ProfilePage() {
           reader.readAsDataURL(imageFile);
         });
         updateData.imagen = imageBase64String;
+      } else if (editedData.imagen === null) {
+        // Si se marcó para eliminar la imagen
+        updateData.imagen = null;
       }
 
       if (updateData.nombre) {
@@ -318,6 +321,10 @@ export default function ProfilePage() {
 
       const cleanedUpdateData = Object.fromEntries(
         Object.entries(updateData).filter(([key, value]) => {
+          // Permitir null para imagen (eliminación), pero filtrar otros valores vacíos
+          if (key === 'imagen' && value === null) {
+            return true;
+          }
           if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
             return false;
           }
@@ -363,7 +370,7 @@ export default function ProfilePage() {
           genero: updatedUser.genero || "",
           direccionFacturacion: updatedUser.direccionFacturacion || (updatedUser as any).direccionfacturacion || "",
           pais: updatedUser.pais || "",
-          imagen: updatedUser.imagen || userData.imagen,
+          imagen: updateData.imagen === null ? null : (updatedUser.imagen || userData.imagen),
         };
         console.log('✅ Usuario actualizado y normalizado:', normalizedUser);
         setUserData(normalizedUser as UserData);
@@ -713,7 +720,7 @@ export default function ProfilePage() {
                 <Icon name="User" style={{ fontSize: '80px' }} />
               </Avatar>
               {editMode && (
-                <div>
+                <div className="flex flex-col gap-3">
                   <input
                     accept="image/*"
                     type="file"
@@ -737,6 +744,30 @@ export default function ProfilePage() {
                       Cambiar Foto
                     </div>
                   </label>
+                  
+                  {/* Botón para eliminar foto */}
+                  {(userData.imagen || imagePreview) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageFile(null);
+                        setImagePreview(null);
+                        // Marcar para eliminar la imagen en la base de datos
+                        setEditedData(prev => ({
+                          ...prev,
+                          imagen: null
+                        }));
+                      }}
+                      className={cn(
+                        "px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl",
+                        "font-medium transition-all duration-200 border-2 border-red-300",
+                        "flex items-center gap-2"
+                      )}
+                    >
+                      <Icon name="Delete" className="text-lg" />
+                      Eliminar Foto
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1022,50 +1053,52 @@ export default function ProfilePage() {
             />
           </div>
 
-          {/* Payment Methods Section */}
-          <div className={TailwindStyles.formSection}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-blue-600">
-                <Icon name="ShoppingCart" className="mr-1 align-middle text-blue-600" />
-                Métodos de Pago
-              </h3>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => router.push('/tarjetas')}
-                  className={cn(
-                    "px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700",
-                    "hover:from-blue-700 hover:to-blue-800",
-                    "text-white font-medium rounded-xl",
-                    "shadow-lg hover:shadow-xl",
-                    "transform hover:-translate-y-1 transition-all duration-200",
-                    "flex items-center gap-2"
-                  )}
-                >
-                  <Icon name="Add" sx={{ fontSize: 20 }} />
-                  Agregar Tarjetas
-                </button>
-                <button
-                  onClick={() => router.push('/agregar-saldo')}
-                  className={cn(
-                    "px-4 py-2 bg-gradient-to-r from-green-600 to-green-700",
-                    "hover:from-green-700 hover:to-green-800",
-                    "text-white font-medium rounded-xl",
-                    "shadow-lg hover:shadow-xl",
-                    "transform hover:-translate-y-1 transition-all duration-200",
-                    "flex items-center gap-2"
-                  )}
-                >
-                  <Icon name="Add" sx={{ fontSize: 20 }} />
-                  Agregar Saldo
-                </button>
+          {/* Payment Methods Section - Solo para clientes */}
+          {user?.rol === 'cliente' && (
+            <div className={TailwindStyles.formSection}>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xl font-bold text-blue-600">
+                  <Icon name="ShoppingCart" className="mr-1 align-middle text-blue-600" />
+                  Métodos de Pago
+                </h3>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => router.push('/tarjetas')}
+                    className={cn(
+                      "px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700",
+                      "hover:from-blue-700 hover:to-blue-800",
+                      "text-white font-medium rounded-xl",
+                      "shadow-lg hover:shadow-xl",
+                      "transform hover:-translate-y-1 transition-all duration-200",
+                      "flex items-center gap-2"
+                    )}
+                  >
+                    <Icon name="Add" sx={{ fontSize: 20 }} />
+                    Agregar Tarjetas
+                  </button>
+                  <button
+                    onClick={() => router.push('/agregar-saldo')}
+                    className={cn(
+                      "px-4 py-2 bg-gradient-to-r from-green-600 to-green-700",
+                      "hover:from-green-700 hover:to-green-800",
+                      "text-white font-medium rounded-xl",
+                      "shadow-lg hover:shadow-xl",
+                      "transform hover:-translate-y-1 transition-all duration-200",
+                      "flex items-center gap-2"
+                    )}
+                  >
+                    <Icon name="Add" sx={{ fontSize: 20 }} />
+                    Agregar Saldo
+                  </button>
+                </div>
+              </div>
+              <div className="bg-gray-50 rounded-xl p-4 text-center text-gray-500">
+                <Icon name="ShoppingCart" className="text-4xl text-gray-300 mb-2" />
+                <p>No tienes tarjetas guardadas</p>
+                <p className="text-sm">Agrega una tarjeta para facilitar tus pagos</p>
               </div>
             </div>
-            <div className="bg-gray-50 rounded-xl p-4 text-center text-gray-500">
-              <Icon name="ShoppingCart" className="text-4xl text-gray-300 mb-2" />
-              <p>No tienes tarjetas guardadas</p>
-              <p className="text-sm">Agrega una tarjeta para facilitar tus pagos</p>
-            </div>
-          </div>
+          )}
 
           {/* Save Changes Button */}
           {editMode && (
