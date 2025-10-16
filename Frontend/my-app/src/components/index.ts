@@ -20,6 +20,8 @@ export { UserWelcomeSection } from './UserWelcomeSection';
 
 // Other Components
 export { default as AuthForm } from './AuthForm';
+export { default as AuthModal } from './AuthModal';
+export { default as CartAnimation } from './CartAnimation';
 export { default as PasswordRecovery } from './PasswordRecovery';
 export { default as ProtectedRoute } from './ProtectedRoute';
 export { default as RootRouteGuard } from './RootRouteGuard';

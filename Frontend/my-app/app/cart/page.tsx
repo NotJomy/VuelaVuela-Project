@@ -6,11 +6,13 @@ import { TailwindStyles, cn } from "../../src/styles/tailwind-components";
 import { Icon, Header } from "../../src/components";
 import { FlightCard } from "./FlightCard";
 import { cartWithFlightService, EnrichedCartItem } from "../../src/services/cartWithFlightService";
+import { useAuth } from "../../src/contexts/AuthContext";
 
 
 
 export default function CartPage() {
   const router = useRouter();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [flights, setFlights] = useState<EnrichedCartItem[]>([]);
   const [selectedFlights, setSelectedFlights] = useState<number[]>([]);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -20,13 +22,23 @@ export default function CartPage() {
     type: "success" | "error" | "info";
   } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [clienteId] = useState<number>(1); // TODO: Obtener del contexto de usuario logueado
 
   // Cargar carrito desde la base de datos
   const loadCart = async () => {
+    if (!user || !isAuthenticated) {
+      console.log('🚫 Usuario no autenticado, no se puede cargar carrito');
+      return;
+    }
+    
+    if (!user.idcliente) {
+      console.error('❌ Usuario sin idcliente, no se puede cargar carrito');
+      showNotification("Error: Usuario sin ID de cliente", "error");
+      return;
+    }
+    
     try {
       setLoading(true);
-      const enrichedFlights = await cartWithFlightService.getEnrichedCart(clienteId);
+      const enrichedFlights = await cartWithFlightService.getEnrichedCart(user.idcliente);
       setFlights(enrichedFlights);
     } catch (error) {
       console.error('Error cargando carrito:', error);
@@ -38,8 +50,15 @@ export default function CartPage() {
 
   // Cargar carrito al montar el componente
   useEffect(() => {
+    if (authLoading) return; // Esperar a que termine la carga de autenticación
+    
+    if (!isAuthenticated || !user) {
+      router.push('/password/login');
+      return;
+    }
+    
     loadCart();
-  }, [clienteId]);
+  }, [user, isAuthenticated, authLoading, router]);
 
   // Mostrar notificación temporal
   const showNotification = (message: string, type: "success" | "error" | "info") => {
@@ -62,9 +81,14 @@ export default function CartPage() {
   };
 
   const handleDeleteFlight = async (id: number) => {
+    if (!user?.idcliente) {
+      showNotification("Error: Usuario no válido", "error");
+      return;
+    }
+    
     try {
       setLoading(true);
-      const updatedFlights = await cartWithFlightService.removeFlightFromCart(clienteId, id);
+      const updatedFlights = await cartWithFlightService.removeFlightFromCart(user.idcliente, id);
       setFlights(updatedFlights);
       setSelectedFlights((prev) => prev.filter((fId) => fId !== id));
       showNotification("Vuelo eliminado del carrito", "success");
@@ -77,11 +101,16 @@ export default function CartPage() {
   };
 
   const handleDeleteSelected = async () => {
+    if (!user?.idcliente) {
+      showNotification("Error: Usuario no válido", "error");
+      return;
+    }
+    
     try {
       setLoading(true);
       // Eliminar cada vuelo seleccionado
       for (const vueloId of selectedFlights) {
-        await cartWithFlightService.removeFlightFromCart(clienteId, vueloId);
+        await cartWithFlightService.removeFlightFromCart(user.idcliente, vueloId);
       }
       // Recargar carrito
       await loadCart();
@@ -100,8 +129,13 @@ export default function CartPage() {
   const handleUpdatePassengers = async (id: number, passengers: number) => {
     if (passengers < 1 || passengers > 9) return;
     
+    if (!user?.idcliente) {
+      showNotification("Error: Usuario no válido", "error");
+      return;
+    }
+    
     try {
-      const updatedFlights = await cartWithFlightService.updatePassengers(clienteId, id, passengers);
+      const updatedFlights = await cartWithFlightService.updatePassengers(user.idcliente, id, passengers);
       setFlights(updatedFlights);
       showNotification("Número de pasajeros actualizado", "success");
     } catch (error) {
@@ -128,6 +162,21 @@ export default function CartPage() {
     0
   );
   const total = subtotal;
+
+  // Mostrar loading mientras se autentica
+  if (authLoading) {
+    return (
+      <>
+        <Header showCartButton={false} />
+        <div className="min-h-screen bg-white flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-4 text-slate-600 font-medium">Cargando...</p>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

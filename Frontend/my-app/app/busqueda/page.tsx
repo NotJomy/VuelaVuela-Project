@@ -26,6 +26,7 @@ import { apiService } from "../../src/services/api";
 import { cartService, type CartItem } from "../../src/services/cartService";
 import Snackbar from "@mui/material/Snackbar";
 import Collapse from "@mui/material/Collapse";
+import { AuthModal, CartAnimation } from "../../src/components";
 
 // Datos para los formularios
 const cities = [
@@ -196,6 +197,16 @@ function BusquedaContent() {
     message: "",
     severity: "error" as "error" | "success" | "info" | "warning"
   });
+  
+  // Estados para modal de autenticación y animación
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showCartAnimation, setShowCartAnimation] = useState(false);
+  const [cartAnimationData, setCartAnimationData] = useState<{
+    codigoVuelo: string;
+    origen: string;
+    destino: string;
+    passengers: number;
+  } | null>(null);
 
   // Cargar parámetros iniciales de la URL
   useEffect(() => {
@@ -404,12 +415,7 @@ function BusquedaContent() {
   const handleSelectFlight = async (outboundFlight: any, returnFlight: any) => {
     // Verificar que el usuario esté autenticado
     if (!isAuthenticated || !user || !user.idcliente) {
-      setSnackbar({
-        open: true,
-        message: "Debes iniciar sesión para agregar vuelos al carrito",
-        severity: "error"
-      });
-      router.push('/password/login');
+      setShowAuthModal(true);
       return;
     }
 
@@ -417,12 +423,6 @@ function BusquedaContent() {
     setAddingToCart(flightKey);
 
     try {
-      setSnackbar({
-        open: true,
-        message: "Agregando vuelos al carrito...",
-        severity: "info"
-      });
-
       // Agregar vuelo de ida al carrito
       const outboundCartItem: CartItem = {
         idVuelo: parseInt(outboundFlight.id),
@@ -465,18 +465,16 @@ function BusquedaContent() {
         await cartService.addToCart(user.idcliente, returnCartItem);
       }
 
-      // Mostrar mensaje de éxito
-      const flightCount = returnFlight && !searchData.isOneWay ? 2 : 1;
-      setSnackbar({
-        open: true,
-        message: `¡${flightCount} vuelo${flightCount > 1 ? 's' : ''} agregado${flightCount > 1 ? 's' : ''} al carrito exitosamente!`,
-        severity: "success"
+      // Preparar datos para la animación
+      setCartAnimationData({
+        codigoVuelo: outboundFlight.codigovuelo,
+        origen: outboundFlight.origen,
+        destino: outboundFlight.destino,
+        passengers: parseInt(searchData.passengers)
       });
 
-      // Redirigir al carrito después de un breve delay
-      setTimeout(() => {
-        router.push('/cart');
-      }, 1500);
+      // Mostrar animación del carrito
+      setShowCartAnimation(true);
 
     } catch (error: any) {
       console.error('Error agregando vuelos al carrito:', error);
@@ -488,6 +486,22 @@ function BusquedaContent() {
     } finally {
       setAddingToCart(null);
     }
+  };
+
+  // Funciones para el modal de autenticación
+  const handleAuthModalLogin = () => {
+    setShowAuthModal(false);
+    router.push('/password/login');
+  };
+
+  const handleAuthModalContinue = () => {
+    setShowAuthModal(false);
+  };
+
+  // Función para cuando termina la animación del carrito
+  const handleCartAnimationComplete = () => {
+    setShowCartAnimation(false);
+    setCartAnimationData(null);
   };
 
   const formatDate = (dateString: string) => {
@@ -1229,6 +1243,21 @@ function BusquedaContent() {
           {snackbar.message}
         </Alert>
       </Snackbar>
+
+      {/* Modal de autenticación */}
+      <AuthModal
+        open={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onLogin={handleAuthModalLogin}
+        onContinueBrowsing={handleAuthModalContinue}
+      />
+
+      {/* Animación del carrito */}
+      <CartAnimation
+        show={showCartAnimation}
+        onComplete={handleCartAnimationComplete}
+        flightInfo={cartAnimationData || undefined}
+      />
     </>
   );
 }
