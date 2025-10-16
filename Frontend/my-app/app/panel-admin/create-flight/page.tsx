@@ -49,6 +49,11 @@ const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) =
 
 DatePickerTextField.displayName = 'DatePickerTextField';
 
+// Ciudades disponibles para vuelos nacionales e internacionales
+const CIUDADES_NACIONALES = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartagena"];
+const CIUDADES_INTERNACIONALES_ORIGEN = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartagena"];
+const CIUDADES_INTERNACIONALES_DESTINO = ["Madrid", "Londres", "New York", "Buenos Aires"];
+
 export default function CreateFlightPage() {
   const router = useRouter();
   const { user, isAdmin, isRoot, loading: authLoading } = useAuth();
@@ -160,6 +165,40 @@ export default function CreateFlightPage() {
     }
   }, [showError]);
 
+  // Función para formatear precio con separadores de miles
+  const formatPrice = (value: string | number) => {
+    if (!value || value === 0) return '';
+    
+    const stringValue = value.toString();
+    // Separar parte entera y decimal
+    const parts = stringValue.split('.');
+    
+    // Formatear parte entera con puntos como separadores de miles
+    const integerPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    
+    // Si hay decimales, agregarlos con coma
+    if (parts.length > 1 && parts[1] !== '0' && parts[1] !== '00') {
+      return integerPart + ',' + parts[1];
+    }
+    
+    return integerPart;
+  };
+
+  // Función para obtener ciudades disponibles según el tipo de vuelo
+  const getCiudadesDisponibles = (field: 'origen' | 'destino', tipoVuelo: string) => {
+    if (tipoVuelo === 'nacional') {
+      return CIUDADES_NACIONALES;
+    } else {
+      return field === 'origen' ? CIUDADES_INTERNACIONALES_ORIGEN : CIUDADES_INTERNACIONALES_DESTINO;
+    }
+  };
+
+  // Función para obtener ciudades de destino filtradas (excluyendo el origen)
+  const getCiudadesDestinoFiltradas = () => {
+    const ciudadesDisponibles = getCiudadesDisponibles('destino', formData.tipo);
+    return ciudadesDisponibles.filter(ciudad => ciudad !== formData.origen);
+  };
+
   const handleInputChange = (field: keyof FlightForm) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | any
   ) => {
@@ -171,26 +210,46 @@ export default function CreateFlightPage() {
         ...prev,
         [field]: value,
         asientosTotales: capacity,
-        asientosDisponibles: capacity
+        asientosDisponibles: capacity,
+        // Limpiar origen y destino al cambiar tipo
+        origen: "",
+        destino: ""
+      }));
+      return;
+    }
+    
+    if (field === 'origen') {
+      setFormData(prev => ({
+        ...prev,
+        [field]: value,
+        // Limpiar destino si es igual al nuevo origen
+        destino: prev.destino === value ? "" : prev.destino
       }));
       return;
     }
     
     if (field === 'costo') {
-      const numValue = value === '' ? 0 : Number(value);
+      // Remover puntos y comas para obtener el valor numérico
+      const cleanValue = value.replace(/[.,]/g, '');
+      const numValue = cleanValue === '' ? 0 : Number(cleanValue);
+      
       if (numValue > 99999999.99) {
         setShowError(true);
         setErrorMessage("El precio no puede exceder $99.999.999,99");
         return;
       }
+      
+      setFormData(prev => ({
+        ...prev,
+        [field]: numValue
+      }));
+      return;
     }
     
     setFormData(prev => ({
       ...prev,
       [field]: field === 'duracion' || field === 'asientosTotales' || field === 'asientosDisponibles' 
         ? Number(value) 
-        : field === 'costo'
-        ? (value === '' ? 0 : Number(value))
         : value
     }));
 
@@ -386,11 +445,11 @@ export default function CreateFlightPage() {
                 {/* Origen y Destino */}
                 <div className={TailwindStyles.formGrid}>
                   <TextField
+                    select
                     fullWidth
                     label="Ciudad de Salida"
                     value={formData.origen}
                     onChange={handleInputChange('origen')}
-                    placeholder="Ej: Bogotá"
                     required
                     sx={{
                       '& .MuiOutlinedInput-root': {
@@ -407,15 +466,23 @@ export default function CreateFlightPage() {
                         </InputAdornment>
                       ),
                     }}
-                  />
+                    helperText={`Ciudades disponibles para vuelos ${formData.tipo}s`}
+                  >
+                    {getCiudadesDisponibles('origen', formData.tipo).map((ciudad) => (
+                      <MenuItem key={ciudad} value={ciudad}>
+                        {ciudad}
+                      </MenuItem>
+                    ))}
+                  </TextField>
 
                   <TextField
+                    select
                     fullWidth
                     label="Ciudad de Llegada"
                     value={formData.destino}
                     onChange={handleInputChange('destino')}
-                    placeholder="Ej: Medellín"
                     required
+                    disabled={!formData.origen}
                     sx={{
                       '& .MuiOutlinedInput-root': {
                         borderRadius: '12px',
@@ -431,7 +498,17 @@ export default function CreateFlightPage() {
                         </InputAdornment>
                       ),
                     }}
-                  />
+                    helperText={formData.origen ? 
+                      `Destinos disponibles desde ${formData.origen}` : 
+                      "Primero seleccione la ciudad de salida"
+                    }
+                  >
+                    {getCiudadesDestinoFiltradas().map((ciudad) => (
+                      <MenuItem key={ciudad} value={ciudad}>
+                        {ciudad}
+                      </MenuItem>
+                    ))}
+                  </TextField>
                 </div>
 
                 {/* Fechas */}
@@ -643,17 +720,16 @@ export default function CreateFlightPage() {
                   <TextField
                     fullWidth
                     label="Precio (COP)"
-                    type="number"
-                    value={formData.costo === 0 ? '' : formData.costo}
+                    type="text"
+                    value={formData.costo === 0 ? '' : formatPrice(formData.costo.toString())}
                     onChange={handleInputChange('costo')}
-                    inputProps={{ step: "0.01", min: "0", max: "99999999.99" }}
-                    placeholder="Ingrese el precio"
+                    placeholder="0"
                     helperText="Máximo: $99.999.999,99"
                     required
                     InputProps={{
                       startAdornment: (
                         <InputAdornment position="start">
-                          <Icon name="Badge" sx={{ color: "#64748b" }} />
+                          <span style={{ color: "#64748b", fontWeight: "bold" }}>$</span>
                         </InputAdornment>
                       ),
                     }}
@@ -664,17 +740,6 @@ export default function CreateFlightPage() {
                           borderRadius: '12px',
                         },
                       },
-                      '& input[type=number]': {
-                        MozAppearance: 'textfield'
-                      },
-                      '& input[type=number]::-webkit-outer-spin-button': {
-                        WebkitAppearance: 'none',
-                        margin: 0
-                      },
-                      '& input[type=number]::-webkit-inner-spin-button': {
-                        WebkitAppearance: 'none',
-                        margin: 0
-                      }
                     }}
                   />
 
