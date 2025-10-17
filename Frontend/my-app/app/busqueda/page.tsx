@@ -16,7 +16,7 @@ import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
 import Slider from "@mui/material/Slider";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, Header, FlightSearchForm } from "../../src/components";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, SearchHeader, FlightSearchForm } from "../../src/components";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useAuth } from "../../src/contexts/AuthContext";
@@ -381,7 +381,7 @@ function BusquedaContent() {
       destination: formData.destination,
       departureDate: formData.departureDate ? formData.departureDate.format("YYYY-MM-DD") : "",
       returnDate: formData.returnDate ? formData.returnDate.format("YYYY-MM-DD") : "",
-      passengers: searchData.passengers, // Mantener el número de pasajeros actual
+      passengers: formData.passengers || "1", // Usar los pasajeros del formulario
       priceRange: searchData.priceRange, // Mantener el rango de precios actual
       isRoundTrip: formData.isRoundTrip !== undefined ? formData.isRoundTrip : true
     };
@@ -397,6 +397,40 @@ function BusquedaContent() {
       destination: searchData.destination || "",
       departureDate: searchData.departureDate ? dayjs(searchData.departureDate) : null,
       returnDate: searchData.returnDate ? dayjs(searchData.returnDate) : null,
+      isRoundTrip: searchData.isRoundTrip,
+      passengers: searchData.passengers || "1"
+    };
+  };
+
+  // Función para manejar el botón "Editar" del header
+  const handleEditSearchClick = () => {
+    const searchSection = document.querySelector('[data-search-form]');
+    if (searchSection) {
+      // Obtener altura del header basada en el tamaño de pantalla (ajustado para nuevo diseño)
+      const isMobile = window.innerWidth < 768;
+      const headerHeight = isMobile ? 70 : 76;
+      const elementPosition = searchSection.getBoundingClientRect().top + window.pageYOffset;
+      const offsetPosition = elementPosition - headerHeight - 20; // 20px de margen adicional
+      
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  // Función para obtener información para el SearchHeader
+  const getSearchHeaderInfo = () => {
+    if (!hasSearched && (!searchData.origin || !searchData.destination)) {
+      return undefined; // No mostrar info si no hay búsqueda
+    }
+    
+    return {
+      origin: searchData.origin,
+      destination: searchData.destination,
+      departureDate: searchData.departureDate,
+      returnDate: searchData.returnDate,
+      passengers: searchData.passengers,
       isRoundTrip: searchData.isRoundTrip
     };
   };
@@ -553,14 +587,26 @@ function BusquedaContent() {
   return (
     <>
       {/* Header */}
-      <Header showCartButton={true} showReserveButton={false} />
+      <SearchHeader 
+        searchInfo={getSearchHeaderInfo()}
+        onEditClick={handleEditSearchClick}
+        showCartButton={true} 
+      />
+
+      {/* Espaciado para compensar el header fijo */}
+      <Box sx={{ 
+        height: { xs: "70px", md: "76px" }, // Ajustado para el nuevo header más compacto
+        flexShrink: 0 
+      }} />
 
       {/* Formulario de Búsqueda */}
-      <FlightSearchForm 
-        key={`${searchData.origin}-${searchData.destination}-${searchData.departureDate}-${searchData.returnDate}-${searchData.isRoundTrip}`}
-        onSearch={handleSearchFromForm} 
-        initialData={getInitialFormData()}
-      />
+      <Box data-search-form sx={{ scrollMarginTop: "100px" }}>
+        <FlightSearchForm 
+          key={`${searchData.origin}-${searchData.destination}-${searchData.departureDate}-${searchData.returnDate}-${searchData.isRoundTrip}-${searchData.passengers}`}
+          onSearch={handleSearchFromForm} 
+          initialData={getInitialFormData()}
+        />
+      </Box>
 
       {/* Formulario adicional para filtros */}
       <SearchSection>
@@ -576,62 +622,10 @@ function BusquedaContent() {
               mb: 3
             }}
           >
-            Filtros Avanzados
+            Filtrar por Precio
           </Typography>
           
-          <Box sx={{ 
-            display: "flex", 
-            flexWrap: "wrap", 
-            gap: 2, 
-            alignItems: "flex-start",
-            justifyContent: "center"
-          }}>
-            {/* Pasajeros */}
-            <Box sx={{ flex: "1 1 150px", minWidth: "150px" }}>
-              <Autocomplete
-                options={passengers}
-                value={searchData.passengers}
-                onChange={(_, value) => setSearchData({...searchData, passengers: value || "1"})}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Pasajeros"
-                    placeholder="Seleccionar pasajeros"
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="Person" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Box>
 
-            {/* Botón de Búsqueda */}
-            <Box sx={{ flex: "0 0 auto", minWidth: "120px" }}>
-              <SearchButton
-                fullWidth
-                variant="contained"
-                startIcon={searchLoading ? <CircularProgress size={20} sx={{ color: "#1e40af" }} /> : <Icon name="Search" />}
-                onClick={handleSearch}
-                disabled={searchLoading}
-                sx={{ height: "56px" }}
-              >
-                {searchLoading ? "BUSCANDO..." : "BUSCAR"}
-              </SearchButton>
-            </Box>
-          </Box>
 
           {/* Grid separado para el slider de precios */}
           <Box sx={{ 

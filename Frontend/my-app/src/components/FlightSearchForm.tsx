@@ -97,11 +97,15 @@ const cities = [
   "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
 ];
 
+// Lista de pasajeros
+const passengers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
 interface SearchErrors {
   origin?: string;
   destination?: string;
   departureDate?: string;
   returnDate?: string;
+  passengers?: string;
 }
 
 interface FlightSearchFormProps {
@@ -113,6 +117,7 @@ interface FlightSearchFormProps {
     departureDate?: dayjs.Dayjs | null;
     returnDate?: dayjs.Dayjs | null;
     isRoundTrip?: boolean;
+    passengers?: string;
   };
 }
 
@@ -124,7 +129,8 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
     origin: initialData?.origin ?? "",
     destination: initialData?.destination ?? "",
     departureDate: initialData?.departureDate ?? null as dayjs.Dayjs | null,
-    returnDate: initialData?.returnDate ?? null as dayjs.Dayjs | null
+    returnDate: initialData?.returnDate ?? null as dayjs.Dayjs | null,
+    passengers: initialData?.passengers ?? "1"
   });
 
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
@@ -142,7 +148,8 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
         origin: initialData.origin ?? "",
         destination: initialData.destination ?? "",
         departureDate: initialData.departureDate ?? null,
-        returnDate: initialData.returnDate ?? null
+        returnDate: initialData.returnDate ?? null,
+        passengers: initialData.passengers ?? "1"
       });
     }
   }, [initialData]);
@@ -234,6 +241,7 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
       destination: searchData.destination,
       departureDate: searchData.departureDate ? searchData.departureDate.format("YYYY-MM-DD") : "",
       returnDate: isRoundTrip && searchData.returnDate ? searchData.returnDate.format("YYYY-MM-DD") : "",
+      passengers: searchData.passengers,
       tripType: isRoundTrip ? "roundtrip" : "oneway"
     });
 
@@ -463,6 +471,46 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                 </LocalizationProvider>
               </Grid>
             )}
+
+            {/* Campo de pasajeros */}
+            <Grid size={{ xs: 12, sm: 6, md: isRoundTrip ? 2 : 2.5 }}>
+              <Autocomplete
+                options={passengers}
+                value={searchData.passengers}
+                onChange={(_, value) => {
+                  setSearchData({...searchData, passengers: value || "1"});
+                  if (searchErrors.passengers) {
+                    setSearchErrors({...searchErrors, passengers: undefined});
+                  }
+                }}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  },
+                  "& .MuiAutocomplete-clearIndicator": {
+                    color: "#64748b",
+                  },
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Pasajeros"
+                    placeholder="Número de pasajeros"
+                    error={!!searchErrors.passengers}
+                    helperText={searchErrors.passengers}
+                    sx={TailwindStyles.searchTextField}
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Person" sx={{ color: searchErrors.passengers ? "#dc2626" : "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
 
             <Grid size={{ xs: 12 }} sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
               <Button
