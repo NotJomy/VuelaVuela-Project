@@ -606,12 +606,29 @@ export default function ProfilePage() {
 
   return (
     <div className={cn(
-      "min-h-screen w-full flex items-center justify-center p-4 relative overflow-auto",
-      "bg-gradient-to-br from-blue-100 via-blue-300 to-blue-500"
+      "min-h-screen w-full relative overflow-auto",
+      "bg-gradient-to-br from-blue-100 via-blue-300 to-blue-500",
+      // Desktop: centered with padding
+      "md:flex md:items-center md:justify-center md:p-4",
+      // Mobile: full screen
+      "flex items-start justify-center p-0"
     )}>
       {/* Main Content Container */}
-      <div className={TailwindStyles.mainContainer}>
-        <div className={cn(TailwindStyles.glassPaper, TailwindStyles.fadeIn)}>
+      <div className={cn(
+        TailwindStyles.mainContainer,
+        // Mobile: full width and height, no margins
+        "w-full min-h-screen md:min-h-0 md:w-auto m-0 md:m-auto",
+        // Remove max-width constraint on mobile
+        "max-w-none md:max-w-4xl"
+      )}>
+        <div className={cn(
+          TailwindStyles.glassPaper, 
+          TailwindStyles.fadeIn,
+          // Mobile: full screen, no border radius, no margin
+          "min-h-screen md:min-h-0 rounded-none md:rounded-3xl m-0 md:m-4",
+          // Mobile: remove padding constraints
+          "p-4 md:p-8"
+        )}>
           {/* Header */}
           <div className="mb-6">
             {/* Desktop Header */}
@@ -1017,23 +1034,21 @@ export default function ProfilePage() {
 
           {/* Security Section */}
           <div className={TailwindStyles.formSection}>
-            <div className="flex items-center justify-between mb-4 gap-2">
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-3">
               <h3 className="text-xl font-bold text-blue-600 flex-1 min-w-0">
                 <Icon name="Security" className="mr-1 align-middle text-blue-600" />
-                <span className="hidden sm:inline">Seguridad</span>
-                <span className="sm:hidden">Seguridad</span>
+                Seguridad
               </h3>
               <button
                 onClick={() => setChangePasswordDialog(true)}
                 className={cn(
-                  "px-3 py-1.5 sm:px-4 sm:py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg sm:rounded-xl",
-                  "text-sm sm:text-base font-medium transition-all duration-200 border-2 border-blue-300",
-                  "flex items-center gap-1 sm:gap-2 flex-shrink-0"
+                  "w-full md:w-auto px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-xl",
+                  "font-medium transition-all duration-200 border-2 border-blue-300",
+                  "flex items-center justify-center gap-2 flex-shrink-0"
                 )}
               >
-                <Icon name="Key" className="text-base sm:text-lg" />
-                <span className="sm:hidden">Cambiar</span>
-                <span className="hidden sm:inline">Cambiar Contraseña</span>
+                <Icon name="Key" className="text-lg" />
+                Cambiar Contraseña
               </button>
             </div>
             <TextField
@@ -1056,12 +1071,14 @@ export default function ProfilePage() {
           {/* Payment Methods Section - Solo para clientes */}
           {user?.rol === 'cliente' && (
             <div className={TailwindStyles.formSection}>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-bold text-blue-600">
+              <div className="mb-4">
+                <h3 className="text-xl font-bold text-blue-600 text-center md:text-left mb-4 md:mb-0">
                   <Icon name="ShoppingCart" className="mr-1 align-middle text-blue-600" />
                   Métodos de Pago
                 </h3>
-                <div className="flex gap-3">
+                
+                {/* Desktop buttons - inline */}
+                <div className="hidden md:flex md:justify-end gap-3">
                   <button
                     onClick={() => router.push('/tarjetas')}
                     className={cn(
@@ -1092,10 +1109,43 @@ export default function ProfilePage() {
                   </button>
                 </div>
               </div>
+              
               <div className="bg-gray-50 rounded-xl p-4 text-center text-gray-500">
                 <Icon name="ShoppingCart" className="text-4xl text-gray-300 mb-2" />
                 <p>No tienes tarjetas guardadas</p>
                 <p className="text-sm">Agrega una tarjeta para facilitar tus pagos</p>
+              </div>
+              
+              {/* Mobile buttons - stacked below content */}
+              <div className="md:hidden mt-4 grid grid-cols-1 gap-3">
+                <button
+                  onClick={() => router.push('/tarjetas')}
+                  className={cn(
+                    "w-full px-4 py-3 bg-gradient-to-r from-blue-600 to-blue-700",
+                    "hover:from-blue-700 hover:to-blue-800",
+                    "text-white font-medium rounded-xl",
+                    "shadow-lg hover:shadow-xl",
+                    "transform hover:-translate-y-1 transition-all duration-200",
+                    "flex items-center justify-center gap-2"
+                  )}
+                >
+                  <Icon name="Add" sx={{ fontSize: 20 }} />
+                  Agregar Tarjetas
+                </button>
+                <button
+                  onClick={() => router.push('/agregar-saldo')}
+                  className={cn(
+                    "w-full px-4 py-3 bg-gradient-to-r from-green-600 to-green-700",
+                    "hover:from-green-700 hover:to-green-800",
+                    "text-white font-medium rounded-xl",
+                    "shadow-lg hover:shadow-xl",
+                    "transform hover:-translate-y-1 transition-all duration-200",
+                    "flex items-center justify-center gap-2"
+                  )}
+                >
+                  <Icon name="Add" sx={{ fontSize: 20 }} />
+                  Agregar Saldo
+                </button>
               </div>
             </div>
           )}

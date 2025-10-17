@@ -173,17 +173,17 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-black/40"></div>
         
         {/* Contenido */}
-        <div className="relative z-10 flex flex-col justify-center items-center text-white px-8">
-          <div className="text-center max-w-lg">
+        <div className="relative z-10 flex flex-col justify-center items-center text-white px-8 w-full h-full">
+          <div className="text-center max-w-lg mx-auto">
             <Typography
               variant="h2"
-              className="text-4xl lg:text-5xl font-bold mb-6 drop-shadow-lg"
+              className="text-4xl lg:text-5xl font-bold mb-6 drop-shadow-lg text-center"
             >
               Tu próxima aventura te espera
             </Typography>
             <Typography
               variant="h6"
-              className="text-lg lg:text-xl opacity-90 drop-shadow-md leading-relaxed"
+              className="text-lg lg:text-xl opacity-90 drop-shadow-md leading-relaxed text-center"
             >
               Descubre destinos increíbles y vive experiencias únicas con VuelaVuela
             </Typography>
