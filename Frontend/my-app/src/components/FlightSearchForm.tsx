@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -13,13 +13,28 @@ import Autocomplete from "@mui/material/Autocomplete";
 import Alert from "@mui/material/Alert";
 import Snackbar from "@mui/material/Snackbar";
 import CircularProgress from "@mui/material/CircularProgress";
-import { styled } from "@mui/material/styles";
+import Switch from "@mui/material/Switch";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import { styled, alpha } from "@mui/material/styles";
 import { Icon } from "./Icons";
 import { TailwindStyles, getButtonStyles } from "../styles/tailwind-components";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import dayjs from "dayjs";
+
+// Switch personalizado con el color azul del botón de búsqueda
+const BlueSwitch = styled(Switch)(({ theme }) => ({
+  '& .MuiSwitch-switchBase.Mui-checked': {
+    color: '#058ED0',
+    '&:hover': {
+      backgroundColor: alpha('#058ED0', theme.palette.action.hoverOpacity),
+    },
+  },
+  '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+    backgroundColor: '#058ED0',
+  },
+}));
 
 // Styled components for DatePicker with proper border radius
 const StyledDatePickerField = styled(TextField)(({ theme }) => ({
@@ -92,16 +107,24 @@ interface SearchErrors {
 interface FlightSearchFormProps {
   className?: string;
   onSearch?: (searchData: any) => void;
+  initialData?: {
+    origin?: string;
+    destination?: string;
+    departureDate?: dayjs.Dayjs | null;
+    returnDate?: dayjs.Dayjs | null;
+    isRoundTrip?: boolean;
+  };
 }
 
-export default function FlightSearchForm({ className, onSearch }: FlightSearchFormProps) {
+export default function FlightSearchForm({ className, onSearch, initialData }: FlightSearchFormProps) {
   const router = useRouter();
   const [searchLoading, setSearchLoading] = useState(false);
+  const [isRoundTrip, setIsRoundTrip] = useState(initialData?.isRoundTrip ?? true); // true = ida y vuelta, false = solo ida
   const [searchData, setSearchData] = useState({
-    origin: "",
-    destination: "",
-    departureDate: null as dayjs.Dayjs | null,
-    returnDate: null as dayjs.Dayjs | null
+    origin: initialData?.origin ?? "",
+    destination: initialData?.destination ?? "",
+    departureDate: initialData?.departureDate ?? null as dayjs.Dayjs | null,
+    returnDate: initialData?.returnDate ?? null as dayjs.Dayjs | null
   });
 
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
@@ -110,6 +133,19 @@ export default function FlightSearchForm({ className, onSearch }: FlightSearchFo
     message: "",
     severity: "error" as "error" | "success" | "info" | "warning"
   });
+
+  // Efecto para actualizar los datos cuando cambien los initialData
+  useEffect(() => {
+    if (initialData) {
+      setIsRoundTrip(initialData.isRoundTrip ?? true);
+      setSearchData({
+        origin: initialData.origin ?? "",
+        destination: initialData.destination ?? "",
+        departureDate: initialData.departureDate ?? null,
+        returnDate: initialData.returnDate ?? null
+      });
+    }
+  }, [initialData]);
 
   const validateSearch = (): boolean => {
     const errors: SearchErrors = {};
@@ -147,17 +183,19 @@ export default function FlightSearchForm({ className, onSearch }: FlightSearchFo
       }
     }
 
-    // Validar fecha de regreso
-    if (!searchData.returnDate) {
-      errors.returnDate = "La fecha de regreso es requerida";
-      isValid = false;
-    } else if (searchData.departureDate) {
-      const departureDate = dayjs(searchData.departureDate);
-      const returnDate = dayjs(searchData.returnDate);
-      
-      if (returnDate.isBefore(departureDate)) {
-        errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de ida";
+    // Validar fecha de regreso (solo si es ida y vuelta)
+    if (isRoundTrip) {
+      if (!searchData.returnDate) {
+        errors.returnDate = "La fecha de regreso es requerida";
         isValid = false;
+      } else if (searchData.departureDate) {
+        const departureDate = dayjs(searchData.departureDate);
+        const returnDate = dayjs(searchData.returnDate);
+        
+        if (returnDate.isBefore(departureDate)) {
+          errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de ida";
+          isValid = false;
+        }
       }
     }
 
@@ -182,7 +220,10 @@ export default function FlightSearchForm({ className, onSearch }: FlightSearchFo
 
     // Si se proporciona un callback personalizado, usarlo
     if (onSearch) {
-      onSearch(searchData);
+      onSearch({
+        ...searchData,
+        isRoundTrip: isRoundTrip
+      });
       setSearchLoading(false);
       return;
     }
@@ -192,7 +233,8 @@ export default function FlightSearchForm({ className, onSearch }: FlightSearchFo
       origin: searchData.origin,
       destination: searchData.destination,
       departureDate: searchData.departureDate ? searchData.departureDate.format("YYYY-MM-DD") : "",
-      returnDate: searchData.returnDate ? searchData.returnDate.format("YYYY-MM-DD") : ""
+      returnDate: isRoundTrip && searchData.returnDate ? searchData.returnDate.format("YYYY-MM-DD") : "",
+      tripType: isRoundTrip ? "roundtrip" : "oneway"
     });
 
     // Navegar a la página de búsqueda
@@ -220,11 +262,56 @@ export default function FlightSearchForm({ className, onSearch }: FlightSearchFo
             <Typography 
               variant="body1"
               className={TailwindStyles.searchSubtitle}
-              sx={{ textAlign: "center", maxWidth: "500px", mx: "auto", mb: 4 }}
+              sx={{ textAlign: "center", maxWidth: "500px", mx: "auto", mb: 3 }}
             >
               Encuentra los mejores vuelos para tu próximo destino. 
               Completa la información básica y te llevaremos a opciones personalizadas.
             </Typography>
+
+            {/* Switch para tipo de vuelo */}
+            <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
+              <FormControlLabel
+                control={
+                  <BlueSwitch
+                    checked={isRoundTrip}
+                    onChange={(e) => {
+                      setIsRoundTrip(e.target.checked);
+                      // Si cambia a solo ida, limpiar fecha de regreso y su error
+                      if (!e.target.checked) {
+                        setSearchData({...searchData, returnDate: null});
+                        if (searchErrors.returnDate) {
+                          setSearchErrors({...searchErrors, returnDate: undefined});
+                        }
+                      }
+                    }}
+                    size="medium"
+                  />
+                }
+                label={
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Icon 
+                      name={isRoundTrip ? "CompareArrows" : "East"} 
+                      sx={{ color: isRoundTrip ? "#058ED0" : "#64748b" }} 
+                    />
+                    <Typography 
+                      variant="body1" 
+                      sx={{ 
+                        fontWeight: "500",
+                        color: isRoundTrip ? "#058ED0" : "#64748b"
+                      }}
+                    >
+                      {isRoundTrip ? "Ida y vuelta" : "Solo ida"}
+                    </Typography>
+                  </Box>
+                }
+                sx={{ 
+                  m: 0,
+                  "& .MuiFormControlLabel-label": {
+                    ml: 1
+                  }
+                }}
+              />
+            </Box>
           </Box>
           
           <Grid container spacing={3} alignItems="center" justifyContent="center">
@@ -339,40 +426,43 @@ export default function FlightSearchForm({ className, onSearch }: FlightSearchFo
               </LocalizationProvider>
             </Grid>
 
-            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
-              <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <DatePicker
-                  label="Fecha de Regreso"
-                  value={searchData.returnDate}
-                  onChange={(newValue: dayjs.Dayjs | null) => {
-                    setSearchData({...searchData, returnDate: newValue});
-                    if (searchErrors.returnDate) {
-                      setSearchErrors({...searchErrors, returnDate: undefined});
-                    }
-                  }}
-                  minDate={searchData.departureDate || dayjs()}
-                  format="DD/MM/YYYY"
-                  enableAccessibleFieldDOMStructure={false}
-                  slots={{
-                    textField: DatePickerTextField
-                  }}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      error: !!searchErrors.returnDate,
-                      helperText: searchErrors.returnDate,
-                      InputProps: {
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Icon name="CalendarToday" sx={{ color: searchErrors.returnDate ? "#dc2626" : "#64748b" }} />
-                          </InputAdornment>
-                        ),
+            {/* Campo de fecha de regreso - solo se muestra en modo ida y vuelta */}
+            {isRoundTrip && (
+              <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DatePicker
+                    label="Fecha de Regreso"
+                    value={searchData.returnDate}
+                    onChange={(newValue: dayjs.Dayjs | null) => {
+                      setSearchData({...searchData, returnDate: newValue});
+                      if (searchErrors.returnDate) {
+                        setSearchErrors({...searchErrors, returnDate: undefined});
                       }
-                    }
-                  }}
-                />
-              </LocalizationProvider>
-            </Grid>
+                    }}
+                    minDate={searchData.departureDate || dayjs()}
+                    format="DD/MM/YYYY"
+                    enableAccessibleFieldDOMStructure={false}
+                    slots={{
+                      textField: DatePickerTextField
+                    }}
+                    slotProps={{
+                      textField: {
+                        fullWidth: true,
+                        error: !!searchErrors.returnDate,
+                        helperText: searchErrors.returnDate,
+                        InputProps: {
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="CalendarToday" sx={{ color: searchErrors.returnDate ? "#dc2626" : "#64748b" }} />
+                            </InputAdornment>
+                          ),
+                        }
+                      }
+                    }}
+                  />
+                </LocalizationProvider>
+              </Grid>
+            )}
 
             <Grid size={{ xs: 12 }} sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
               <Button

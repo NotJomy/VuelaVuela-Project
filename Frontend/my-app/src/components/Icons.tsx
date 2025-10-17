@@ -57,6 +57,8 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
 import AddIcon from '@mui/icons-material/Add';
+import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
+import EastIcon from '@mui/icons-material/East';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -118,7 +120,9 @@ export type IconName =
   | 'ExpandMore'
   | 'ExpandLess'
   | 'BookmarkAdd'
-  | 'Add';
+  | 'Add'
+  | 'CompareArrows'
+  | 'East';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -180,6 +184,8 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   ExpandLess: ExpandLessIcon,
   BookmarkAdd: BookmarkAddIcon,
   Add: AddIcon,
+  CompareArrows: CompareArrowsIcon,
+  East: EastIcon,
 };
 
 // Props del componente Icon

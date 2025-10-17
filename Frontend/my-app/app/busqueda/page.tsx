@@ -16,7 +16,7 @@ import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
 import Slider from "@mui/material/Slider";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, Header } from "../../src/components";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, Header, FlightSearchForm } from "../../src/components";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useAuth } from "../../src/contexts/AuthContext";
@@ -27,6 +27,7 @@ import { cartService, type CartItem } from "../../src/services/cartService";
 import Snackbar from "@mui/material/Snackbar";
 import Collapse from "@mui/material/Collapse";
 import { AuthModal, CartAnimation } from "../../src/components";
+import dayjs from "dayjs";
 
 // Datos para los formularios
 const cities = [
@@ -151,7 +152,7 @@ interface SearchData {
   returnDate: string;
   passengers: string;
   priceRange: number[];
-  isOneWay: boolean;
+  isRoundTrip: boolean;
 }
 
 interface SearchErrors {
@@ -176,7 +177,7 @@ function BusquedaContent() {
     returnDate: "",
     passengers: "1",
     priceRange: [MIN_PRICE, MAX_PRICE],
-    isOneWay: false
+    isRoundTrip: true
   });
   
   const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
@@ -232,13 +233,13 @@ function BusquedaContent() {
       returnDate: searchParams.get("returnDate") || "",
       passengers: searchParams.get("passengers") || "1", // Por defecto 1 pasajero
       priceRange: priceRange,
-      isOneWay: searchParams.get("isOneWay") === "true" || false
+      isRoundTrip: searchParams.get("tripType") !== "oneway" // true si no es "oneway", false si es "oneway"
     };
 
     setSearchData(params);
 
     // Si vienen parámetros válidos, realizar búsqueda automáticamente
-    if (params.origin && params.destination && params.departureDate && (params.isOneWay || params.returnDate)) {
+    if (params.origin && params.destination && params.departureDate && (params.isRoundTrip === false || params.returnDate)) {
       searchFlights(params);
     }
   }, []);
@@ -267,8 +268,8 @@ function BusquedaContent() {
       isValid = false;
     }
 
-    // Solo validar fecha de regreso si no es vuelo único
-    if (!searchData.isOneWay) {
+    // Solo validar fecha de regreso si es ida y vuelta
+    if (searchData.isRoundTrip) {
       if (!searchData.returnDate) {
         errors.returnDate = "Por favor selecciona la fecha de regreso";
         isValid = false;
@@ -306,11 +307,11 @@ function BusquedaContent() {
         destination: params.destination,
         departureDate: params.departureDate,
         passengers: params.passengers,
-        isOneWay: params.isOneWay
+        isOneWay: !params.isRoundTrip
       };
 
-      // Solo agregar returnDate si no es vuelo único
-      if (!params.isOneWay && params.returnDate) {
+      // Solo agregar returnDate si es ida y vuelta
+      if (params.isRoundTrip && params.returnDate) {
         searchRequest.returnDate = params.returnDate;
       }
       
@@ -319,7 +320,7 @@ function BusquedaContent() {
       console.log('✅ Respuesta de la API:', response);
 
       let filteredOutbound = response.outboundFlights;
-      let filteredReturn = params.isOneWay ? [] : response.returnFlights;
+      let filteredReturn = !params.isRoundTrip ? [] : response.returnFlights;
 
       // Aplicar filtro de precio si está seleccionado
       if (params.priceRange && params.priceRange.length === 2) {
@@ -332,13 +333,13 @@ function BusquedaContent() {
         };
 
         filteredOutbound = filterByPrice(filteredOutbound);
-        if (!params.isOneWay) {
+        if (params.isRoundTrip) {
           filteredReturn = filterByPrice(filteredReturn);
         }
       }
 
       // Mensajes de error específicos por tipo de vuelo
-      if (params.isOneWay) {
+      if (!params.isRoundTrip) {
         if (filteredOutbound.length === 0) {
           setError(`No se encontraron vuelos disponibles de ${params.origin} a ${params.destination} para la fecha ${params.departureDate}.`);
         }
@@ -371,6 +372,33 @@ function BusquedaContent() {
       setLoading(false);
       setSearchLoading(false);
     }
+  };
+
+  // Función para manejar la búsqueda desde el componente FlightSearchForm
+  const handleSearchFromForm = (formData: any) => {
+    const searchParams = {
+      origin: formData.origin,
+      destination: formData.destination,
+      departureDate: formData.departureDate ? formData.departureDate.format("YYYY-MM-DD") : "",
+      returnDate: formData.returnDate ? formData.returnDate.format("YYYY-MM-DD") : "",
+      passengers: searchData.passengers, // Mantener el número de pasajeros actual
+      priceRange: searchData.priceRange, // Mantener el rango de precios actual
+      isRoundTrip: formData.isRoundTrip !== undefined ? formData.isRoundTrip : true
+    };
+
+    setSearchData(searchParams);
+    searchFlights(searchParams);
+  };
+
+  // Función para convertir datos de URL a formato dayjs para el componente
+  const getInitialFormData = () => {
+    return {
+      origin: searchData.origin || "",
+      destination: searchData.destination || "",
+      departureDate: searchData.departureDate ? dayjs(searchData.departureDate) : null,
+      returnDate: searchData.returnDate ? dayjs(searchData.returnDate) : null,
+      isRoundTrip: searchData.isRoundTrip
+    };
   };
 
   const handleSearch = () => {
@@ -444,7 +472,7 @@ function BusquedaContent() {
       await cartService.addToCart(user.idcliente, outboundCartItem);
 
       // Agregar vuelo de regreso si existe
-      if (returnFlight && !searchData.isOneWay) {
+      if (returnFlight && searchData.isRoundTrip) {
         const returnCartItem: CartItem = {
           idVuelo: parseInt(returnFlight.id),
           passengers: parseInt(searchData.passengers),
@@ -528,34 +556,27 @@ function BusquedaContent() {
       <Header showCartButton={true} showReserveButton={false} />
 
       {/* Formulario de Búsqueda */}
+      <FlightSearchForm 
+        key={`${searchData.origin}-${searchData.destination}-${searchData.departureDate}-${searchData.returnDate}-${searchData.isRoundTrip}`}
+        onSearch={handleSearchFromForm} 
+        initialData={getInitialFormData()}
+      />
+
+      {/* Formulario adicional para filtros */}
       <SearchSection>
         <Container maxWidth="xl">
           <Typography 
-            variant="h4" 
-            component="h1" 
+            variant="h5" 
+            component="h2" 
             gutterBottom 
             sx={{ 
               fontWeight: "bold", 
               color: "#1e40af", 
               textAlign: "center",
-              mb: 4
+              mb: 3
             }}
           >
-            Buscar Vuelos
-          </Typography>
-
-          <Typography 
-            variant="body1" 
-            sx={{ 
-              textAlign: "center",
-              mb: 3,
-              color: "#64748b",
-              maxWidth: "600px",
-              mx: "auto"
-            }}
-          >
-            Refina tu búsqueda de vuelos ajustando los criterios. Aquí puedes modificar fechas, 
-            agregar el número de pasajeros y filtrar por rango de precios.
+            Filtros Avanzados
           </Typography>
           
           <Box sx={{ 
@@ -565,161 +586,6 @@ function BusquedaContent() {
             alignItems: "flex-start",
             justifyContent: "center"
           }}>
-            {/* Origen */}
-            <Box sx={{ flex: "1 1 200px", minWidth: "200px" }}>
-              <Autocomplete
-                options={cities}
-                value={searchData.origin}
-                onChange={(_, value) => setSearchData({...searchData, origin: value || ""})}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Origen"
-                    placeholder="¿Desde dónde viajas?"
-                    error={!!searchErrors.origin}
-                    helperText={searchErrors.origin}
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="FlightTakeoff" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Box>
-
-            {/* Destino */}
-            <Box sx={{ flex: "1 1 200px", minWidth: "200px" }}>
-              <Autocomplete
-                options={cities}
-                value={searchData.destination}
-                onChange={(_, value) => setSearchData({...searchData, destination: value || ""})}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Destino"
-                    placeholder="¿A dónde vas?"
-                    error={!!searchErrors.destination}
-                    helperText={searchErrors.destination}
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="FlightLand" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Box>
-
-            {/* Tipo de Vuelo */}
-            <Box sx={{ flex: "1 1 200px", minWidth: "200px" }}>
-              <Autocomplete
-                options={[
-                  { value: false, label: "Ida y Vuelta" },
-                  { value: true, label: "Solo Ida" }
-                ]}
-                value={searchData.isOneWay ? { value: true, label: "Solo Ida" } : { value: false, label: "Ida y Vuelta" }}
-                onChange={(_, value) => {
-                  const isOneWay = value?.value || false;
-                  setSearchData({
-                    ...searchData, 
-                    isOneWay,
-                    returnDate: isOneWay ? "" : searchData.returnDate
-                  });
-                }}
-                getOptionLabel={(option) => option.label}
-                sx={{
-                  "& .MuiAutocomplete-popupIndicator": {
-                    color: "#64748b",
-                  },
-                  "& .MuiAutocomplete-clearIndicator": {
-                    color: "#64748b",
-                  },
-                }}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Tipo de Vuelo"
-                    placeholder="Seleccionar tipo"
-                    InputProps={{
-                      ...params.InputProps,
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="FlightTakeoff" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-                )}
-              />
-            </Box>
-
-            {/* Fecha de Salida */}
-            <Box sx={{ flex: "1 1 200px", minWidth: "200px" }}>
-              <StyledTextField
-                fullWidth
-                label="Fecha de Salida"
-                type="date"
-                value={searchData.departureDate}
-                onChange={(e) => setSearchData({...searchData, departureDate: e.target.value})}
-                error={!!searchErrors.departureDate}
-                helperText={searchErrors.departureDate}
-                InputLabelProps={{ shrink: true }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-            </Box>
-
-            {/* Fecha de Regreso - Solo si no es vuelo único */}
-            {!searchData.isOneWay && (
-              <Box sx={{ flex: "1 1 200px", minWidth: "200px" }}>
-                <StyledTextField
-                  fullWidth
-                  label="Fecha de Regreso"
-                  type="date"
-                  value={searchData.returnDate}
-                  onChange={(e) => setSearchData({...searchData, returnDate: e.target.value})}
-                  error={!!searchErrors.returnDate}
-                  helperText={searchErrors.returnDate}
-                  InputLabelProps={{ shrink: true }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Icon name="CalendarToday" sx={{ color: "#64748b" }} />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Box>
-            )}
-
             {/* Pasajeros */}
             <Box sx={{ flex: "1 1 150px", minWidth: "150px" }}>
               <Autocomplete
@@ -920,14 +786,14 @@ function BusquedaContent() {
             </Alert>
           )}
 
-          {hasSearched && !loading && !error && flights.length > 0 && (searchData.isOneWay || returnFlights.length > 0) && (
+          {hasSearched && !loading && !error && flights.length > 0 && (!searchData.isRoundTrip || returnFlights.length > 0) && (
             <Box>
               <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: "bold", color: "#1e40af", mb: 3 }}>
                 Resultados de Búsqueda
               </Typography>
               
               <Typography variant="body1" sx={{ mb: 4, color: "#64748b" }}>
-                {searchData.isOneWay 
+                {!searchData.isRoundTrip 
                   ? `Encontramos ${flights.length} vuelos de ida para tu búsqueda. Selecciona el que más te convenga.`
                   : `Encontramos ${flights.length} vuelos de ida y ${returnFlights.length} vuelos de regreso para tu búsqueda. Selecciona una combinación para continuar con la reserva.`
                 }
@@ -1060,7 +926,7 @@ function BusquedaContent() {
                         </Box>
                       </Collapse>
 
-                      {!searchData.isOneWay && (
+                      {searchData.isRoundTrip && (
                         <>
                           <Divider sx={{ my: 2 }} />
 
@@ -1071,7 +937,7 @@ function BusquedaContent() {
                       )}
 
                       {/* Para vuelos únicos, mostrar botón de seleccionar directamente */}
-                      {searchData.isOneWay && (
+                      {!searchData.isRoundTrip && (
                         <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
                           <ActionButton 
                             variant="contained" 
@@ -1089,7 +955,7 @@ function BusquedaContent() {
                         </Box>
                       )}
 
-                      {!searchData.isOneWay && (
+                      {searchData.isRoundTrip && (
                         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 2 }}>
                         {returnFlights.map((returnFlight) => (
                           <Card 
@@ -1207,7 +1073,7 @@ function BusquedaContent() {
             </Box>
           )}
 
-          {hasSearched && !loading && !error && (flights.length === 0 || (!searchData.isOneWay && returnFlights.length === 0)) && (
+          {hasSearched && !loading && !error && (flights.length === 0 || (searchData.isRoundTrip && returnFlights.length === 0)) && (
             <Box sx={{ textAlign: "center", py: 8 }}>
               <Icon name="Search" sx={{ fontSize: 80, color: "#94a3b8", mb: 2 }} />
               <Typography variant="h5" component="h2" gutterBottom sx={{ color: "#64748b" }}>
