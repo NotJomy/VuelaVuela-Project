@@ -1,0 +1,417 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import Container from "@mui/material/Container";
+import TextField from "@mui/material/TextField";
+import Button from "@mui/material/Button";
+import Grid from "@mui/material/Grid";
+import InputAdornment from "@mui/material/InputAdornment";
+import Autocomplete from "@mui/material/Autocomplete";
+import Alert from "@mui/material/Alert";
+import Snackbar from "@mui/material/Snackbar";
+import CircularProgress from "@mui/material/CircularProgress";
+import { styled } from "@mui/material/styles";
+import { Icon } from "./Icons";
+import { TailwindStyles, getButtonStyles } from "../styles/tailwind-components";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import dayjs from "dayjs";
+
+// Styled components for DatePicker with proper border radius
+const StyledDatePickerField = styled(TextField)(({ theme }) => ({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "white",
+    borderRadius: "12px",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+    transition: "all 0.3s ease",
+    "& fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.23)",
+      borderWidth: "1px",
+      borderRadius: "12px",
+    },
+    "&:hover fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.5)",
+      borderWidth: "1px",
+    },
+    "&.Mui-focused fieldset": {
+      borderColor: "#058ED0",
+      borderWidth: "2px",
+    },
+    "& input": {
+      color: "#1f2937",
+      fontSize: "0.95rem",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: "#64748b",
+    "&.Mui-focused": {
+      color: "#058ED0",
+    },
+  },
+}));
+
+// Componente personalizado para DatePicker que filtra props problemáticas
+const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) => {
+  const { 
+    sectionListRef, 
+    areAllSectionsEmpty,
+    enableAccessibleFieldDOMStructure,
+    timezoneToRender,
+    ...filteredProps 
+  } = props;
+  return <StyledDatePickerField {...filteredProps} ref={ref} />;
+});
+
+// Styled components
+const SearchSection = styled(Box)({
+  backgroundColor: "#f8fafc",
+  padding: "40px 20px",
+  marginTop: "0px",
+  borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
+});
+
+// Lista de ciudades
+const cities = [
+  "Bogotá", "Medellín", "Cali", "Barranquilla", "Cartagena", "Bucaramanga",
+  "Pereira", "Santa Marta", "Manizales", "Pasto", "Cúcuta", "Ibagué",
+  "Madrid", "Barcelona", "París", "Londres", "Nueva York", "Los Ángeles",
+  "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
+];
+
+interface SearchErrors {
+  origin?: string;
+  destination?: string;
+  departureDate?: string;
+  returnDate?: string;
+}
+
+interface FlightSearchFormProps {
+  className?: string;
+  onSearch?: (searchData: any) => void;
+}
+
+export default function FlightSearchForm({ className, onSearch }: FlightSearchFormProps) {
+  const router = useRouter();
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchData, setSearchData] = useState({
+    origin: "",
+    destination: "",
+    departureDate: null as dayjs.Dayjs | null,
+    returnDate: null as dayjs.Dayjs | null
+  });
+
+  const [searchErrors, setSearchErrors] = useState<SearchErrors>({});
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "error" as "error" | "success" | "info" | "warning"
+  });
+
+  const validateSearch = (): boolean => {
+    const errors: SearchErrors = {};
+    let isValid = true;
+
+    // Validar origen
+    if (!searchData.origin || searchData.origin.trim() === "") {
+      errors.origin = "El origen es requerido";
+      isValid = false;
+    }
+
+    // Validar destino
+    if (!searchData.destination || searchData.destination.trim() === "") {
+      errors.destination = "El destino es requerido";
+      isValid = false;
+    }
+
+    // Validar que origen y destino sean diferentes
+    if (searchData.origin && searchData.destination && searchData.origin === searchData.destination) {
+      errors.destination = "El destino debe ser diferente al origen";
+      isValid = false;
+    }
+
+    // Validar fecha de ida
+    if (!searchData.departureDate) {
+      errors.departureDate = "La fecha de ida es requerida";
+      isValid = false;
+    } else {
+      const today = dayjs().startOf('day');
+      const departureDate = dayjs(searchData.departureDate);
+      
+      if (departureDate.isBefore(today)) {
+        errors.departureDate = "La fecha de ida no puede ser anterior a hoy";
+        isValid = false;
+      }
+    }
+
+    // Validar fecha de regreso
+    if (!searchData.returnDate) {
+      errors.returnDate = "La fecha de regreso es requerida";
+      isValid = false;
+    } else if (searchData.departureDate) {
+      const departureDate = dayjs(searchData.departureDate);
+      const returnDate = dayjs(searchData.returnDate);
+      
+      if (returnDate.isBefore(departureDate)) {
+        errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de ida";
+        isValid = false;
+      }
+    }
+
+    setSearchErrors(errors);
+    return isValid;
+  };
+
+  const handleSearch = () => {
+    // Validar los campos
+    if (!validateSearch()) {
+      setSnackbar({
+        open: true,
+        message: "Por favor completa todos los campos correctamente",
+        severity: "error"
+      });
+      return;
+    }
+
+    // Limpiar errores
+    setSearchErrors({});
+    setSearchLoading(true);
+
+    // Si se proporciona un callback personalizado, usarlo
+    if (onSearch) {
+      onSearch(searchData);
+      setSearchLoading(false);
+      return;
+    }
+
+    // Crear query params para la búsqueda (comportamiento por defecto)
+    const searchParams = new URLSearchParams({
+      origin: searchData.origin,
+      destination: searchData.destination,
+      departureDate: searchData.departureDate ? searchData.departureDate.format("YYYY-MM-DD") : "",
+      returnDate: searchData.returnDate ? searchData.returnDate.format("YYYY-MM-DD") : ""
+    });
+
+    // Navegar a la página de búsqueda
+    router.push(`/busqueda?${searchParams.toString()}`);
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar({ ...snackbar, open: false });
+  };
+
+  return (
+    <>
+      {/* Search Section */}
+      <SearchSection className={className}>
+        <Container maxWidth="lg">
+          <Box className={TailwindStyles.searchFormContainer}>
+            <Typography 
+              variant="h4" 
+              component="h1" 
+              className={TailwindStyles.searchTitle}
+              sx={{ textAlign: "center", mb: 2, fontWeight: "bold" }}
+            >
+              ¿A dónde quieres volar?
+            </Typography>
+            <Typography 
+              variant="body1"
+              className={TailwindStyles.searchSubtitle}
+              sx={{ textAlign: "center", maxWidth: "500px", mx: "auto", mb: 4 }}
+            >
+              Encuentra los mejores vuelos para tu próximo destino. 
+              Completa la información básica y te llevaremos a opciones personalizadas.
+            </Typography>
+          </Box>
+          
+          <Grid container spacing={3} alignItems="center" justifyContent="center">
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+              <Autocomplete
+                options={cities}
+                value={searchData.origin}
+                onChange={(_, value) => {
+                  setSearchData({...searchData, origin: value || ""});
+                  if (searchErrors.origin) {
+                    setSearchErrors({...searchErrors, origin: undefined});
+                  }
+                }}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  }
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Origen"
+                    color="primary"
+                    placeholder="¿Desde dónde viajas?"
+                    error={!!searchErrors.origin}
+                    helperText={searchErrors.origin}
+                    sx={TailwindStyles.searchTextField}
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="FlightTakeoff" sx={{ color: searchErrors.origin ? "#dc2626" : "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+              <Autocomplete
+                options={cities}
+                value={searchData.destination}
+                onChange={(_, value) => {
+                  setSearchData({...searchData, destination: value || ""});
+                  if (searchErrors.destination) {
+                    setSearchErrors({...searchErrors, destination: undefined});
+                  }
+                }}
+                sx={{
+                  "& .MuiAutocomplete-popupIndicator": {
+                    color: "#64748b",
+                  },
+                  "& .MuiAutocomplete-clearIndicator": {
+                    color: "#64748b",
+                  },
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Destino"
+                    placeholder="¿A dónde vas?"
+                    error={!!searchErrors.destination}
+                    helperText={searchErrors.destination}
+                    sx={TailwindStyles.searchTextField}
+                    InputProps={{
+                      ...params.InputProps,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="FlightLand" sx={{ color: searchErrors.destination ? "#dc2626" : "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+              <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <DatePicker
+                  label="Fecha de Ida"
+                  value={searchData.departureDate}
+                  onChange={(newValue: dayjs.Dayjs | null) => {
+                    setSearchData({...searchData, departureDate: newValue});
+                    if (searchErrors.departureDate) {
+                      setSearchErrors({...searchErrors, departureDate: undefined});
+                    }
+                  }}
+                  minDate={dayjs()}
+                  format="DD/MM/YYYY"
+                  enableAccessibleFieldDOMStructure={false}
+                  slots={{
+                    textField: DatePickerTextField
+                  }}
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      error: !!searchErrors.departureDate,
+                      helperText: searchErrors.departureDate,
+                      InputProps: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="CalendarToday" sx={{ color: searchErrors.departureDate ? "#dc2626" : "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }
+                    }
+                  }}
+                />
+              </LocalizationProvider>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
+              <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <DatePicker
+                  label="Fecha de Regreso"
+                  value={searchData.returnDate}
+                  onChange={(newValue: dayjs.Dayjs | null) => {
+                    setSearchData({...searchData, returnDate: newValue});
+                    if (searchErrors.returnDate) {
+                      setSearchErrors({...searchErrors, returnDate: undefined});
+                    }
+                  }}
+                  minDate={searchData.departureDate || dayjs()}
+                  format="DD/MM/YYYY"
+                  enableAccessibleFieldDOMStructure={false}
+                  slots={{
+                    textField: DatePickerTextField
+                  }}
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      error: !!searchErrors.returnDate,
+                      helperText: searchErrors.returnDate,
+                      InputProps: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="CalendarToday" sx={{ color: searchErrors.returnDate ? "#dc2626" : "#64748b" }} />
+                          </InputAdornment>
+                        ),
+                      }
+                    }
+                  }}
+                />
+              </LocalizationProvider>
+            </Grid>
+
+            <Grid size={{ xs: 12 }} sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
+              <Button
+                variant="contained"
+                startIcon={searchLoading ? <CircularProgress size={20} sx={{ color: "white" }} /> : <Icon name="Search" />}
+                onClick={handleSearch}
+                disabled={searchLoading}
+                sx={{
+                  ...getButtonStyles('primary'),
+                  height: "56px", 
+                  minWidth: "200px",
+                  px: 4,
+                  fontSize: "1rem",
+                  fontWeight: "bold"
+                }}
+              >
+                {searchLoading ? "BUSCANDO..." : "BUSCAR VUELOS"}
+              </Button>
+            </Grid>
+          </Grid>
+        </Container>
+      </SearchSection>
+
+      {/* Snackbar para mensajes */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={6000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </>
+  );
+}

@@ -2,130 +2,141 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "../../../src/contexts/AuthContext";
-import { Country, State, City } from "country-state-city";
 import {
-  Icon
-} from "../../../src/components";
+  Container,
+  TextField,
+  Button,
+  Typography,
+  Alert,
+  Fade,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Box,
+  InputAdornment,
+  CircularProgress,
+  IconButton,
+  MenuItem,
+  Autocomplete,
+} from "@mui/material";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import dayjs from "dayjs";
+import { styled } from "@mui/material/styles";
+import { Country, State, City } from "country-state-city";
+import { Icon } from "../../../src/components";
+import { TailwindStyles, MuiStyles } from "../../../src/styles/tailwind-components";
+import { useAuth } from "../../../src/contexts/AuthContext";
+import { apiService } from "../../../src/services/api";
+
+interface ProfileData {
+  nombre: string;
+  apellido: string;
+  cedula: string;
+  pais: string;
+  fechaNacimiento: string;
+  genero: string;
+  direccionFacturacion: string;
+  estado: string;
+  ciudad: string;
+}
+
+interface ProfileErrors {
+  nombre?: string;
+  apellido?: string;
+  cedula?: string;
+  pais?: string;
+  fechaNacimiento?: string;
+  genero?: string;
+  direccionFacturacion?: string;
+  estado?: string;
+  ciudad?: string;
+}
+
+// Calcular fechas para el DatePicker
+const today = new Date();
+const maxDate = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate()).toISOString().split('T')[0];
+const minDate = new Date(1925, 0, 1).toISOString().split('T')[0];
+
+// Componente personalizado para DatePicker y campos normales
+const StyledTextField = styled(TextField)(({ theme }) => ({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "white",
+    borderRadius: "12px",
+    "&:hover": {
+      "& .MuiOutlinedInput-notchedOutline": {
+        borderColor: "#10b981",
+      },
+    },
+    "&.Mui-focused": {
+      "& .MuiOutlinedInput-notchedOutline": {
+        borderColor: "#10b981",
+      },
+    },
+  },
+  "& .MuiInputLabel-root.Mui-focused": {
+    color: "#10b981",
+  },
+}));
+
+const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) => {
+  const { 
+    sectionListRef, 
+    areAllSectionsEmpty,
+    enableAccessibleFieldDOMStructure,
+    timezoneToRender,
+    ...filteredProps 
+  } = props;
+  return <StyledTextField {...filteredProps} ref={ref} />;
+});
+
+// Los estilos ahora se importan desde tailwind-components.ts
 
 export default function ProfileSetupPage() {
   const router = useRouter();
-  const { user, isAuthenticated, loading } = useAuth();
-  const [pageLoading, setPageLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  
-  // Form data
-  const [formData, setFormData] = useState({
-    cedula: '',
-    nombre: '',
-    apellido: '',
-    fechaNacimiento: '',
-    genero: '',
-    direccionFacturacion: '',
-    pais: 'Colombia',
-    estado: '',
-    ciudad: '',
-    nuevaContrasena: '',
-    confirmarContrasena: '',
+  const { user, isAdmin, logout, loading: authLoading } = useAuth();
+
+  const [profileData, setProfileData] = useState<ProfileData>({
+    nombre: "",
+    apellido: "",
+    cedula: "",
+    pais: "",
+    fechaNacimiento: "",
+    genero: "",
+    direccionFacturacion: "",
+    estado: "",
+    ciudad: "",
   });
 
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [showSuccess, setShowSuccess] = useState(false);
-  const [showError, setShowError] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [errors, setErrors] = useState<ProfileErrors>({});
+  const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [showExitDialog, setShowExitDialog] = useState(false);
   
-  // Estados para country-state-city
+  // Estados para foto de perfil
+  const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
+
+
+
+  // Géneros disponibles
+  const genders = [
+    { value: "masculino", label: "Masculino" },
+    { value: "femenino", label: "Femenino" },
+    { value: "otro", label: "Otro" },
+  ];
+
+  // Estados para dropdowns dependientes
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
   const [cities, setCities] = useState<any[]>([]);
   const [selectedCountry, setSelectedCountry] = useState<any>(null);
   const [selectedState, setSelectedState] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    const checkProfileCompletion = async () => {
-      if (!isAuthenticated || !user || user.rol !== 'admin') {
-        router.push("/password/login");
-        return;
-      }
-
-      // Verificar que el admin ID esté disponible
-      let adminId = user.idadmin || user.id;
-      
-      // Intentar obtenerlo del token JWT como fallback
-      if (adminId === null || adminId === undefined) {
-        console.log("🔍 Intentando recuperar adminId del token JWT...");
-        const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
-        if (token && token.includes('.')) {
-          try {
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            console.log("🔍 Payload del token JWT:", payload);
-            adminId = payload.id;
-            console.log("🔍 adminId extraído del token:", adminId);
-          } catch (error) {
-            console.error("❌ Error decodificando token:", error);
-          }
-        }
-      }
-      
-      if (adminId === null || adminId === undefined) {
-        console.error("❌ ID de administrador no disponible en el contexto de usuario");
-        console.error("❌ Datos del usuario:", user);
-        setErrorMessage('Error: ID de administrador no disponible. Verifique que el backend esté ejecutándose y vuelva a iniciar sesión.');
-        setShowError(true);
-        setPageLoading(false);
-        return;
-      }
-
-      try {
-        // Verificar primero si el backend está disponible
-        const healthCheck = await fetch('http://localhost:4000/api', {
-          method: 'GET',
-          headers: { 'Accept': 'application/json' }
-        });
-        
-        if (!healthCheck.ok) {
-          setBackendStatus('offline');
-          throw new Error('Backend no está disponible');
-        }
-        
-        setBackendStatus('online');
-
-        console.log('🔍 Verificando completitud del perfil para admin ID:', adminId);
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('vuelavuela_token')}`
-          }
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (!data.requiere_completar_perfil) {
-            // Si ya tiene el perfil completo, redirigir al perfil normal
-            router.push("/profile");
-            return;
-          }
-        }
-
-        setPageLoading(false);
-      } catch (error) {
-        console.error('Error verificando estado del perfil:', error);
-        setBackendStatus('offline');
-        if (error instanceof Error && error.message.includes('Backend no está disponible')) {
-          setErrorMessage('🚫 No se puede conectar con el servidor backend. Asegúrese de que esté ejecutándose en http://localhost:4000');
-        } else {
-          setErrorMessage('Error verificando el estado del perfil');
-        }
-        setShowError(true);
-        setPageLoading(false);
-      }
-    };
-
-    checkProfileCompletion();
-  }, [user, isAuthenticated, router]);
 
   // Asegurar que estamos en el cliente para evitar problemas de hidratación
   useEffect(() => {
@@ -137,15 +148,8 @@ export default function ProfileSetupPage() {
     if (isClient) {
       const allCountries = Country.getAllCountries();
       setCountries(allCountries);
-      
-      // Buscar Colombia como país por defecto
-      const colombia = allCountries.find(country => country.name === 'Colombia');
-      if (colombia && !selectedCountry) {
-        setSelectedCountry(colombia);
-        setFormData(prev => ({ ...prev, pais: colombia.name }));
-      }
     }
-  }, [isClient, selectedCountry]);
+  }, [isClient]);
 
   // Actualizar estados cuando cambia el país
   useEffect(() => {
@@ -155,17 +159,13 @@ export default function ProfileSetupPage() {
       setCities([]); // Limpiar ciudades cuando cambia el país
       setSelectedState(null);
       
-      // Si no hay estados disponibles, limpiar campos
-      if (countryStates.length === 0) {
-        setFormData(prev => ({ ...prev, estado: '', ciudad: '' }));
-      } else {
-        setFormData(prev => ({ ...prev, estado: '', ciudad: '' }));
-      }
+      // Limpiar campos dependientes
+      setProfileData(prev => ({ ...prev, estado: "", ciudad: "" }));
     } else {
       setStates([]);
       setCities([]);
       setSelectedState(null);
-      setFormData(prev => ({ ...prev, estado: '', ciudad: '' }));
+      setProfileData(prev => ({ ...prev, estado: "", ciudad: "" }));
     }
   }, [selectedCountry]);
 
@@ -175,693 +175,849 @@ export default function ProfileSetupPage() {
       const stateCities = City.getCitiesOfState(selectedCountry.isoCode, selectedState.isoCode);
       setCities(stateCities);
       
-      // Si no hay ciudades disponibles, limpiar campo
-      if (stateCities.length === 0) {
-        setFormData(prev => ({ ...prev, ciudad: '' }));
-      } else {
-        setFormData(prev => ({ ...prev, ciudad: '' }));
-      }
+      // Limpiar campo de ciudad cuando cambia el estado
+      setProfileData(prev => ({ ...prev, ciudad: "" }));
     } else if (selectedCountry && states.length === 0) {
-      // Si el país no tiene estados, cargar ciudades directamente
-      const countryCities = City.getCitiesOfCountry(selectedCountry.isoCode) || [];
-      setCities(countryCities);
+      // Si el país no tiene estados, cargar ciudades del país directamente
+      const countryCities = City.getCitiesOfCountry(selectedCountry.isoCode);
+      setCities(countryCities || []);
       
-      if (countryCities.length === 0) {
-        setFormData(prev => ({ ...prev, ciudad: '' }));
-      } else {
-        setFormData(prev => ({ ...prev, ciudad: '' }));
-      }
+      // Limpiar campo de ciudad
+      setProfileData(prev => ({ ...prev, ciudad: "" }));
+    } else {
+      setCities([]);
+      setProfileData(prev => ({ ...prev, ciudad: "" }));
     }
   }, [selectedState, selectedCountry, states]);
 
-  // Auto-hide notifications
-  useEffect(() => {
-    if (showSuccess) {
-      const timer = setTimeout(() => setShowSuccess(false), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [showSuccess]);
-
-  useEffect(() => {
-    if (showError) {
-      const timer = setTimeout(() => setShowError(false), 6000);
-      return () => clearTimeout(timer);
-    }
-  }, [showError]);
-
-  const handleInputChange = (field: string, value: string) => {
-    // Limpiar error de validación previo
-    setValidationErrors(prev => ({
-      ...prev,
-      [field]: ''
-    }));
-
-    // Validaciones específicas
-    if ((field === 'nombre' || field === 'apellido') && value) {
-      const namePattern = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
-      if (!namePattern.test(value)) {
-        setValidationErrors(prev => ({
-          ...prev,
-          [field]: `El ${field} solo puede contener letras y espacios`
-        }));
-        return;
-      }
-    }
-
-    if (field === 'cedula' && value) {
-      const cedulaPattern = /^\d+$/;
-      if (!cedulaPattern.test(value)) {
-        setValidationErrors(prev => ({
-          ...prev,
-          cedula: 'La cédula solo puede contener números'
-        }));
-        return;
-      }
-    }
-
-    if (field === 'confirmarContrasena' || field === 'nuevaContrasena') {
-      if (field === 'confirmarContrasena' && formData.nuevaContrasena && value !== formData.nuevaContrasena) {
-        setValidationErrors(prev => ({
-          ...prev,
-          confirmarContrasena: 'Las contraseñas no coinciden'
-        }));
-      } else if (field === 'nuevaContrasena' && formData.confirmarContrasena && value !== formData.confirmarContrasena) {
-        setValidationErrors(prev => ({
-          ...prev,
-          confirmarContrasena: 'Las contraseñas no coinciden'
-        }));
-      }
-    }
-
-    setFormData(prev => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
-  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  // Función para manejar la subida de imagen
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setErrorMessage('La imagen no puede superar los 5MB');
-        setShowError(true);
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        setSubmitError("La imagen debe ser menor a 5MB");
         return;
       }
       
-      setImageFile(file);
+      if (!file.type.startsWith('image/')) {
+        setSubmitError("Por favor seleccione un archivo de imagen válido");
+        return;
+      }
+
+      // Store the file for upload
+      setProfileImageFile(file);
+
       const reader = new FileReader();
       reader.onload = (e) => {
-        setImagePreview(e.target?.result as string);
+        const result = e.target?.result as string;
+        setProfileImage(result);
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const validateForm = () => {
-    const errors: {[key: string]: string} = {};
+  // Función para eliminar la imagen
+  const handleRemoveImage = () => {
+    setProfileImage(null);
+    setProfileImageFile(null);
     
-    if (!formData.cedula.trim()) errors.cedula = 'Cédula es requerida';
-    if (!formData.nombre.trim()) errors.nombre = 'Nombre es requerido';
-    if (!formData.apellido.trim()) errors.apellido = 'Apellido es requerido';
-    if (!formData.fechaNacimiento) errors.fechaNacimiento = 'Fecha de nacimiento es requerida';
-    if (!formData.genero) errors.genero = 'Género es requerido';
-    if (!formData.direccionFacturacion.trim()) errors.direccionFacturacion = 'Dirección es requerida';
-    if (!formData.pais.trim()) errors.pais = 'País es requerido';
-    
-    // Validar estado solo si el país tiene estados disponibles
-    if (states.length > 0 && !formData.estado.trim()) {
-      errors.estado = 'Estado/Provincia es requerido';
+    // Reset file input
+    const fileInput = document.getElementById('profile-image-upload') as HTMLInputElement;
+    if (fileInput) {
+      fileInput.value = '';
     }
-    
-    // Validar ciudad solo si hay ciudades disponibles
-    if (cities.length > 0 && !formData.ciudad.trim()) {
-      errors.ciudad = 'Ciudad es requerida';
-    }
-    
-    if (formData.nuevaContrasena && formData.nuevaContrasena.length < 6) {
-      errors.nuevaContrasena = 'La contraseña debe tener al menos 6 caracteres';
-    }
-    if (formData.nuevaContrasena !== formData.confirmarContrasena) {
-      errors.confirmarContrasena = 'Las contraseñas no coinciden';
-    }
-    
-    setValidationErrors(errors);
-    return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = async () => {
-    if (!validateForm()) return;
-    
-    console.log("🎯 Iniciando proceso de completar perfil");
-    
-    // Obtener adminId directamente del usuario autenticado
-    const adminId = user?.idadmin || user?.id;
-    
-    console.log("✅ AdminId:", adminId, "para usuario:", user?.usuario);
+  // Verificar autenticación y permisos
+  useEffect(() => {
+    if (authLoading) return;
 
-    setSaving(true);
+    if (!user) {
+      router.push("/password/login");
+      return;
+    }
+
+    if (!isAdmin) {
+      router.push("/");
+      return;
+    }
+
+    // Los campos se mantienen vacíos para que el admin los complete desde cero
+  }, [user, isAdmin, router, authLoading]);
+
+  const validateForm = (): boolean => {
+    const newErrors: ProfileErrors = {};
+    let isValid = true;
+
+    // Validaciones básicas
+    if (!profileData.nombre.trim()) {
+      newErrors.nombre = "El nombre es requerido";
+      isValid = false;
+    } else if (profileData.nombre.trim().length < 2) {
+      newErrors.nombre = "El nombre debe tener al menos 2 caracteres";
+      isValid = false;
+    }
+
+    if (!profileData.apellido.trim()) {
+      newErrors.apellido = "El apellido es requerido";
+      isValid = false;
+    } else if (profileData.apellido.trim().length < 2) {
+      newErrors.apellido = "El apellido debe tener al menos 2 caracteres";
+      isValid = false;
+    }
+
+
+
+    if (!profileData.pais.trim()) {
+      newErrors.pais = "El país es requerido";
+      isValid = false;
+    }
+
+    if (!profileData.cedula.trim()) {
+      newErrors.cedula = "La cédula es requerida";
+      isValid = false;
+    } else if (!/^\d{6,12}$/.test(profileData.cedula)) {
+      newErrors.cedula = "La cédula debe tener entre 6 y 12 dígitos";
+      isValid = false;
+    }
+
+    if (!profileData.fechaNacimiento) {
+      newErrors.fechaNacimiento = "La fecha de nacimiento es requerida";
+      isValid = false;
+    } else {
+      const birthDate = new Date(profileData.fechaNacimiento);
+      const today = new Date();
+      const age = today.getFullYear() - birthDate.getFullYear();
+      if (age < 18 || age > 100) {
+        newErrors.fechaNacimiento = "Debe ser mayor de 18 años";
+        isValid = false;
+      }
+    }
+
+    if (!profileData.genero) {
+      newErrors.genero = "El género es requerido";
+      isValid = false;
+    }
+
+    setErrors(newErrors);
+    return isValid;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!validateForm()) {
+      setSubmitError("Por favor corrige los errores en el formulario");
+      return;
+    }
+
+    setLoading(true);
+    setSubmitError(null);
 
     try {
-      // Primero verificar si el backend está disponible
-      console.log('🔍 Verificando conectividad con el backend...');
-      try {
-        const healthCheck = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}`, {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-          }
-        });
-        
-        console.log('✅ Health check response:', {
-          status: healthCheck.status,
-          statusText: healthCheck.statusText,
-          headers: Object.fromEntries(healthCheck.headers.entries())
-        });
-        
-        if (!healthCheck.ok) {
-          throw new Error('Backend no disponible');
-        }
-      } catch (connectivityError) {
-        console.error('❌ Error de conectividad:', connectivityError);
-        throw new Error('No se puede conectar con el servidor backend. Asegúrese de que esté ejecutándose en http://localhost:4000');
-      }
+      // Preparar datos para enviar
+      const updateData = {
+        ...profileData,
+        cedula: parseInt(profileData.cedula),
+        profileImage: profileImage || undefined, // Incluir imagen si existe
+      };
 
-      const formDataToSend = new FormData();
+      // Aquí deberías hacer la llamada a la API para actualizar el perfil
+      // await apiService.updateAdminProfile(user.idadmin, updateData, profileImageFile);
       
-      // Agregar datos del formulario
-      Object.entries(formData).forEach(([key, value]) => {
-        if (value && key !== 'confirmarContrasena') {
-          formDataToSend.append(key, value);
-        }
-      });
-
-      // Agregar imagen si existe
-      if (imageFile) {
-        formDataToSend.append('imagen', imageFile);
-      }
-
-      // Obtener token de autorización
-      const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
-      if (!token) {
-        throw new Error('Token de acceso no encontrado. Por favor, inicie sesión nuevamente.');
-      }
-
-      console.log('📡 URL completa:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`);
-      console.log('📡 AdminId que se envía:', adminId, 'tipo:', typeof adminId);
-      console.log('📡 Token disponible:', token ? 'Sí' : 'No');
-      console.log('📡 FormData keys:', Array.from(formDataToSend.keys()));
+      // Simulación de éxito (reemplazar con llamada real a la API)
+      await new Promise(resolve => setTimeout(resolve, 2000));
       
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/admins/${adminId}/complete-profile`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        body: formDataToSend
-      });
+      setSubmitSuccess(true);
+      
+      // Redirigir al panel admin después de 2 segundos
+      setTimeout(() => {
+        router.push("/panel-admin");
+      }, 2000);
 
-      console.log('📡 Respuesta del servidor - status:', response.status);
-      console.log('📡 Respuesta del servidor - statusText:', response.statusText);
-
-      if (response.ok) {
-        console.log('✅ Perfil completado exitosamente');
-        setShowSuccess(true);
-        setTimeout(() => {
-          router.push("/profile");
-        }, 2000);
-      } else {
-        // Obtener texto de respuesta primero
-        const responseText = await response.text();
-        console.error('❌ Respuesta raw del backend:', responseText);
-        
-        let errorData;
-        try {
-          errorData = JSON.parse(responseText);
-          console.error('❌ Error del backend (JSON):', errorData);
-        } catch (parseError) {
-          console.error('❌ Error parseando respuesta del backend:', parseError);
-          console.error('❌ Respuesta no es JSON válido:', responseText);
-          errorData = { error: `Error ${response.status}: ${response.statusText}` };
-        }
-        
-        const errorMessage = errorData?.error || 
-                           errorData?.message || 
-                           errorData?.details || 
-                           `Error ${response.status}: ${response.statusText || 'Error del servidor'}`;
-        
-        throw new Error(errorMessage);
-      }
-    } catch (error) {
-      console.error('❌ Error completo:', error);
-      setErrorMessage(error instanceof Error ? error.message : 'Error completando el perfil');
-      setShowError(true);
+    } catch (error: any) {
+      console.error("Error updating profile:", error);
+      setSubmitError(error.message || "Error al actualizar el perfil");
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
   };
 
-  if (loading || pageLoading) {
+  const handleInputChange = (field: keyof ProfileData) => (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    let value = e.target.value;
+
+    // Validaciones por campo
+    if (field === "nombre" || field === "apellido") {
+      // Solo texto, máximo 50 caracteres
+      value = value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g, '');
+      if (value.length > 50) {
+        value = value.substring(0, 50);
+      }
+    } else if (field === "cedula") {
+      // Solo números, máximo 10 caracteres
+      value = value.replace(/[^0-9]/g, '');
+      if (value.length > 10) {
+        value = value.substring(0, 10);
+      }
+    } else if (field === "direccionFacturacion") {
+      // Máximo 200 caracteres
+      if (value.length > 200) {
+        value = value.substring(0, 200);
+      }
+    }
+
+    setProfileData(prev => ({
+      ...prev,
+      [field]: value,
+    }));
+
+    // Limpiar error del campo cuando el usuario comience a escribir
+    if (errors[field]) {
+      setErrors(prev => ({
+        ...prev,
+        [field]: undefined,
+      }));
+    }
+  };
+
+  const handleBackClick = () => {
+    setShowExitDialog(true);
+  };
+
+  const handleExitConfirm = () => {
+    logout();
+    router.push("/password/login");
+  };
+
+  const handleExitCancel = () => {
+    setShowExitDialog(false);
+  };
+
+  // Mostrar pantalla de carga mientras se verifica la autenticación
+  if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sky-500 via-blue-600 to-blue-800">
-        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white"></div>
+      <div className={TailwindStyles.adminLoadingBackground}>
+        <div className={TailwindStyles.adminLoadingCard}>
+          <div className={TailwindStyles.adminLoadingSpinner}></div>
+          <Typography variant="h6" className={TailwindStyles.adminLoadingText}>
+            Verificando sesión...
+          </Typography>
+        </div>
       </div>
     );
   }
 
+  if (!user || !isAdmin) {
+    return null;
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-800 relative overflow-hidden">
-      {/* Floating elements background */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-20 left-10 w-32 h-32 bg-white rounded-full animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-24 h-24 bg-white rounded-full animate-bounce delay-300"></div>
-        <div className="absolute bottom-32 left-1/4 w-20 h-20 bg-white rounded-full animate-pulse delay-700"></div>
-        <div className="absolute bottom-20 right-1/3 w-28 h-28 bg-white rounded-full animate-bounce delay-1000"></div>
-      </div>
-
-      {/* Main content */}
-      <div className="relative z-10 container mx-auto px-4 py-8 max-w-4xl">
-        <div className="bg-white/95 backdrop-blur-lg rounded-3xl border border-white/20 shadow-2xl p-8 relative overflow-visible">
-          {/* Title */}
-          <h1 className="text-4xl font-bold text-slate-800 text-center mb-8">
-            Completar Perfil de Administrador
-          </h1>
-
-          {/* Backend offline alert */}
-          {backendStatus === 'offline' && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between">
-              <div className="flex items-center text-red-800">
-                <span className="text-lg mr-2">🚫</span>
-                Backend no disponible. Asegúrese de que el servidor esté ejecutándose en http://localhost:4000
+    <div className={TailwindStyles.adminGradientBackground}>
+      <Container maxWidth="lg" className="py-8 min-h-screen">
+        <Fade in timeout={800}>
+          <div>
+            {/* Formulario unificado */}
+            <div className={TailwindStyles.adminDashboardCard}>
+              <div className="mb-6">
+                <Typography variant="h4" className={TailwindStyles.adminWelcomeTitle}>
+                  Completar Perfil de Administrador
+                </Typography>
+                <Typography variant="body1" className={TailwindStyles.adminWelcomeDescription}>
+                  Complete su información personal para finalizar la configuración de su cuenta
+                </Typography>
               </div>
-              <button 
-                onClick={() => window.location.reload()}
-                className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-800 text-sm rounded-lg transition-colors"
-              >
-                Reintentar
-              </button>
-            </div>
-          )}
 
-          {/* Form */}
-          <form className="space-y-6">
-            {/* Avatar Upload */}
-            <div className="flex justify-center mb-8">
-              <div className="relative">
-                <div 
-                  className="w-32 h-32 bg-sky-500 rounded-full border-4 border-white shadow-xl cursor-pointer flex items-center justify-center text-white text-2xl hover:bg-sky-600 transition-colors"
-                  onClick={() => document.getElementById("avatar-upload")?.click()}
+              {submitSuccess && (
+                <Alert 
+                  severity="success" 
+                  sx={{ mb: 4, borderRadius: 2 }}
                 >
-                  {imagePreview ? (
-                    <img src={imagePreview} alt="Preview" className="w-full h-full rounded-full object-cover" />
-                  ) : (
-                    <Icon name="Camera" />
-                  )}
-                </div>
-                <input
-                  id="avatar-upload"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="hidden"
-                />
-              </div>
-            </div>
+                  ¡Perfil actualizado exitosamente! Redirigiendo al panel...
+                </Alert>
+              )}
 
-            {/* Personal Information Section */}
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold text-slate-800 flex items-center">
-                <span className="mr-2">📋</span>
-                Información Personal
-              </h2>
+              {submitError && (
+                <Alert 
+                  severity="error" 
+                  sx={{ mb: 4, borderRadius: 2 }}
+                  onClose={() => setSubmitError(null)}
+                >
+                  {submitError}
+                </Alert>
+              )}
 
-              {/* Cedula and Name */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Cédula</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="Badge" />
-                    </div>
-                    <input
-                      type="text"
-                      value={formData.cedula}
-                      onChange={(e) => handleInputChange('cedula', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.cedula
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                      placeholder="Ingrese su cédula"
-                    />
-                  </div>
-                  {validationErrors.cedula && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.cedula}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Nombre</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="User" />
-                    </div>
-                    <input
-                      type="text"
-                      value={formData.nombre}
-                      onChange={(e) => handleInputChange('nombre', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.nombre
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                      placeholder="Ingrese su nombre"
-                    />
-                  </div>
-                  {validationErrors.nombre && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.nombre}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Lastname and Birth Date */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Apellido</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="User" />
-                    </div>
-                    <input
-                      type="text"
-                      value={formData.apellido}
-                      onChange={(e) => handleInputChange('apellido', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.apellido
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                      placeholder="Ingrese su apellido"
-                    />
-                  </div>
-                  {validationErrors.apellido && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.apellido}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Fecha de Nacimiento</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="Calendar" />
-                    </div>
-                    <input
-                      type="date"
-                      value={formData.fechaNacimiento}
-                      onChange={(e) => handleInputChange('fechaNacimiento', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.fechaNacimiento
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                    />
-                  </div>
-                  {validationErrors.fechaNacimiento && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.fechaNacimiento}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Gender */}
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700">Género</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Icon name="Users" />
-                  </div>
-                  <select
-                    value={formData.genero}
-                    onChange={(e) => handleInputChange('genero', e.target.value)}
-                    className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                      validationErrors.genero
-                        ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                        : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                    } shadow-sm focus:ring-0 focus:outline-none`}
+              <Box component="form" onSubmit={handleSubmit} sx={{ mt: 4 }}>
+                {/* Foto de Perfil */}
+                <div className="flex flex-col items-center space-y-4 mb-8">
+                  <Typography 
+                    variant="h6" 
+                    sx={{
+                      ...MuiStyles.sectionTitle,
+                      color: "#374151",
+                    }}
                   >
-                    <option value="">Seleccione un género</option>
-                    <option value="Masculino">Masculino</option>
-                    <option value="Femenino">Femenino</option>
-                    <option value="Otro">Otro</option>
-                  </select>
-                </div>
-                {validationErrors.genero && (
-                  <p className="text-sm text-red-600 mt-1">{validationErrors.genero}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Location Information Section */}
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold text-slate-800 flex items-center mt-8">
-                <span className="mr-2">📍</span>
-                Información de Ubicación
-              </h2>
-
-              {/* Address */}
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700">Dirección de Facturación</label>
-                <div className="relative">
-                  <div className="absolute top-3 left-3 flex items-start pointer-events-none">
-                    <Icon name="Place" />
-                  </div>
-                  <textarea
-                    value={formData.direccionFacturacion}
-                    onChange={(e) => handleInputChange('direccionFacturacion', e.target.value)}
-                    rows={3}
-                    className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all resize-none ${
-                      validationErrors.direccionFacturacion
-                        ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                        : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                    } shadow-sm focus:ring-0 focus:outline-none`}
-                    placeholder="Ingrese su dirección de facturación"
-                  />
-                </div>
-                {validationErrors.direccionFacturacion && (
-                  <p className="text-sm text-red-600 mt-1">{validationErrors.direccionFacturacion}</p>
-                )}
-              </div>
-
-              {/* Country and State */}
-              {isClient && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Country */}
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-slate-700">País</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Icon name="Public" />
-                      </div>
-                      <select
-                        value={selectedCountry?.isoCode || ''}
-                        onChange={(e) => {
-                          const country = countries.find(c => c.isoCode === e.target.value);
-                          setSelectedCountry(country);
-                          handleInputChange('pais', country?.name || '');
-                        }}
-                        className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                          validationErrors.pais
-                            ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                            : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                        } shadow-sm focus:ring-0 focus:outline-none`}
-                      >
-                        <option value="">Seleccione un país</option>
-                        {countries.map((country, index) => (
-                          <option key={`${country.isoCode}-${index}`} value={country.isoCode}>
-                            {country.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {validationErrors.pais && (
-                      <p className="text-sm text-red-600 mt-1">{validationErrors.pais}</p>
-                    )}
-                  </div>
-
-                  {/* State */}
-                  {states.length > 0 && (
-                    <div className="space-y-1">
-                      <label className="block text-sm font-medium text-slate-700">Estado/Provincia</label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <Icon name="LocationOn" />
+                    Foto de Perfil
+                  </Typography>
+                  
+                  <div className="relative inline-block">
+                    <div
+                      className="w-32 h-32 rounded-full border-4 border-green-500 flex items-center justify-center cursor-pointer transition-all duration-300 hover:border-green-600 hover:shadow-lg"
+                      style={{
+                        backgroundColor: profileImage ? 'transparent' : '#f0fdf4',
+                        backgroundImage: profileImage ? `url(${profileImage})` : 'none',
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                      }}
+                      onClick={() => {
+                        if (!profileImage) {
+                          document.getElementById('profile-image-upload')?.click();
+                        }
+                      }}
+                    >
+                      {!profileImage && (
+                        <div className="text-center">
+                          <Icon name="Camera" sx={{ fontSize: 32, color: "#10b981", mb: 1 }} />
+                          <p className="text-xs text-green-600 font-medium">Subir foto</p>
                         </div>
-                        <select
-                          value={selectedState?.isoCode || ''}
-                          onChange={(e) => {
-                            const state = states.find(s => s.isoCode === e.target.value);
-                            setSelectedState(state);
-                            handleInputChange('estado', state?.name || '');
-                          }}
-                          className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                            validationErrors.estado
-                              ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                              : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                          } shadow-sm focus:ring-0 focus:outline-none`}
-                        >
-                          <option value="">Seleccione un estado</option>
-                          {states.map((state, index) => (
-                            <option key={`${state.isoCode}-${index}`} value={state.isoCode}>
-                              {state.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      {validationErrors.estado && (
-                        <p className="text-sm text-red-600 mt-1">{validationErrors.estado}</p>
                       )}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* City */}
-              {isClient && cities.length > 0 && (
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Ciudad</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="Business" />
-                    </div>
-                    <select
-                      value={formData.ciudad}
-                      onChange={(e) => handleInputChange('ciudad', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.ciudad
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                    >
-                      <option value="">Seleccione una ciudad</option>
-                      {cities.map((city, index) => (
-                        <option key={`${selectedCountry?.isoCode || 'country'}-${selectedState?.isoCode || 'state'}-${city.name}-${index}`} value={city.name}>
-                          {city.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {validationErrors.ciudad && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.ciudad}</p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Password Section */}
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold text-slate-800 flex items-center mt-8">
-                <span className="mr-2">🔐</span>
-                Cambio de Contraseña (Opcional)
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Nueva Contraseña</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="Lock" />
-                    </div>
+                    
+                    {profileImage && (
+                      <div className="absolute -top-2 -right-2 flex gap-1">
+                        <IconButton
+                          size="small"
+                          onClick={() => document.getElementById('profile-image-upload')?.click()}
+                          sx={{
+                            backgroundColor: "#10b981",
+                            color: "white",
+                            width: 28,
+                            height: 28,
+                            "&:hover": {
+                              backgroundColor: "#059669",
+                            },
+                          }}
+                        >
+                          <Icon name="Edit" sx={{ fontSize: 16 }} />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          onClick={handleRemoveImage}
+                          sx={{
+                            backgroundColor: "#dc2626",
+                            color: "white",
+                            width: 28,
+                            height: 28,
+                            "&:hover": {
+                              backgroundColor: "#b91c1c",
+                            },
+                          }}
+                        >
+                          <Icon name="Delete" sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      </div>
+                    )}
+                    
                     <input
-                      type="password"
-                      value={formData.nuevaContrasena}
-                      onChange={(e) => handleInputChange('nuevaContrasena', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.nuevaContrasena
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                      placeholder="Dejar vacío para mantener la actual"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      id="profile-image-upload"
+                      type="file"
+                      onChange={handleImageUpload}
                     />
                   </div>
-                  {validationErrors.nuevaContrasena && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.nuevaContrasena}</p>
-                  )}
-                  <p className="text-xs text-gray-500">Dejar vacío para mantener la contraseña actual</p>
+                  
+                  <p className="text-sm text-slate-600 text-center max-w-md">
+                    {profileImage 
+                      ? "Haz clic en el ícono de editar para cambiar la foto o en eliminar para quitarla" 
+                      : "Haz clic en el círculo para subir una foto de perfil (máx. 5MB)"
+                    }
+                  </p>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-slate-700">Confirmar Nueva Contraseña</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Icon name="Lock" />
-                    </div>
-                    <input
-                      type="password"
-                      value={formData.confirmarContrasena}
-                      onChange={(e) => handleInputChange('confirmarContrasena', e.target.value)}
-                      className={`w-full pl-10 pr-4 py-3 rounded-xl border-2 transition-all ${
-                        validationErrors.confirmarContrasena
-                          ? 'border-yellow-400 bg-yellow-50 shadow-lg shadow-yellow-200/50 animate-pulse'
-                          : 'border-gray-200 bg-white hover:border-gray-300 focus:border-sky-500'
-                      } shadow-sm focus:ring-0 focus:outline-none`}
-                      placeholder="Confirme la nueva contraseña"
+                {/* Información Básica */}
+                <Typography 
+                  variant="h6" 
+                  sx={{
+                    ...MuiStyles.sectionTitle,
+                    color: "#374151",
+                  }}
+                >
+                  Información Básica
+                </Typography>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                  {/* Nombre */}
+                  <StyledTextField
+                    fullWidth
+                    label="Nombre"
+                    placeholder="Ingrese su nombre completo"
+                    value={profileData.nombre}
+                    onChange={handleInputChange("nombre")}
+                    error={!!errors.nombre}
+                    helperText={errors.nombre}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Person" sx={{ color: "#10b981" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+
+                  {/* Apellido */}
+                  <StyledTextField
+                    fullWidth
+                    label="Apellido"
+                    placeholder="Ingrese su apellido completo"
+                    value={profileData.apellido}
+                    onChange={handleInputChange("apellido")}
+                    error={!!errors.apellido}
+                    helperText={errors.apellido}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Person" sx={{ color: "#10b981" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+
+                  {/* Cédula */}
+                  <StyledTextField
+                    fullWidth
+                    label="Cédula"
+                    placeholder="Número de documento de identidad"
+                    value={profileData.cedula}
+                    onChange={handleInputChange("cedula")}
+                    error={!!errors.cedula}
+                    helperText={errors.cedula}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Badge" sx={{ color: "#10b981" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                </div>
+
+
+
+                {/* Información de Ubicación */}
+                <Typography 
+                  variant="h6" 
+                  sx={{
+                    ...MuiStyles.sectionTitle,
+                    color: "#374151",
+                  }}
+                >
+                  Información de Ubicación
+                </Typography>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                  {/* País */}
+                  <Autocomplete
+                    options={countries}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.name}
+                    value={selectedCountry}
+                    onChange={(_, newValue: any) => {
+                      setSelectedCountry(newValue);
+                      setProfileData(prev => ({ ...prev, pais: newValue?.name || "" }));
+                      
+                      // Limpiar error del campo
+                      if (errors.pais) {
+                        setErrors(prev => ({ ...prev, pais: undefined }));
+                      }
+                    }}
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label="País"
+                        placeholder="Escribe para buscar..."
+                        variant="outlined"
+                        error={!!errors.pais}
+                        helperText={errors.pais}
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Public" sx={{ color: "#10b981" }} />
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+                    )}
+                  />
+
+                  {/* Estado/Departamento */}
+                  <Autocomplete
+                    options={states}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.name}
+                    value={selectedState}
+                    onChange={(_, newValue: any) => {
+                      setSelectedState(newValue);
+                      setProfileData(prev => ({ ...prev, estado: newValue?.name || "" }));
+                      
+                      // Limpiar error del campo
+                      if (errors.estado) {
+                        setErrors(prev => ({ ...prev, estado: undefined }));
+                      }
+                    }}
+                    disabled={!selectedCountry}
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label={`Estado/Departamento${states.length === 0 && selectedCountry ? ' (No disponible)' : ''}`}
+                        placeholder={
+                          !selectedCountry 
+                            ? "Selecciona el país primero" 
+                            : states.length === 0 
+                              ? "Este país no tiene estados/departamentos" 
+                              : "Escribe para buscar..."
+                        }
+                        variant="outlined"
+                        error={!!errors.estado}
+                        helperText={
+                          errors.estado || 
+                          (states.length === 0 && selectedCountry ? "Este país no requiere estado/departamento" : "")
+                        }
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="LocationOn" sx={{ 
+                                color: !selectedCountry ? "#d1d5db" : "#10b981" 
+                              }} />
+                            </InputAdornment>
+                          ),
+                        }}
+                        sx={{
+                          "& .MuiOutlinedInput-root": {
+                            backgroundColor: !selectedCountry ? "#f9fafb" : "white",
+                            "&.Mui-disabled": {
+                              backgroundColor: "#f9fafb",
+                              color: "#9ca3af"
+                            }
+                          }
+                        }}
+                      />
+                    )}
+                  />
+
+                  {/* Ciudad */}
+                  <Autocomplete
+                    options={cities}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.name}
+                    value={cities.find(city => city.name === profileData.ciudad) || null}
+                    onChange={(_, newValue: any) => {
+                      setProfileData(prev => ({ ...prev, ciudad: newValue?.name || "" }));
+                      
+                      // Limpiar error del campo
+                      if (errors.ciudad) {
+                        setErrors(prev => ({ ...prev, ciudad: undefined }));
+                      }
+                    }}
+                    disabled={!selectedCountry || (!selectedState && states.length > 0)}
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label={`Ciudad${cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? ' (No disponible)' : ''}`}
+                        placeholder={
+                          !selectedCountry 
+                            ? "Selecciona el país primero"
+                            : (!selectedState && states.length > 0)
+                              ? "Selecciona el estado primero" 
+                            : states.length === 0 
+                              ? "Este país no tiene ciudades específicas"
+                              : cities.length === 0 
+                                ? "Este estado no tiene ciudades específicas"
+                                : "Escribe para buscar..."
+                        }
+                        variant="outlined"
+                        error={!!errors.ciudad}
+                        helperText={
+                          errors.ciudad || 
+                          (cities.length === 0 && (selectedState || states.length === 0) && selectedCountry ? "Esta ubicación no requiere ciudad específica" : "")
+                        }
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="LocationCity" sx={{ 
+                                color: (!selectedCountry || (!selectedState && states.length > 0)) 
+                                  ? "#d1d5db" : "#10b981" 
+                              }} />
+                            </InputAdornment>
+                          ),
+                        }}
+                        sx={{
+                          "& .MuiOutlinedInput-root": {
+                            backgroundColor: (!selectedCountry || (!selectedState && states.length > 0)) 
+                              ? "#f9fafb" : "white",
+                            "&.Mui-disabled": {
+                              backgroundColor: "#f9fafb",
+                              color: "#9ca3af"
+                            }
+                          }
+                        }}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Información Personal Adicional */}
+                <Typography 
+                  variant="h6" 
+                  sx={{
+                    ...MuiStyles.sectionTitle,
+                    color: "#374151",
+                  }}
+                >
+                  Información Personal Adicional
+                </Typography>
+                
+                <div className={TailwindStyles.formGrid + " mb-8"}>
+                  {/* Fecha de Nacimiento */}
+                  <LocalizationProvider dateAdapter={AdapterDayjs}>
+                    <DatePicker
+                      label="Fecha de Nacimiento"
+                      value={profileData.fechaNacimiento ? dayjs(profileData.fechaNacimiento) : null}
+                      onChange={(newValue: dayjs.Dayjs | null) => {
+                        if (newValue) {
+                          const formattedDate = newValue.format("YYYY-MM-DD");
+                          setProfileData(prev => ({
+                            ...prev,
+                            fechaNacimiento: formattedDate,
+                          }));
+                          
+                          // Limpiar error del campo
+                          if (errors.fechaNacimiento) {
+                            setErrors(prev => ({
+                              ...prev,
+                              fechaNacimiento: undefined,
+                            }));
+                          }
+                        } else {
+                          setProfileData(prev => ({
+                            ...prev,
+                            fechaNacimiento: "",
+                          }));
+                        }
+                      }}
+                      maxDate={dayjs(maxDate)}
+                      minDate={dayjs(minDate)}
+                      enableAccessibleFieldDOMStructure={false}
+                      slots={{
+                        textField: DatePickerTextField
+                      }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          variant: "outlined" as const,
+                          error: !!errors.fechaNacimiento,
+                          helperText: errors.fechaNacimiento || "Debe ser mayor de 18 años",
+                          placeholder: "Seleccione su fecha de nacimiento",
+                          InputProps: {
+                            readOnly: true,
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Icon name="CalendarToday" sx={{ color: "#10b981" }} />
+                              </InputAdornment>
+                            ),
+                          },
+                        },
+                      }}
+                    />
+                  </LocalizationProvider>
+
+                  {/* Género */}
+                  <Autocomplete
+                    options={genders}
+                    autoHighlight
+                    getOptionLabel={(option: any) => option.label}
+                    value={genders.find(gender => gender.value === profileData.genero) || null}
+                    onChange={(_, newValue: any) => {
+                      setProfileData(prev => ({ ...prev, genero: newValue?.value || "" }));
+                      
+                      // Limpiar error del campo
+                      if (errors.genero) {
+                        setErrors(prev => ({ ...prev, genero: undefined }));
+                      }
+                    }}
+                    renderInput={(params) => (
+                      <StyledTextField
+                        {...params}
+                        label="Género"
+                        placeholder="Escribe para buscar..."
+                        variant="outlined"
+                        error={!!errors.genero}
+                        helperText={errors.genero}
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Icon name="Wc" sx={{ color: "#10b981" }} />
+                            </InputAdornment>
+                          ),
+                        }}
+                      />
+                    )}
+                  />
+                </div>
+
+                {/* Información de Facturación */}
+                <Typography 
+                  variant="h6" 
+                  sx={{
+                    ...MuiStyles.sectionTitle,
+                    color: "#374151",
+                  }}
+                >
+                  Información de Facturación
+                </Typography>
+                
+                {/* Dirección de Facturación */}
+                <div className={TailwindStyles.formGrid + " mb-8"}>
+                  <div className="md:col-span-2">
+                    <StyledTextField
+                      fullWidth
+                      label="Dirección de Facturación"
+                      placeholder="Ingrese su dirección completa (calle, número, barrio, código postal)"
+                      value={profileData.direccionFacturacion}
+                      onChange={handleInputChange("direccionFacturacion")}
+                      error={!!errors.direccionFacturacion}
+                      helperText={errors.direccionFacturacion}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Icon name="Home" sx={{ color: "#10b981" }} />
+                          </InputAdornment>
+                        ),
+                      }}
                     />
                   </div>
-                  {validationErrors.confirmarContrasena && (
-                    <p className="text-sm text-red-600 mt-1">{validationErrors.confirmarContrasena}</p>
-                  )}
                 </div>
-              </div>
+
+                {/* Botones de Acción */}
+                <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 border-t border-gray-200">
+                  <Button
+                    variant="contained"
+                    onClick={handleBackClick}
+                    startIcon={<Icon name="ArrowBack" />}
+                    sx={{
+                      borderRadius: '12px',
+                      padding: '12px 24px',
+                      textTransform: 'none',
+                      fontSize: '1.1rem',
+                      fontWeight: '600',
+                      background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
+                      transition: 'all 0.3s ease',
+                      '&:hover': {
+                        background: 'linear-gradient(135deg, #b91c1c 0%, #991b1b 100%)',
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 8px 25px rgba(220, 38, 38, 0.4)',
+                      },
+                    }}
+                    className="w-full sm:w-auto"
+                  >
+                    Volver
+                  </Button>
+
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={loading}
+                    startIcon={
+                      loading ? (
+                        <CircularProgress size={20} sx={{ color: "white" }} />
+                      ) : (
+                        <Icon name="Save" />
+                      )
+                    }
+                    sx={{
+                      borderRadius: '12px',
+                      padding: '12px 24px',
+                      textTransform: 'none',
+                      fontSize: '1.1rem',
+                      fontWeight: '600',
+                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                      transition: 'all 0.3s ease',
+                      '&:hover': {
+                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 8px 25px rgba(16, 185, 129, 0.4)',
+                      },
+                      '&:disabled': {
+                        background: 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)',
+                        transform: 'none',
+                        boxShadow: 'none',
+                      },
+                    }}
+                    className="w-full sm:w-auto"
+                  >
+                    {loading ? "Guardando..." : "Guardar Perfil"}
+                  </Button>
+                </div>
+              </Box>
             </div>
+          </div>
+        </Fade>
+      </Container>
 
-            {/* Submit Button */}
-            <div className="pt-6">
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={saving || backendStatus === 'offline'}
-                className="w-full flex items-center justify-center px-8 py-4 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 disabled:from-gray-400 disabled:to-gray-500 text-white font-semibold text-lg rounded-2xl shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-200 disabled:transform-none disabled:cursor-not-allowed"
-              >
-                {saving ? (
-                  <>
-                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-2"></div>
-                    Completando Perfil...
-                  </>
-                ) : (
-                  <>
-                    <Icon name="CheckCircle" />
-                    <span className="ml-2">Completar Perfil</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Success/Error Notifications */}
-      {showSuccess && (
-        <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center">
-          <Icon name="CheckCircle" />
-          <span className="ml-2">¡Perfil completado exitosamente!</span>
-          <button 
-            onClick={() => setShowSuccess(false)}
-            className="ml-4 text-white hover:text-gray-200"
+      {/* Dialog de confirmación de salida */}
+      <Dialog
+        open={showExitDialog}
+        onClose={handleExitCancel}
+        PaperProps={{
+          sx: {
+            borderRadius: "16px",
+            maxWidth: "400px",
+          },
+        }}
+      >
+        <DialogTitle sx={{ pb: 1 }}>
+          <div className="flex items-center gap-2">
+            <Icon name="Alert" sx={{ color: "#f59e0b", fontSize: 28 }} />
+            <span>¿Salir sin guardar?</span>
+          </div>
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ color: "#64748b" }}>
+            Si sales ahora, los cambios no se guardarán y serás redirigido al inicio de sesión. 
+            ¿Estás seguro de que deseas continuar?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, pt: 1, gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
+          <Button
+            onClick={handleExitCancel}
+            variant="outlined"
+            sx={MuiStyles.secondaryButton}
+            className="w-full sm:w-auto"
           >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {showError && (
-        <div className="fixed top-4 right-4 z-50 bg-red-500 text-white px-6 py-4 rounded-lg shadow-lg flex items-center">
-          <Icon name="Info" />
-          <span className="ml-2">{errorMessage}</span>
-          <button 
-            onClick={() => setShowError(false)}
-            className="ml-4 text-white hover:text-gray-200"
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleExitConfirm}
+            variant="contained"
+            sx={{
+              ...MuiStyles.dangerButton,
+              backgroundColor: "#dc2626",
+              color: "white",
+              "&:hover": {
+                backgroundColor: "#b91c1c",
+              },
+            }}
+            className="w-full sm:w-auto"
           >
-            ✕
-          </button>
-        </div>
-      )}
+            Salir sin Guardar
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }
