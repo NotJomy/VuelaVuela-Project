@@ -32,7 +32,7 @@ interface FlightForm {
   estado: "disponible" | "cancelado" | "realizado" | "completado";
   asientosTotales: number;
   asientosDisponibles: number;
-  aerolinea: string;
+  clase: "estandar" | "business";
 }
 
 // Componente personalizado para DatePicker que filtra props problemáticas
@@ -72,11 +72,11 @@ export default function CreateFlightPage() {
     fechaLlegada: "",
     horaLlegada: "",
     duracion: 0,
-    costo: 0,
+    costo: 0,  
     estado: "disponible",
     asientosTotales: 150,
     asientosDisponibles: 150,
-    aerolinea: "VuelaVuela Airlines",
+    clase: "estandar",
   });
 
   // Generar código de vuelo único verificando la base de datos
@@ -292,7 +292,7 @@ export default function CreateFlightPage() {
         estado: "disponible",
         asientosTotales: 150,
         asientosDisponibles: 150,
-        aerolinea: "VuelaVuela Airlines",
+        clase: "estandar",
       });
     } catch (error) {
       console.error("Error:", error);
@@ -742,6 +742,35 @@ export default function CreateFlightPage() {
                       },
                     }}
                   />
+
+                  {/* Clase de Vuelo */}
+                  <TextField
+                    select
+                    fullWidth
+                    label="Clase de Vuelo"
+                    value={formData.clase}
+                    onChange={handleInputChange('clase')}
+                    required
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                      },
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <Icon name="Class" sx={{ color: "#64748b" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                    helperText="Seleccione la clase del vuelo"
+                  >
+                    <MenuItem value="estandar">Estándar</MenuItem>
+                    <MenuItem value="business">Business</MenuItem>
+                  </TextField>
 
                   {/* Capacidad (Solo lectura) */}
                   <TextField

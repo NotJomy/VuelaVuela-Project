@@ -20,9 +20,9 @@ export const getVuelo = async (req, res) => {
 };
 
 export const addVuelo = async (req, res) => {
-  const { codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea } = req.body;
+  const { codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, clase } = req.body;
   try {
-    const nuevo = await VueloModel.createVuelo(codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, aerolinea);
+    const nuevo = await VueloModel.createVuelo(codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, clase);
     res.status(201).json(nuevo);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -30,9 +30,9 @@ export const addVuelo = async (req, res) => {
 };
 
 export const editVuelo = async (req, res) => {
-  const { origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, aerolinea } = req.body;
+  const { origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, clase } = req.body;
   try {
-    const actualizado = await VueloModel.updateVuelo(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, aerolinea);
+    const actualizado = await VueloModel.updateVuelo(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, clase);
     if (!actualizado) return res.status(404).json({ message: "Vuelo no encontrado" });
     res.json(actualizado);
   } catch (error) {
@@ -105,7 +105,6 @@ export const searchVuelos = async (req, res) => {
       },
       outboundFlights: outboundFlights.map(flight => ({
         id: flight.idvuelo.toString(),
-        airline: flight.aerolinea,
         flightNumber: flight.codigovuelo,
         origin: flight.origen,
         destination: flight.destino,
@@ -114,14 +113,14 @@ export const searchVuelos = async (req, res) => {
         duration: flight.duracion,
         price: parseFloat(flight.costo),
         availableSeats: flight.asientosdisponibles,
-        class: flight.tipo,
+        class: flight.clase,
+        flightClass: flight.clase, // Para mayor claridad
         departureDate: flight.fechasalida,
         arrivalDate: flight.fechallegada,
         costo: parseFloat(flight.costo) // Para compatibilidad con frontend
       })),
       returnFlights: returnFlights.map(flight => ({
         id: flight.idvuelo.toString(),
-        airline: flight.aerolinea,
         flightNumber: flight.codigovuelo,
         origin: flight.origen,
         destination: flight.destino,
@@ -130,7 +129,8 @@ export const searchVuelos = async (req, res) => {
         duration: flight.duracion,
         price: parseFloat(flight.costo),
         availableSeats: flight.asientosdisponibles,
-        class: flight.tipo,
+        class: flight.clase,
+        flightClass: flight.clase, // Para mayor claridad
         departureDate: flight.fechasalida,
         arrivalDate: flight.fechallegada,
         costo: parseFloat(flight.costo) // Para compatibilidad con frontend

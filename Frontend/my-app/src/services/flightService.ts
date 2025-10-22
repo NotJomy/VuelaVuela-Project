@@ -17,7 +17,7 @@ export interface Flight {
   estado: 'disponible' | 'cancelado' | 'realizado' | 'completado';
   asientosTotales: number;
   asientosDisponibles: number;
-  aerolinea: string;
+  clase: 'estandar' | 'business';
   created_at?: string;
 }
 
@@ -47,7 +47,7 @@ class FlightService {
       estado: rawFlight.estado,
       asientosTotales: rawFlight.asientostotales,
       asientosDisponibles: rawFlight.asientosdisponibles,
-      aerolinea: rawFlight.aerolinea,
+      clase: rawFlight.clase || 'estandar',
       created_at: rawFlight.created_at
     };
   }
@@ -69,7 +69,7 @@ class FlightService {
     if (flight.estado !== undefined) apiData.estado = flight.estado;
     if (flight.asientosTotales !== undefined) apiData.asientosTotales = flight.asientosTotales;
     if (flight.asientosDisponibles !== undefined) apiData.asientosDisponibles = flight.asientosDisponibles;
-    if (flight.aerolinea !== undefined) apiData.aerolinea = flight.aerolinea;
+    if (flight.clase !== undefined) apiData.clase = flight.clase;
     
     return apiData;
   }
@@ -240,8 +240,8 @@ class FlightService {
       errors.push('Asientos disponibles no puede ser mayor a asientos totales');
     }
 
-    if (!flightData.aerolinea?.trim()) {
-      errors.push('Aerolínea es requerida');
+    if (!flightData.clase?.trim()) {
+      errors.push('Clase es requerida');
     }
 
     // Validar fechas

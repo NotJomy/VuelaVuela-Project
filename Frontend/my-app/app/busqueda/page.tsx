@@ -140,9 +140,8 @@ interface FlightDetails {
   horallegada: string;
   duracion: string;
   costo: number;
-  aerolinea: string;
+  clase: string;
   availableSeats: number;
-  class: string;
 }
 
 interface SearchData {
@@ -499,7 +498,7 @@ function BusquedaContent() {
         duracion: outboundFlight.duracion,
         costo: outboundFlight.costo,
         tipo: outboundFlight.tipo || 'Económica',
-        aerolinea: outboundFlight.aerolinea,
+        clase: outboundFlight.clase || outboundFlight.flightClass || 'estandar',
         image: cartService.getDestinationImage(outboundFlight.destino)
       };
 
@@ -520,7 +519,7 @@ function BusquedaContent() {
           duracion: returnFlight.duracion,
           costo: returnFlight.costo,
           tipo: returnFlight.tipo || 'Económica',
-          aerolinea: returnFlight.aerolinea,
+          clase: returnFlight.clase || returnFlight.flightClass || 'estandar',
           image: cartService.getDestinationImage(returnFlight.destino)
         };
 
@@ -826,7 +825,7 @@ function BusquedaContent() {
                         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                           <Chip 
                             icon={<Icon name="FlightTakeoff" />}
-                            label={`${outboundFlight.flightNumber || outboundFlight.codigovuelo} - ${outboundFlight.airline || outboundFlight.aerolinea}`}
+                            label={`${outboundFlight.flightNumber || outboundFlight.codigovuelo} - ${(outboundFlight.clase || outboundFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}`}
                             variant="outlined"
                             size="small"
                           />
@@ -863,9 +862,9 @@ function BusquedaContent() {
                               </Typography>
                             </Box>
                             <Box>
-                              <Typography variant="caption" color="textSecondary">Aerolínea</Typography>
+                              <Typography variant="caption" color="textSecondary">Clase</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.airline || outboundFlight.aerolinea}
+                                {(outboundFlight.clase || outboundFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}
                               </Typography>
                             </Box>
                             <Box>
@@ -981,7 +980,7 @@ function BusquedaContent() {
                                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                                   <Chip 
                                     icon={<Icon name="FlightLand" />}
-                                    label={`${returnFlight.flightNumber || returnFlight.codigovuelo} - ${returnFlight.airline || returnFlight.aerolinea}`}
+                                    label={`${returnFlight.flightNumber || returnFlight.codigovuelo} - ${(returnFlight.clase || returnFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}`}
                                     size="small"
                                     variant="outlined"
                                   />
@@ -1016,9 +1015,9 @@ function BusquedaContent() {
                                       </Typography>
                                     </Box>
                                     <Box>
-                                      <Typography variant="caption" color="textSecondary">Aerolínea</Typography>
+                                      <Typography variant="caption" color="textSecondary">Clase</Typography>
                                       <Typography variant="body2" sx={{ fontWeight: "600", fontSize: "0.8rem" }}>
-                                        {returnFlight.airline || returnFlight.aerolinea}
+                                        {(returnFlight.clase || returnFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}
                                       </Typography>
                                     </Box>
                                     <Box>
@@ -1028,9 +1027,9 @@ function BusquedaContent() {
                                       </Typography>
                                     </Box>
                                     <Box>
-                                      <Typography variant="caption" color="textSecondary">Clase</Typography>
+                                      <Typography variant="caption" color="textSecondary">Tipo</Typography>
                                       <Typography variant="body2" sx={{ fontWeight: "600", fontSize: "0.8rem" }}>
-                                        {returnFlight.class || returnFlight.tipo}
+                                        {returnFlight.tipo === 'nacional' ? 'Nacional' : 'Internacional'}
                                       </Typography>
                                     </Box>
                                   </Box>

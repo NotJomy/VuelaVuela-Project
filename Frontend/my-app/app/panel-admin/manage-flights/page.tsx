@@ -351,9 +351,16 @@ export default function ManageFlightsPage() {
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <Icon name="Business" sx={{ fontSize: 18, color: "#059669" }} />
-                          <span className="font-semibold">Aerolínea:</span>
-                          <span>{selectedFlight.aerolinea}</span>
+                          <Icon name="Badge" sx={{ fontSize: 18, color: "#059669" }} />
+                          <span className="font-semibold">Clase:</span>
+                          <Chip 
+                            label={selectedFlight.clase === "estandar" ? "Estándar" : "Business"}
+                            size="small"
+                            sx={{ 
+                              backgroundColor: selectedFlight.clase === "estandar" ? "#f3f4f6" : "#fef3c7",
+                              color: selectedFlight.clase === "estandar" ? "#374151" : "#92400e"
+                            }}
+                          />
                         </div>
                       </div>
                     </div>

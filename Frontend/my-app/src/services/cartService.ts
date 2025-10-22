@@ -16,7 +16,7 @@ export interface CartItem {
   duracion?: string;
   costo?: number;
   tipo?: string;
-  aerolinea?: string;
+  clase?: string;
   image?: string; // URL de imagen por defecto o basada en destino
 }
 
