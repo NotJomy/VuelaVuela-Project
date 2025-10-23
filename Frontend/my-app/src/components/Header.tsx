@@ -81,6 +81,7 @@ export default function Header({ showCartButton = true, showReserveButton = true
           <Box className={TailwindStyles.headerDesktopMenu}>
             <Button
               color="inherit"
+              onClick={() => router.push("/check-in/online")}
               sx={MuiStyles.headerMenuButton}
             >
               CHECK IN
