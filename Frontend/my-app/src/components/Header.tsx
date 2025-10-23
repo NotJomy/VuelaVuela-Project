@@ -218,6 +218,17 @@ export default function Header({ showCartButton = true, showReserveButton = true
           Mi Perfil
         </MenuItem>
         
+        <MenuItem 
+          onClick={() => {
+            router.push('/historial-vuelos');
+            handleProfileMenuClose();
+          }}
+          sx={MuiStyles.headerProfileMenuItem}
+        >
+          <Icon name="FlightTakeoff" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
+          Historial de Vuelos
+        </MenuItem>
+        
         {user?.rol === 'admin' && (
           <MenuItem 
             onClick={() => {
