@@ -15,7 +15,6 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import dayjs from "dayjs";
 import { Icon } from "../../../src/components";
-import AdminProfileGuard from "../../../src/components/AdminProfileGuard";
 import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
 
 interface FlightForm {
@@ -32,7 +31,6 @@ interface FlightForm {
   estado: "disponible" | "cancelado" | "realizado" | "completado";
   asientosTotales: number;
   asientosDisponibles: number;
-  clase: "estandar" | "business";
 }
 
 // Componente personalizado para DatePicker que filtra props problemáticas
@@ -76,7 +74,6 @@ export default function CreateFlightPage() {
     estado: "disponible",
     asientosTotales: 150,
     asientosDisponibles: 150,
-    clase: "estandar",
   });
 
   // Generar código de vuelo único verificando la base de datos
@@ -292,7 +289,6 @@ export default function CreateFlightPage() {
         estado: "disponible",
         asientosTotales: 150,
         asientosDisponibles: 150,
-        clase: "estandar",
       });
     } catch (error) {
       console.error("Error:", error);
@@ -323,21 +319,20 @@ export default function CreateFlightPage() {
   }
 
   return (
-    <AdminProfileGuard>
-      <div 
-        className={cn("mobile-scroll-container")}
-        style={{
-          background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
-          minHeight: "100vh",
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "1rem",
-          position: "relative",
-          overflow: "auto"
-        }}
-      >
+    <div 
+      className={cn("mobile-scroll-container")}
+      style={{
+        background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
+        minHeight: "100vh",
+        width: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "1rem",
+        position: "relative",
+        overflow: "auto"
+      }}
+    >
 
         {/* Main Content Container */}
         <div className={TailwindStyles.mainContainer}>
@@ -743,39 +738,12 @@ export default function CreateFlightPage() {
                     }}
                   />
 
-                  {/* Clase de Vuelo */}
-                  <TextField
-                    select
-                    fullWidth
-                    label="Clase de Vuelo"
-                    value={formData.clase}
-                    onChange={handleInputChange('clase')}
-                    required
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
-                        '& fieldset': {
-                          borderRadius: '12px',
-                        },
-                      },
-                    }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="Class" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                    helperText="Seleccione la clase del vuelo"
-                  >
-                    <MenuItem value="estandar">Estándar</MenuItem>
-                    <MenuItem value="business">Business</MenuItem>
-                  </TextField>
 
-                  {/* Capacidad (Solo lectura) */}
+
+                  {/* Capacidad de Asientos (Solo lectura) */}
                   <TextField
                     fullWidth
-                    label="Capacidad"
+                    label="Capacidad de Asientos"
                     value={formData.asientosTotales}
                     InputProps={{ 
                       readOnly: true,
@@ -791,10 +759,29 @@ export default function CreateFlightPage() {
                         '& fieldset': {
                           borderRadius: '12px',
                         },
+                        backgroundColor: '#f8fafc', // Fondo gris claro para indicar solo lectura
                       },
                     }}
-                    helperText={`Automático: ${formData.tipo === 'nacional' ? 'Nacional (150)' : 'Internacional (250)'}`}
+                    helperText={`Generación automática: ${formData.tipo === 'nacional' ? 'Nacional (150 asientos)' : 'Internacional (250 asientos)'}`}
                   />
+                </div>
+                
+                {/* Información sobre el sistema de asientos */}
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mt-4">
+                  <div className="flex items-start gap-3">
+                    <Icon name="Info" sx={{ color: "#3b82f6", marginTop: "2px" }} />
+                    <div>
+                      <h4 className="font-semibold text-blue-800 mb-1">Sistema de Asientos Automático</h4>
+                      <p className="text-blue-700 text-sm leading-relaxed">
+                        Los asientos se generarán automáticamente al crear el vuelo:
+                      </p>
+                      <ul className="text-blue-700 text-sm mt-2 space-y-1">
+                        <li>• <strong>Vuelos Nacionales:</strong> 150 asientos (25 filas × 6 asientos: A-F)</li>
+                        <li>• <strong>Vuelos Internacionales:</strong> 250 asientos (42 filas × 6 asientos: A-F)</li>
+                        <li>• <strong>Estados:</strong> Disponible, Reservado, Ocupado</li>
+                      </ul>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -859,6 +846,5 @@ export default function CreateFlightPage() {
           </div>
         )}
       </div>
-    </AdminProfileGuard>
   );
 }

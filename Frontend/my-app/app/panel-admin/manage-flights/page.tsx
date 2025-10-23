@@ -10,7 +10,6 @@ import {
   Chip,
 } from "@mui/material";
 import { Icon } from "../../../src/components";
-import AdminProfileGuard from "../../../src/components/AdminProfileGuard";
 import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
 
 export default function ManageFlightsPage() {
@@ -202,13 +201,12 @@ export default function ManageFlightsPage() {
   }
 
   return (
-    <AdminProfileGuard>
-      <div 
-        className={cn("mobile-scroll-container")}
-        style={{
-          background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
-          minHeight: "100vh",
-          width: "100%",
+    <div 
+      className={cn("mobile-scroll-container")}
+      style={{
+        background: "linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 25%, #34d399 50%, #10b981 75%, #059669 100%)",
+        minHeight: "100vh",
+        width: "100%",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -615,6 +613,5 @@ export default function ManageFlightsPage() {
           </div>
         )}
       </div>
-    </AdminProfileGuard>
   );
 }

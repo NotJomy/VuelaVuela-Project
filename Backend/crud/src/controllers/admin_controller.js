@@ -194,11 +194,15 @@ export const completeProfile = async (req, res) => {
       idadmin // Excluir este admin de la validación
     );
 
-    if (!validation.isValid && validation.errors.cedula) {
-      return res.status(400).json({
-        error: "La cédula ya está registrada",
-        details: validation.errors
-      });
+    if (!validation.isValid) {
+      // Verificar si el error es específicamente de cédula
+      const cedulaError = validation.errors.find(error => error.field === 'cedula');
+      if (cedulaError) {
+        return res.status(400).json({
+          error: cedulaError.message,
+          details: validation.errors
+        });
+      }
     }
 
     let hashedPassword = null;

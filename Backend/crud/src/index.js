@@ -2,6 +2,7 @@ import express from "express";
 import dotenv from "dotenv";
 import routes from "./routes/index.js";
 import cors from "cors";
+import { runAsientosMigrations } from "./utils/asientosMigrations.js";
 
 dotenv.config();
 const app = express();
@@ -37,45 +38,71 @@ app.use("/api", routes);
 
 const PORT = process.env.PORT || 4000;
 
-// Mejorar el manejo de errores del servidor
-const server = app.listen(PORT, (err) => {
-  if (err) {
+// Función para inicializar el servidor con migraciones específicas
+async function initializeServer() {
+  try {
+    console.log('🎯 Ejecutando migraciones específicas de asientos JSON...');
+    const success = await runAsientosMigrations();
+    
+    if (success) {
+      console.log('✅ Migraciones de asientos completadas exitosamente');
+    } else {
+      console.log('⚠️ Algunas migraciones fallaron, pero el servidor continuará');
+    }
+    
+    // Iniciar servidor después de las migraciones
+    startServer();
+  } catch (error) {
+    console.error('❌ Error durante la inicialización:', error);
+    console.log('⚠️ Iniciando servidor sin migraciones...');
+    startServer();
+  }
+}
+
+// Función para iniciar el servidor
+function startServer() {
+  const server = app.listen(PORT, (err) => {
+    if (err) {
+      console.error('❌ Error al iniciar el servidor:', err);
+      process.exit(1);
+    }
+    console.log(`🚀 Servidor corriendo en http://localhost:${PORT}/api`);
+    console.log(`🔧 Servidor también accesible en http://0.0.0.0:${PORT}/api`);
+    console.log(`🌐 Servidor escuchando en todas las interfaces del puerto ${PORT}`);
+  });
+
+  server.on('error', (err) => {
     console.error('❌ Error al iniciar el servidor:', err);
-    process.exit(1);
-  }
-  console.log(`🚀 Servidor corriendo en http://localhost:${PORT}/api`);
-  console.log(`🔧 Servidor también accesible en http://0.0.0.0:${PORT}/api`);
-  console.log(`🌐 Servidor escuchando en todas las interfaces del puerto ${PORT}`);
-});
+    if (err.code === 'EADDRINUSE') {
+      console.error(`❌ Puerto ${PORT} ya está en uso`);
+    }
+  });
 
-server.on('error', (err) => {
-  console.error('❌ Error al iniciar el servidor:', err);
-  if (err.code === 'EADDRINUSE') {
-    console.error(`❌ Puerto ${PORT} ya está en uso`);
-  }
-});
+  server.on('listening', () => {
+    console.log('✅ Servidor escuchando correctamente en el puerto', PORT);
+    console.log('📡 Intentando realizar auto-test...');
+    
+    // Auto-test interno
+    setTimeout(() => {
+      import('http').then(http => {
+        const req = http.request({
+          hostname: 'localhost',
+          port: PORT,
+          path: '/api/test',
+          method: 'GET'
+        }, (res) => {
+          console.log('✅ Auto-test exitoso, servidor respondiendo correctamente');
+        });
+        
+        req.on('error', (err) => {
+          console.error('❌ Auto-test falló:', err.message);
+        });
+        
+        req.end();
+      });
+    }, 1000);
+  });
+}
 
-server.on('listening', () => {
-  console.log('✅ Servidor escuchando correctamente en el puerto', PORT);
-  console.log('📡 Intentando realizar auto-test...');
-  
-  // Auto-test interno
-  setTimeout(() => {
-    import('http').then(http => {
-      const req = http.request({
-        hostname: 'localhost',
-        port: PORT,
-        path: '/api/test',
-        method: 'GET'
-      }, (res) => {
-        console.log('✅ Auto-test exitoso, servidor respondiendo correctamente');
-      });
-      
-      req.on('error', (err) => {
-        console.error('❌ Auto-test falló:', err.message);
-      });
-      
-      req.end();
-    });
-  }, 1000);
-});
+// Inicializar servidor con migraciones
+initializeServer();

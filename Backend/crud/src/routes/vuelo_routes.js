@@ -1,5 +1,15 @@
 import express from "express";
-import { getVuelos, getVuelo, addVuelo, editVuelo, removeVuelo, searchVuelos } from "../controllers/vuelo_controller.js";
+import { 
+  getVuelos, 
+  getVuelo, 
+  addVuelo, 
+  editVuelo, 
+  removeVuelo, 
+  searchVuelos,
+  getAsientos,
+  updateAsiento,
+  getAsientosStats
+} from "../controllers/vuelo_controller.js";
 import { verifyToken, requireAdmin } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -8,10 +18,13 @@ const router = express.Router();
 router.get("/", getVuelos);
 router.get("/search", searchVuelos);  // Debe estar antes de /:id para evitar conflictos
 router.get("/:id", getVuelo);
+router.get("/:id/asientos", getAsientos);  // Obtener asientos de un vuelo
+router.get("/:id/asientos/stats", getAsientosStats);  // Estadísticas de asientos
 
 // Rutas protegidas para admin/root
 router.post("/", verifyToken, requireAdmin, addVuelo);
 router.put("/:id", verifyToken, requireAdmin, editVuelo);
+router.put("/:id/asientos", verifyToken, updateAsiento);  // Actualizar estado de asiento (clientes pueden reservar)
 router.delete("/:id", verifyToken, requireAdmin, removeVuelo);
 
 export default router;

@@ -123,11 +123,11 @@ export default function ProfileSetupPage() {
 
 
 
-  // Géneros disponibles
+  // Géneros disponibles (valores deben coincidir exactamente con el constraint de BD)
   const genders = [
-    { value: "masculino", label: "Masculino" },
-    { value: "femenino", label: "Femenino" },
-    { value: "otro", label: "Otro" },
+    { value: "Masculino", label: "Masculino" },
+    { value: "Femenino", label: "Femenino" },
+    { value: "Otro", label: "Otro" },
   ];
 
   // Estados para dropdowns dependientes
@@ -256,6 +256,9 @@ export default function ProfileSetupPage() {
     } else if (profileData.nombre.trim().length < 2) {
       newErrors.nombre = "El nombre debe tener al menos 2 caracteres";
       isValid = false;
+    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(profileData.nombre.trim())) {
+      newErrors.nombre = "El nombre solo puede contener letras y espacios";
+      isValid = false;
     }
 
     if (!profileData.apellido.trim()) {
@@ -264,9 +267,10 @@ export default function ProfileSetupPage() {
     } else if (profileData.apellido.trim().length < 2) {
       newErrors.apellido = "El apellido debe tener al menos 2 caracteres";
       isValid = false;
+    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(profileData.apellido.trim())) {
+      newErrors.apellido = "El apellido solo puede contener letras y espacios";
+      isValid = false;
     }
-
-
 
     if (!profileData.pais.trim()) {
       newErrors.pais = "El país es requerido";
@@ -299,6 +303,14 @@ export default function ProfileSetupPage() {
       isValid = false;
     }
 
+    if (!profileData.direccionFacturacion.trim()) {
+      newErrors.direccionFacturacion = "La dirección de facturación es requerida";
+      isValid = false;
+    } else if (profileData.direccionFacturacion.trim().length < 10) {
+      newErrors.direccionFacturacion = "La dirección debe tener al menos 10 caracteres";
+      isValid = false;
+    }
+
     setErrors(newErrors);
     return isValid;
   };
@@ -315,18 +327,35 @@ export default function ProfileSetupPage() {
     setSubmitError(null);
 
     try {
-      // Preparar datos para enviar
-      const updateData = {
-        ...profileData,
+      // Preparar datos para enviar (usando los nombres exactos del backend)
+      const profileDataToSend = {
         cedula: parseInt(profileData.cedula),
-        profileImage: profileImage || undefined, // Incluir imagen si existe
+        nombre: profileData.nombre.trim(),
+        apellido: profileData.apellido.trim(),
+        fechaNacimiento: profileData.fechaNacimiento,
+        genero: profileData.genero,
+        direccionFacturacion: profileData.direccionFacturacion.trim(),
+        pais: profileData.pais.trim(),
+        estado: profileData.estado?.trim() || undefined,
+        ciudad: profileData.ciudad?.trim() || undefined,
       };
 
-      // Aquí deberías hacer la llamada a la API para actualizar el perfil
-      // await apiService.updateAdminProfile(user.idadmin, updateData, profileImageFile);
-      
-      // Simulación de éxito (reemplazar con llamada real a la API)
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      console.log('🚀 Enviando datos del perfil:', profileDataToSend);
+      console.log('🖼️ Archivo de imagen:', profileImageFile);
+
+      // Verificar que el usuario esté logueado y tenga ID
+      if (!user?.idadmin) {
+        throw new Error("Usuario no autenticado o sin ID de administrador");
+      }
+
+      // Llamar a la API para completar el perfil del administrador
+      const updatedAdmin = await apiService.completeAdminProfile(
+        user.idadmin, 
+        profileDataToSend, 
+        profileImageFile || undefined
+      );
+
+      console.log('✅ Perfil actualizado exitosamente:', updatedAdmin);
       
       setSubmitSuccess(true);
       
@@ -336,7 +365,7 @@ export default function ProfileSetupPage() {
       }, 2000);
 
     } catch (error: any) {
-      console.error("Error updating profile:", error);
+      console.error("❌ Error updating profile:", error);
       setSubmitError(error.message || "Error al actualizar el perfil");
     } finally {
       setLoading(false);

@@ -5,6 +5,12 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "migrate": "node migrate.js run",
+    "migrate:status": "node migrate.js status",
+    "migrate:create": "node migrate.js create",
+    "migrate:asientos": "node migrate-asientos.js run",
+    "migrate:asientos:status": "node migrate-asientos.js status",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

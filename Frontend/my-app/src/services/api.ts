@@ -1088,6 +1088,97 @@ class ApiService {
     }
   }
 
+  // Completar perfil de administrador (primera vez)
+  async completeAdminProfile(id: number, profileData: {
+    cedula: number;
+    nombre: string;
+    apellido: string;
+    fechaNacimiento: string;
+    genero: string;
+    direccionFacturacion: string;
+    pais: string;
+    estado?: string;
+    ciudad?: string;
+  }, imageFile?: File): Promise<Admin> {
+    console.log('🚀 === API: Completando perfil de administrador ===');
+    console.log('📦 Datos del perfil recibidos:', profileData);
+    console.log('🖼️ Archivo de imagen:', imageFile ? `${imageFile.name} (${imageFile.size} bytes)` : 'No hay imagen');
+    
+    const formData = new FormData();
+
+    // Agregar datos del perfil
+    Object.entries(profileData).forEach(([key, value]) => {
+      if (value !== null && value !== undefined && value !== '') {
+        console.log(`✅ Agregando ${key}: "${value}" (tipo: ${typeof value})`);
+        formData.append(key, value.toString());
+      }
+    });
+
+    // Agregar imagen si existe
+    if (imageFile) {
+      formData.append('imagen', imageFile);
+      console.log('🖼️ Imagen agregada al FormData');
+    }
+
+    const url = `${API_BASE_URL}/admins/${id}/complete-profile`;
+    console.log('🌐 URL de destino:', url);
+
+    try {
+      console.log('📡 Enviando petición PUT para completar perfil...');
+      
+      // Obtener token del localStorage para autenticación
+      const token = localStorage.getItem('vuelavuela_token');
+      console.log('🔑 Token encontrado:', token ? 'Sí' : 'No');
+      
+      const headers: HeadersInit = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers,
+        body: formData,
+      });
+
+      console.log('📡 Respuesta recibida:');
+      console.log('  - Status:', response.status);
+      console.log('  - StatusText:', response.statusText);
+
+      const responseText = await response.text();
+      console.log('📄 Cuerpo de respuesta (texto):', responseText);
+
+      if (!response.ok) {
+        let errorData;
+        try {
+          errorData = JSON.parse(responseText);
+          console.log('❌ Error parseado como JSON:', errorData);
+        } catch (parseError) {
+          console.log('❌ No se pudo parsear como JSON, usando texto plano');
+          errorData = { message: responseText || `HTTP ${response.status}: ${response.statusText}` };
+        }
+        
+        throw new Error(errorData.message || errorData.error || `Error ${response.status}`);
+      }
+
+      // Parsear respuesta exitosa
+      let successData;
+      try {
+        successData = JSON.parse(responseText);
+        console.log('✅ Respuesta exitosa parseada:', successData);
+      } catch (parseError) {
+        console.error('❌ Error al parsear respuesta exitosa:', parseError);
+        throw new Error('Respuesta del servidor no es JSON válido');
+      }
+
+      return successData.admin;
+      
+    } catch (error) {
+      console.error('💥 Error en completeAdminProfile:', error);
+      throw error;
+    }
+  }
+
   // ==================== VUELOS ====================
   
   async searchFlights(searchParams: {

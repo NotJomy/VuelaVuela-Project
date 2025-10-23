@@ -2,6 +2,18 @@
 
 const API_BASE_URL = 'http://localhost:4000/api';
 
+export interface Asiento {
+  nombre: string;
+  estado: 'disponible' | 'reservado' | 'ocupado';
+}
+
+export interface AsientosStats {
+  total: number;
+  disponibles: number;
+  reservados: number;
+  ocupados: number;
+}
+
 export interface Flight {
   idVuelo?: number;
   codigoVuelo: string;
@@ -15,9 +27,11 @@ export interface Flight {
   costo: number;
   tipo: 'nacional' | 'internacional';
   estado: 'disponible' | 'cancelado' | 'realizado' | 'completado';
-  asientosTotales: number;
-  asientosDisponibles: number;
-  clase: 'estandar' | 'business';
+  asientosTotales?: number; // Mantenido para compatibilidad
+  asientosDisponibles?: number; // Mantenido para compatibilidad
+  clase?: 'estandar' | 'business'; // Opcional porque se eliminó de la BD
+  asientos?: Asiento[]; // Nueva estructura JSON
+  asientosStats?: AsientosStats; // Estadísticas calculadas
   created_at?: string;
 }
 
@@ -32,6 +46,35 @@ class FlightService {
 
   // Mapear los campos de la API a nuestro formato esperado
   private mapFlightFromAPI(rawFlight: any): Flight {
+    // Parsear asientos JSON si existe
+    let asientos: Asiento[] | undefined;
+    let asientosStats: AsientosStats | undefined;
+    
+    if (rawFlight.asientos) {
+      try {
+        asientos = typeof rawFlight.asientos === 'string' 
+          ? JSON.parse(rawFlight.asientos) 
+          : rawFlight.asientos;
+        
+        // Calcular estadísticas de asientos
+        if (asientos) {
+          asientosStats = {
+            total: asientos.length,
+            disponibles: asientos.filter(a => a.estado === 'disponible').length,
+            reservados: asientos.filter(a => a.estado === 'reservado').length,
+            ocupados: asientos.filter(a => a.estado === 'ocupado').length
+          };
+        }
+      } catch (error) {
+        console.warn('Error parsing asientos JSON:', error);
+      }
+    }
+    
+    // Si viene asientosStats del backend, usar esos
+    if (rawFlight.asientosStats) {
+      asientosStats = rawFlight.asientosStats;
+    }
+    
     return {
       idVuelo: rawFlight.idvuelo,
       codigoVuelo: rawFlight.codigovuelo,
@@ -45,9 +88,13 @@ class FlightService {
       costo: parseFloat(rawFlight.costo),
       tipo: rawFlight.tipo,
       estado: rawFlight.estado,
-      asientosTotales: rawFlight.asientostotales,
-      asientosDisponibles: rawFlight.asientosdisponibles,
+      // Compatibilidad con estructura antigua
+      asientosTotales: rawFlight.asientostotales || asientosStats?.total,
+      asientosDisponibles: rawFlight.asientosdisponibles || asientosStats?.disponibles,
       clase: rawFlight.clase || 'estandar',
+      // Nueva estructura
+      asientos,
+      asientosStats,
       created_at: rawFlight.created_at
     };
   }
@@ -67,9 +114,9 @@ class FlightService {
     if (flight.costo !== undefined) apiData.costo = flight.costo;
     if (flight.tipo !== undefined) apiData.tipo = flight.tipo;
     if (flight.estado !== undefined) apiData.estado = flight.estado;
-    if (flight.asientosTotales !== undefined) apiData.asientosTotales = flight.asientosTotales;
-    if (flight.asientosDisponibles !== undefined) apiData.asientosDisponibles = flight.asientosDisponibles;
-    if (flight.clase !== undefined) apiData.clase = flight.clase;
+    
+    // Nota: No enviamos asientosTotales, asientosDisponibles, clase porque
+    // ahora se manejan automáticamente con el sistema JSON de asientos
     
     return apiData;
   }
@@ -226,22 +273,8 @@ class FlightService {
       errors.push('Costo debe ser mayor a 0');
     }
 
-    if (!flightData.asientosTotales || flightData.asientosTotales <= 0) {
-      errors.push('Asientos totales debe ser mayor a 0');
-    }
-
-    if (flightData.asientosDisponibles !== undefined && flightData.asientosDisponibles < 0) {
-      errors.push('Asientos disponibles no puede ser negativo');
-    }
-
-    if (flightData.asientosDisponibles !== undefined && 
-        flightData.asientosTotales !== undefined && 
-        flightData.asientosDisponibles > flightData.asientosTotales) {
-      errors.push('Asientos disponibles no puede ser mayor a asientos totales');
-    }
-
-    if (!flightData.clase?.trim()) {
-      errors.push('Clase es requerida');
+    if (!flightData.tipo) {
+      errors.push('Tipo de vuelo es requerido');
     }
 
     // Validar fechas
@@ -255,6 +288,98 @@ class FlightService {
     }
 
     return errors;
+  }
+
+  // =========================================================================
+  // MÉTODOS PARA MANEJO DE ASIENTOS JSON
+  // =========================================================================
+
+  /**
+   * Obtener asientos de un vuelo específico
+   */
+  async getAsientos(vueloId: number): Promise<{ asientos: Asiento[]; stats: AsientosStats }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/vuelos/${vueloId}/asientos`);
+      
+      if (!response.ok) {
+        throw new Error(`Error fetching asientos: ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      return {
+        asientos: data.asientos,
+        stats: data.stats
+      };
+    } catch (error) {
+      console.error('Error in getAsientos:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Actualizar estado de un asiento específico
+   */
+  async updateAsiento(vueloId: number, nombreAsiento: string, estado: 'disponible' | 'reservado' | 'ocupado'): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/vuelos/${vueloId}/asientos`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          nombreAsiento,
+          estado
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Error updating asiento: ${response.statusText}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error in updateAsiento:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Obtener estadísticas de asientos de un vuelo
+   */
+  async getAsientosStats(vueloId: number): Promise<AsientosStats> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/vuelos/${vueloId}/asientos/stats`);
+      
+      if (!response.ok) {
+        throw new Error(`Error fetching asientos stats: ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      return data.stats;
+    } catch (error) {
+      console.error('Error in getAsientosStats:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Buscar un asiento específico por nombre
+   */
+  findAsiento(asientos: Asiento[], nombreAsiento: string): Asiento | undefined {
+    return asientos.find(asiento => asiento.nombre === nombreAsiento);
+  }
+
+  /**
+   * Filtrar asientos por estado
+   */
+  filterAsientosByEstado(asientos: Asiento[], estado: 'disponible' | 'reservado' | 'ocupado'): Asiento[] {
+    return asientos.filter(asiento => asiento.estado === estado);
+  }
+
+  /**
+   * Obtener capacidad automática según tipo de vuelo
+   */
+  getCapacidadByTipo(tipo: 'nacional' | 'internacional'): number {
+    return tipo === 'nacional' ? 150 : 250;
   }
 }
 

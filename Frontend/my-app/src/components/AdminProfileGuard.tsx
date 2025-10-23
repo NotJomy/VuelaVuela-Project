@@ -12,6 +12,10 @@ interface AdminProfileGuardProps {
 /**
  * Componente que protege rutas y redirige automáticamente a admins
  * con datos temporales para que completen su perfil.
+ * 
+ * NOTA: Este componente está actualmente DESHABILITADO.
+ * Se removió de todas las páginas del panel admin por solicitud del usuario
+ * para evitar mostrar mensajes de verificación al acceder a los módulos.
  */
 export default function AdminProfileGuard({ 
   children, 

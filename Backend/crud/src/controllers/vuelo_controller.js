@@ -20,22 +20,71 @@ export const getVuelo = async (req, res) => {
 };
 
 export const addVuelo = async (req, res) => {
-  const { codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, clase } = req.body;
+  const { codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo } = req.body;
+  
   try {
-    const nuevo = await VueloModel.createVuelo(codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosTotales, asientosDisponibles, clase);
-    res.status(201).json(nuevo);
+    // Validar datos requeridos
+    if (!codigoVuelo || !origen || !destino || !fechaSalida || !horaSalida || !fechaLlegada || !horaLlegada || !duracion || !costo || !tipo) {
+      return res.status(400).json({ 
+        error: "Faltan campos requeridos",
+        required: ["codigoVuelo", "origen", "destino", "fechaSalida", "horaSalida", "fechaLlegada", "horaLlegada", "duracion", "costo", "tipo"]
+      });
+    }
+    
+    // Validar tipo de vuelo
+    if (tipo !== 'nacional' && tipo !== 'internacional') {
+      return res.status(400).json({ 
+        error: "Tipo de vuelo inválido. Debe ser 'nacional' o 'internacional'"
+      });
+    }
+    
+    console.log(`🛫 Creando nuevo vuelo ${tipo}: ${codigoVuelo} (${origen} → ${destino})`);
+    
+    const nuevo = await VueloModel.createVuelo(codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo);
+    
+    // Obtener estadísticas de asientos para respuesta
+    const asientosStats = await VueloModel.getAsientosStats(nuevo.idvuelo);
+    
+    res.status(201).json({
+      ...nuevo,
+      asientosStats,
+      message: `Vuelo ${tipo} creado exitosamente con ${asientosStats.total} asientos generados automáticamente`
+    });
   } catch (error) {
+    console.error('❌ Error creando vuelo:', error);
     res.status(500).json({ error: error.message });
   }
 };
 
 export const editVuelo = async (req, res) => {
-  const { origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, clase } = req.body;
+  const { origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado } = req.body;
+  
   try {
-    const actualizado = await VueloModel.updateVuelo(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosTotales, asientosDisponibles, clase);
-    if (!actualizado) return res.status(404).json({ message: "Vuelo no encontrado" });
-    res.json(actualizado);
+    // Validar tipo de vuelo si se proporciona
+    if (tipo && tipo !== 'nacional' && tipo !== 'internacional') {
+      return res.status(400).json({ 
+        error: "Tipo de vuelo inválido. Debe ser 'nacional' o 'internacional'"
+      });
+    }
+    
+    console.log(`🔄 Actualizando vuelo ID: ${req.params.id}`);
+    
+    const actualizado = await VueloModel.updateVuelo(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado);
+    
+    if (!actualizado) {
+      return res.status(404).json({ message: "Vuelo no encontrado" });
+    }
+    
+    // Obtener estadísticas de asientos actualizadas
+    const asientosStats = await VueloModel.getAsientosStats(actualizado.idvuelo);
+    
+    res.json({
+      ...actualizado,
+      asientosStats,
+      message: "Vuelo actualizado exitosamente"
+    });
   } catch (error) {
+    console.error('❌ Error actualizando vuelo:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -93,7 +142,7 @@ export const searchVuelos = async (req, res) => {
       console.log(`ℹ️ Vuelo de solo ida - no se buscan vuelos de regreso`);
     }
 
-    // Formatear respuesta
+    // Formatear respuesta con asientos disponibles calculados
     const response = {
       searchCriteria: {
         origin,
@@ -112,12 +161,13 @@ export const searchVuelos = async (req, res) => {
         arrivalTime: flight.horallegada,
         duration: flight.duracion,
         price: parseFloat(flight.costo),
-        availableSeats: flight.asientosdisponibles,
+        availableSeats: flight.asientos_disponibles_calculados || flight.asientosdisponibles || 0,
         class: flight.clase,
         flightClass: flight.clase, // Para mayor claridad
         departureDate: flight.fechasalida,
         arrivalDate: flight.fechallegada,
-        costo: parseFloat(flight.costo) // Para compatibilidad con frontend
+        costo: parseFloat(flight.costo), // Para compatibilidad con frontend
+        tipo: flight.tipo
       })),
       returnFlights: returnFlights.map(flight => ({
         id: flight.idvuelo.toString(),
@@ -128,12 +178,13 @@ export const searchVuelos = async (req, res) => {
         arrivalTime: flight.horallegada,
         duration: flight.duracion,
         price: parseFloat(flight.costo),
-        availableSeats: flight.asientosdisponibles,
+        availableSeats: flight.asientos_disponibles_calculados || flight.asientosdisponibles || 0,
         class: flight.clase,
         flightClass: flight.clase, // Para mayor claridad
         departureDate: flight.fechasalida,
         arrivalDate: flight.fechallegada,
-        costo: parseFloat(flight.costo) // Para compatibilidad con frontend
+        costo: parseFloat(flight.costo), // Para compatibilidad con frontend
+        tipo: flight.tipo
       })),
       summary: {
         outboundCount: outboundFlights.length,
@@ -146,5 +197,85 @@ export const searchVuelos = async (req, res) => {
   } catch (error) {
     console.error("Error en búsqueda de vuelos:", error);
     res.status(500).json({ error: "Error al buscar vuelos", details: error.message });
+  }
+};
+
+/**
+ * Obtener asientos de un vuelo específico
+ */
+export const getAsientos = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const asientos = await VueloModel.getAsientosByVueloId(id);
+    const stats = await VueloModel.getAsientosStats(id);
+    
+    res.json({
+      vueloId: id,
+      asientos,
+      stats,
+      message: "Asientos obtenidos exitosamente"
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo asientos:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+/**
+ * Actualizar estado de un asiento
+ */
+export const updateAsiento = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { nombreAsiento, estado } = req.body;
+    
+    if (!nombreAsiento || !estado) {
+      return res.status(400).json({
+        error: "Faltan parámetros requeridos",
+        required: ["nombreAsiento", "estado"]
+      });
+    }
+    
+    const estadosValidos = ['disponible', 'reservado', 'ocupado'];
+    if (!estadosValidos.includes(estado)) {
+      return res.status(400).json({
+        error: "Estado inválido",
+        validStates: estadosValidos
+      });
+    }
+    
+    const vueloActualizado = await VueloModel.updateAsientoEstado(id, nombreAsiento, estado);
+    const statsActualizadas = await VueloModel.getAsientosStats(id);
+    
+    res.json({
+      vuelo: vueloActualizado,
+      asientoActualizado: { nombre: nombreAsiento, estado },
+      stats: statsActualizadas,
+      message: `Asiento ${nombreAsiento} actualizado a ${estado}`
+    });
+  } catch (error) {
+    console.error('❌ Error actualizando asiento:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+
+/**
+ * Obtener estadísticas de asientos de un vuelo
+ */
+export const getAsientosStats = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const stats = await VueloModel.getAsientosStats(id);
+    
+    res.json({
+      vueloId: id,
+      stats,
+      message: "Estadísticas de asientos obtenidas exitosamente"
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo estadísticas:', error);
+    res.status(500).json({ error: error.message });
   }
 };

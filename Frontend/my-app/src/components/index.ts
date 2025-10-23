@@ -26,6 +26,6 @@ export { default as CartAnimation } from './CartAnimation';
 export { default as PasswordRecovery } from './PasswordRecovery';
 export { default as ProtectedRoute } from './ProtectedRoute';
 export { default as RootRouteGuard } from './RootRouteGuard';
-export { default as AdminProfileGuard } from './AdminProfileGuard';
+// export { default as AdminProfileGuard } from './AdminProfileGuard'; // Deshabilitado - no se usa actualmente
 export { default as FlightSearchForm } from './FlightSearchForm';
 export { default as Icon } from './Icons';
