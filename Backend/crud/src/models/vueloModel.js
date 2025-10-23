@@ -86,7 +86,7 @@ export const searchVuelos = async (origen, destino, fechaSalida) => {
          FROM json_array_elements(asientos) AS asiento 
          WHERE asiento->>'estado' = 'disponible'
        )
-       ELSE asientosdisponibles
+       ELSE 0
      END as asientos_disponibles_calculados
      FROM Vuelo 
      WHERE LOWER(origen) = LOWER($1) 
@@ -99,7 +99,7 @@ export const searchVuelos = async (origen, destino, fechaSalida) => {
   
   // Filtrar solo vuelos con asientos disponibles
   const vuelosConAsientos = result.rows.filter(vuelo => {
-    const asientosDisponibles = vuelo.asientos_disponibles_calculados || vuelo.asientosdisponibles || 0;
+    const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
     return asientosDisponibles > 0;
   });
   

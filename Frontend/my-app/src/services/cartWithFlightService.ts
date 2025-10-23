@@ -53,9 +53,8 @@ class CartWithFlightService {
         costo: parseFloat(rawFlight.costo),
         tipo: rawFlight.tipo,
         estado: rawFlight.estado,
-        asientosTotales: rawFlight.asientostotales,
-        asientosDisponibles: rawFlight.asientosdisponibles,
-        aerolinea: rawFlight.aerolinea
+        asientosTotales: rawFlight.asientostotales || 0,
+        asientosDisponibles: rawFlight.availableSeats || 0
       };
     } catch (error) {
       console.error(`❌ Error obteniendo vuelo ${vueloId}:`, error);
@@ -130,7 +129,7 @@ class CartWithFlightService {
       duracion: cartService.formatDuration(flight.duracion),
       costo: flight.costo,
       tipo: flight.tipo,
-      aerolinea: flight.aerolinea,
+      aerolinea: 'VuelaVuela', // Valor fijo ya que eliminamos la columna aerolinea
       image: cartService.getDestinationImage(flight.destino),
       // Campos formateados para el frontend
       date: this.formatDate(flight.fechaSalida),

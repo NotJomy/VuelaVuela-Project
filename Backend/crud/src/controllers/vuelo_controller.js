@@ -161,9 +161,9 @@ export const searchVuelos = async (req, res) => {
         arrivalTime: flight.horallegada,
         duration: flight.duracion,
         price: parseFloat(flight.costo),
-        availableSeats: flight.asientos_disponibles_calculados || flight.asientosdisponibles || 0,
-        class: flight.clase,
-        flightClass: flight.clase, // Para mayor claridad
+        availableSeats: flight.asientos_disponibles_calculados || 0,
+        class: flight.tipo === 'nacional' ? 'Económica' : 'Económica', // Derivado del tipo
+        flightClass: flight.tipo === 'nacional' ? 'Económica' : 'Económica', // Para mayor claridad
         departureDate: flight.fechasalida,
         arrivalDate: flight.fechallegada,
         costo: parseFloat(flight.costo), // Para compatibilidad con frontend
@@ -178,9 +178,9 @@ export const searchVuelos = async (req, res) => {
         arrivalTime: flight.horallegada,
         duration: flight.duracion,
         price: parseFloat(flight.costo),
-        availableSeats: flight.asientos_disponibles_calculados || flight.asientosdisponibles || 0,
-        class: flight.clase,
-        flightClass: flight.clase, // Para mayor claridad
+        availableSeats: flight.asientos_disponibles_calculados || 0,
+        class: flight.tipo === 'nacional' ? 'Económica' : 'Económica', // Derivado del tipo
+        flightClass: flight.tipo === 'nacional' ? 'Económica' : 'Económica', // Para mayor claridad
         departureDate: flight.fechasalida,
         arrivalDate: flight.fechallegada,
         costo: parseFloat(flight.costo), // Para compatibilidad con frontend
