@@ -65,7 +65,7 @@ export default function Header({ showCartButton = true, showReserveButton = true
 
   return (
     <>
-      <GradientAppBar position="static">
+      <GradientAppBar position="fixed">
         <Toolbar className={TailwindStyles.headerToolbar}>
           {/* Logo Section */}
           <Box className={TailwindStyles.headerLogoContainer} onClick={handleHomeClick}>

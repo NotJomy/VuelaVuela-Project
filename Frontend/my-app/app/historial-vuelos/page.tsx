@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import {
   Box,
@@ -13,180 +13,181 @@ import {
   InputAdornment,
   Chip,
   Grid,
-  Avatar,
-  IconButton,
-  Menu,
-  MenuItem,
+  CircularProgress,
+  Alert,
+  Paper,
   Divider
 } from "@mui/material";
-import { Header } from "../../src/components";
+import { styled } from "@mui/material/styles";
+import { SearchHeader, Icon, Header } from "../../src/components";
 import { useAuth } from "../../src/contexts/AuthContext";
-import { TailwindStyles } from "../../src/styles/tailwind-components";
+import { TailwindStyles, getButtonStyles } from "../../src/styles/tailwind-components";
+import * as HistorialStyles from "../../src/styles/styles-historialdevuelos";
 
-// Datos de ejemplo para vuelos
-const vuelosData = [
+// Interfaces
+interface FlightHistoryItem {
+  id: number;
+  origen: string;
+  destino: string;
+  clase: string;
+  fecha: string;
+  pasajeros: number;
+  precio: number;
+  estado: "proximo" | "completado" | "cancelado";
+  fechaCompleta: string;
+  codigoVuelo: string;
+  horaSalida: string;
+  horaLlegada: string;
+}
+
+// Datos de ejemplo (en una app real vendrían de una API)
+const mockFlightsData: FlightHistoryItem[] = [
   {
     id: 1,
-    origen: "Pereira",
-    destino: "Barcelona",
-    clase: "Clase premium",
-    fecha: "19 de diciembre de 2024",
-    pasajeros: 1,
-    precio: 580.00,
+    origen: "Bogotá",
+    destino: "Madrid",
+    clase: "Business",
+    fecha: "15 de diciembre de 2024",
+    pasajeros: 2,
+    precio: 2850000,
     estado: "proximo",
-    fechaCompleta: "2024-12-19",
-    imagen: "/api/placeholder/80/60"
+    fechaCompleta: "2024-12-15",
+    codigoVuelo: "AV301",
+    horaSalida: "23:30",
+    horaLlegada: "16:00+1"
   },
   {
     id: 2,
-    origen: "Pereira",
-    destino: "Madrid",
-    clase: "Clase premium",
-    fecha: "09 de noviembre de 2024",
+    origen: "Medellín",
+    destino: "Miami",
+    clase: "Económica",
+    fecha: "28 de noviembre de 2024",
     pasajeros: 1,
-    precio: 520.00,
+    precio: 1850000,
     estado: "proximo",
-    fechaCompleta: "2024-11-09",
-    imagen: "/api/placeholder/80/60"
+    fechaCompleta: "2024-11-28",
+    codigoVuelo: "AV101",
+    horaSalida: "23:45",
+    horaLlegada: "05:30+1"
   },
   {
     id: 3,
-    origen: "Pereira",
-    destino: "Lima",
-    clase: "Clase estándar",
-    fecha: "04 de septiembre de 2024",
-    pasajeros: 1,
-    precio: 90.00,
+    origen: "Bogotá",
+    destino: "Cartagena",
+    clase: "Económica",
+    fecha: "12 de octubre de 2024",
+    pasajeros: 2,
+    precio: 760000,
     estado: "completado",
-    fechaCompleta: "2024-09-04",
-    imagen: "/api/placeholder/80/60"
+    fechaCompleta: "2024-10-12",
+    codigoVuelo: "AV9001",
+    horaSalida: "07:00",
+    horaLlegada: "08:20"
   },
   {
     id: 4,
-    origen: "Pereira",
-    destino: "Frankfurt",
-    clase: "Clase estándar",
-    fecha: "14 de agosto de 2024",
-    pasajeros: 2,
-    precio: 450.00,
+    origen: "Cali",
+    destino: "Bogotá",
+    clase: "Económica",
+    fecha: "28 de septiembre de 2024",
+    pasajeros: 1,
+    precio: 285000,
     estado: "completado",
-    fechaCompleta: "2024-08-14",
-    imagen: "/api/placeholder/80/60"
+    fechaCompleta: "2024-09-28",
+    codigoVuelo: "AV7101",
+    horaSalida: "08:00",
+    horaLlegada: "09:10"
   },
   {
     id: 5,
-    origen: "Pereira",
-    destino: "Bogotá",
-    clase: "Clase estándar",
-    fecha: "19 de julio de 2024",
+    origen: "Medellín",
+    destino: "Cali",
+    clase: "Económica",
+    fecha: "14 de agosto de 2024",
     pasajeros: 1,
-    precio: 65.00,
+    precio: 290000,
     estado: "completado",
-    fechaCompleta: "2024-07-19",
-    imagen: "/api/placeholder/80/60"
+    fechaCompleta: "2024-08-14",
+    codigoVuelo: "AV6001",
+    horaSalida: "06:45",
+    horaLlegada: "07:50"
   },
   {
     id: 6,
     origen: "Bogotá",
-    destino: "Cartagena",
-    clase: "Clase estándar",
-    fecha: "11 de junio de 2024",
-    pasajeros: 1,
-    precio: 75.00,
-    estado: "completado",
-    fechaCompleta: "2024-06-11",
-    imagen: "/api/placeholder/80/60"
-  },
-  {
-    id: 7,
-    origen: "Pereira",
-    destino: "Buenos Aires",
-    clase: "Clase premium",
-    fecha: "02 de mayo de 2024",
+    destino: "San Andrés",
+    clase: "Económica",
+    fecha: "05 de julio de 2024",
     pasajeros: 2,
-    precio: 380.00,
-    estado: "completado",
-    fechaCompleta: "2024-05-02",
-    imagen: "/api/placeholder/80/60"
-  },
-  {
-    id: 8,
-    origen: "Medellín",
-    destino: "Ciudad de México",
-    clase: "Clase estándar",
-    fecha: "17 de marzo de 2024",
-    pasajeros: 1,
-    precio: 210.00,
+    precio: 1700000,
     estado: "cancelado",
-    fechaCompleta: "2024-03-17",
-    imagen: "/api/placeholder/80/60"
+    fechaCompleta: "2024-07-05",
+    codigoVuelo: "AV1001",
+    horaSalida: "09:00",
+    horaLlegada: "11:15"
   }
 ];
 
-export default function HistorialVuelos() {
+function HistorialVuelosContent() {
   const router = useRouter();
   const { user, isAuthenticated, loading } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filtroOrden, setFiltroOrden] = useState("recientes");
-  const [filtroClase, setFiltroClase] = useState("todos");
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-
-  // Calcular estadísticas
-  const totalVuelos = vuelosData.length;
-  const totalGastado = vuelosData.reduce((sum, vuelo) => sum + vuelo.precio, 0);
-  const proximosVuelos = vuelosData.filter(vuelo => vuelo.estado === "proximo").length;
-
-  // Filtrar vuelos
-  const vuelosFiltrados = vuelosData
-    .filter(vuelo => {
-      const matchSearch = vuelo.destino.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         vuelo.origen.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchClase = filtroClase === "todos" || 
-                        (filtroClase === "premium" && vuelo.clase.includes("premium")) ||
-                        (filtroClase === "estandar" && vuelo.clase.includes("estándar"));
-      return matchSearch && matchClase;
-    })
-    .sort((a, b) => {
-      if (filtroOrden === "recientes") {
-        return new Date(b.fechaCompleta).getTime() - new Date(a.fechaCompleta).getTime();
-      } else if (filtroOrden === "antiguos") {
-        return new Date(a.fechaCompleta).getTime() - new Date(b.fechaCompleta).getTime();
-      } else if (filtroOrden === "precio") {
-        return b.precio - a.precio;
-      }
-      return 0;
-    });
+  const [sortOrder, setSortOrder] = useState<"recientes" | "antiguos" | "precio">("recientes");
+  const [statusFilter, setStatusFilter] = useState<"todos" | "proximo" | "completado" | "cancelado">("todos");
+  const [flights] = useState<FlightHistoryItem[]>(mockFlightsData);
 
   // Verificar autenticación
   useEffect(() => {
     if (!loading && !isAuthenticated) {
-      router.push('/');
+      router.push('/password/login');
     }
   }, [isAuthenticated, loading, router]);
 
-  const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
+  // Calcular estadísticas
+  const stats = {
+    totalFlights: flights.length,
+    totalSpent: flights.reduce((sum, flight) => sum + flight.precio, 0),
+    upcomingFlights: flights.filter(flight => flight.estado === "proximo").length,
+    completedFlights: flights.filter(flight => flight.estado === "completado").length
   };
 
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
+  // Filtrar y ordenar vuelos
+  const filteredFlights = flights
+    .filter(flight => {
+      const matchesSearch = flight.destino.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           flight.origen.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           flight.codigoVuelo.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesStatus = statusFilter === "todos" || flight.estado === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      switch (sortOrder) {
+        case "recientes":
+          return new Date(b.fechaCompleta).getTime() - new Date(a.fechaCompleta).getTime();
+        case "antiguos":
+          return new Date(a.fechaCompleta).getTime() - new Date(b.fechaCompleta).getTime();
+        case "precio":
+          return b.precio - a.precio;
+        default:
+          return 0;
+      }
+    });
 
-  const getEstadoColor = (estado: string) => {
-    switch (estado) {
+  const getStatusColor = (status: string) => {
+    switch (status) {
       case "proximo":
-        return { bg: "#3b82f6", text: "white" };
+        return { backgroundColor: "#3b82f6", color: "white" };
       case "completado":
-        return { bg: "#10b981", text: "white" };
+        return { backgroundColor: "#10b981", color: "white" };
       case "cancelado":
-        return { bg: "#ef4444", text: "white" };
+        return { backgroundColor: "#ef4444", color: "white" };
       default:
-        return { bg: "#6b7280", text: "white" };
+        return { backgroundColor: "#6b7280", color: "white" };
     }
   };
 
-  const getEstadoTexto = (estado: string) => {
-    switch (estado) {
+  const getStatusLabel = (status: string) => {
+    switch (status) {
       case "proximo":
         return "Próximo";
       case "completado":
@@ -194,18 +195,16 @@ export default function HistorialVuelos() {
       case "cancelado":
         return "Cancelado";
       default:
-        return estado;
+        return status;
     }
   };
 
   if (loading) {
     return (
-      <Box className={TailwindStyles.mainPageContainer}>
-        <Header showCartButton={false} showReserveButton={false} />
-        <Container maxWidth="lg" sx={{ py: 4 }}>
-          <Typography>Cargando...</Typography>
-        </Container>
-      </Box>
+      <HistorialStyles.LoadingContainer>
+        <HistorialStyles.LoadingSpinner />
+        <HistorialStyles.LoadingText>Cargando historial de vuelos...</HistorialStyles.LoadingText>
+      </HistorialStyles.LoadingContainer>
     );
   }
 
@@ -214,418 +213,381 @@ export default function HistorialVuelos() {
   }
 
   return (
-    <Box className={TailwindStyles.mainPageContainer}>
+    <>
       {/* Header */}
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={true} showReserveButton={false} />
 
-      {/* Contenido Principal */}
-      <Box
-        sx={{
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
-          minHeight: '100vh',
-          pt: 4,
-          pb: 6
-        }}
-      >
-        <Container maxWidth="lg">
-          {/* Header con información del usuario */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              mb: 4,
-              color: 'white'
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Box
-                sx={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  borderRadius: '50%',
-                  p: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Typography sx={{ fontSize: '32px' }}>✈️</Typography>
-              </Box>
-              <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-                Historial de Vuelos
-              </Typography>
-            </Box>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Avatar
-                sx={{
-                  bgcolor: '#f59e0b',
-                  width: 48,
-                  height: 48
-                }}
-              >
-                {user?.nombre?.charAt(0) || 'U'}
-              </Avatar>
-              <Typography variant="h6" sx={{ fontWeight: '500' }}>
-                {user?.nombre || 'Usuario'}
-              </Typography>
-            </Box>
+      {/* Main Content */}
+      <HistorialStyles.PageBackground>
+        <HistorialStyles.MainContainer>
+          {/* Page Header */}
+          <Box sx={{ mb: 3, textAlign: "center" }}>
+            <Typography 
+              variant="h3" 
+              component="h1" 
+              sx={HistorialStyles.HistorialVuelosStyles.welcomeTitle}
+            >
+              <Icon name="FlightTakeoff" sx={{ mr: 2, fontSize: "inherit", color: "#1e40af" }} />
+              Historial de Vuelos
+            </Typography>
+            <Typography variant="h6" sx={HistorialStyles.HistorialVuelosStyles.welcomeSubtitle}>
+              Revisa todos tus vuelos pasados y próximos. Mantén un registro completo de tus viajes.
+            </Typography>
           </Box>
 
-          {/* Tarjetas de Estadísticas */}
+          {/* Statistics Cards */}
           <Grid container spacing={3} sx={{ mb: 4 }}>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card
-                sx={{
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  backdropFilter: 'blur(10px)',
-                  borderRadius: 3,
-                  border: '1px solid rgba(255, 255, 255, 0.2)'
-                }}
-              >
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Box
-                      sx={{
-                        backgroundColor: '#3b82f6',
-                        borderRadius: '50%',
-                        width: 48,
-                        height: 48,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Typography sx={{ color: 'white', fontSize: '20px' }}>✈️</Typography>
-                    </Box>
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#6b7280' }}>
-                        Total de vuelos
-                      </Typography>
-                      <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#1f2937' }}>
-                        {totalVuelos}
-                      </Typography>
-                    </Box>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <HistorialStyles.StatCard>
+                <CardContent sx={{ textAlign: "center", py: 3 }}>
+                  <Box sx={{ 
+                    width: 64, 
+                    height: 64, 
+                    borderRadius: "50%", 
+                    backgroundColor: "#3b82f6", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center", 
+                    mx: "auto", 
+                    mb: 2 
+                  }}>
+                    <Icon name="FlightTakeoff" sx={{ color: "white", fontSize: 32 }} />
                   </Box>
+                  <Typography 
+                    variant="h4" 
+                    sx={{ 
+                      fontWeight: "bold", 
+                      color: "#1e40af", 
+                      mb: 1,
+                      fontSize: "clamp(1.25rem, 3vw, 2rem)",
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {stats.totalFlights}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: "#64748b" }}>
+                    Total de Vuelos
+                  </Typography>
                 </CardContent>
-              </Card>
+              </HistorialStyles.StatCard>
             </Grid>
 
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card
-                sx={{
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  backdropFilter: 'blur(10px)',
-                  borderRadius: 3,
-                  border: '1px solid rgba(255, 255, 255, 0.2)'
-                }}
-              >
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Box
-                      sx={{
-                        backgroundColor: '#ef4444',
-                        borderRadius: '50%',
-                        width: 48,
-                        height: 48,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Typography sx={{ color: 'white', fontSize: '20px' }}>$</Typography>
-                    </Box>
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#6b7280' }}>
-                        Total gastado
-                      </Typography>
-                      <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#1f2937' }}>
-                        ${totalGastado}
-                      </Typography>
-                    </Box>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <HistorialStyles.StatCard>
+                <CardContent sx={{ textAlign: "center", py: 3 }}>
+                  <Box sx={{ 
+                    width: 64, 
+                    height: 64, 
+                    borderRadius: "50%", 
+                    backgroundColor: "#10b981", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center", 
+                    mx: "auto", 
+                    mb: 2 
+                  }}>
+                    <Icon name="AttachMoney" sx={{ color: "white", fontSize: 32 }} />
                   </Box>
+                  <Typography 
+                    variant="h4" 
+                    sx={{ 
+                      fontWeight: "bold", 
+                      color: "#1e40af", 
+                      mb: 1,
+                      fontSize: "clamp(1.25rem, 3vw, 2rem)", // Se adapta dinámicamente
+                      wordBreak: "break-word",
+                      textAlign: "center",
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {HistorialStyles.formatPrice(stats.totalSpent)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: "#64748b" }}>
+                    Total Gastado
+                  </Typography>
                 </CardContent>
-              </Card>
+              </HistorialStyles.StatCard>
             </Grid>
 
-            <Grid size={{ xs: 12, md: 4 }}>
-              <Card
-                sx={{
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  backdropFilter: 'blur(10px)',
-                  borderRadius: 3,
-                  border: '1px solid rgba(255, 255, 255, 0.2)'
-                }}
-              >
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Box
-                      sx={{
-                        backgroundColor: '#10b981',
-                        borderRadius: '50%',
-                        width: 48,
-                        height: 48,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Typography sx={{ color: 'white', fontSize: '20px' }}>📅</Typography>
-                    </Box>
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#6b7280' }}>
-                        Próximos vuelos
-                      </Typography>
-                      <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#1f2937' }}>
-                        {proximosVuelos}
-                      </Typography>
-                    </Box>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <HistorialStyles.StatCard>
+                <CardContent sx={{ textAlign: "center", py: 3 }}>
+                  <Box sx={{ 
+                    width: 64, 
+                    height: 64, 
+                    borderRadius: "50%", 
+                    backgroundColor: "#f59e0b", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center", 
+                    mx: "auto", 
+                    mb: 2 
+                  }}>
+                    <Icon name="CalendarToday" sx={{ color: "white", fontSize: 32 }} />
                   </Box>
+                  <Typography 
+                    variant="h4" 
+                    sx={{ 
+                      fontWeight: "bold", 
+                      color: "#1e40af", 
+                      mb: 1,
+                      fontSize: "clamp(1.25rem, 3vw, 2rem)",
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {stats.upcomingFlights}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: "#64748b" }}>
+                    Próximos Vuelos
+                  </Typography>
                 </CardContent>
-              </Card>
+              </HistorialStyles.StatCard>
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <HistorialStyles.StatCard>
+                <CardContent sx={{ textAlign: "center", py: 3 }}>
+                  <Box sx={{ 
+                    width: 64, 
+                    height: 64, 
+                    borderRadius: "50%", 
+                    backgroundColor: "#8b5cf6", 
+                    display: "flex", 
+                    alignItems: "center", 
+                    justifyContent: "center", 
+                    mx: "auto", 
+                    mb: 2 
+                  }}>
+                    <Icon name="CheckCircle" sx={{ color: "white", fontSize: 32 }} />
+                  </Box>
+                  <Typography 
+                    variant="h4" 
+                    sx={{ 
+                      fontWeight: "bold", 
+                      color: "#1e40af", 
+                      mb: 1,
+                      fontSize: "clamp(1.25rem, 3vw, 2rem)",
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {stats.completedFlights}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: "#64748b" }}>
+                    Vuelos Completados
+                  </Typography>
+                </CardContent>
+              </HistorialStyles.StatCard>
             </Grid>
           </Grid>
 
-          {/* Contenedor Principal con Filtros y Lista */}
-          <Card
-            sx={{
-              background: 'rgba(255, 255, 255, 0.98)',
-              backdropFilter: 'blur(10px)',
-              borderRadius: 3,
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              overflow: 'hidden'
+          {/* Filters and Search */}
+          <Paper 
+            sx={{ 
+              p: 3, 
+              borderRadius: "16px", 
+              border: "1px solid rgba(0, 0, 0, 0.08)",
+              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.08)",
+              mb: 3
             }}
           >
-            {/* Barra de Búsqueda y Filtros */}
-            <Box sx={{ p: 3, borderBottom: '1px solid #e5e7eb' }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 2
+            <Box sx={{ 
+              display: "flex", 
+              flexDirection: { xs: "column", md: "row" },
+              gap: 3,
+              alignItems: { xs: "stretch", md: "center" }
+            }}>
+              {/* Search Field */}
+              <HistorialStyles.SearchField
+                placeholder="Buscar por destino, origen o código de vuelo..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                sx={{ flex: 1 }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Search" sx={{ color: "#64748b" }} />
+                    </InputAdornment>
+                  ),
                 }}
-              >
-                <TextField
-                  placeholder="Buscar por destino, origen o número de vuelo..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  sx={{
-                    flexGrow: 1,
-                    maxWidth: 400,
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: '#f9fafb'
-                    }
-                  }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        🔍
-                      </InputAdornment>
-                    ),
-                  }}
-                />
+              />
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Typography variant="body2" sx={{ color: '#6b7280', whiteSpace: 'nowrap' }}>
-                    Ordenar por:
-                  </Typography>
+              {/* Sort Filters */}
+              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                <HistorialStyles.FilterButton
+                  variant={sortOrder === "recientes" ? "contained" : "outlined"}
+                  onClick={() => setSortOrder("recientes")}
+                  size="small"
+                >
+                  Más Recientes
+                </HistorialStyles.FilterButton>
+                <HistorialStyles.FilterButton
+                  variant={sortOrder === "antiguos" ? "contained" : "outlined"}
+                  onClick={() => setSortOrder("antiguos")}
+                  size="small"
+                >
+                  Más Antiguos
+                </HistorialStyles.FilterButton>
+                <HistorialStyles.FilterButton
+                  variant={sortOrder === "precio" ? "contained" : "outlined"}
+                  onClick={() => setSortOrder("precio")}
+                  size="small"
+                >
+                  Por Precio
+                </HistorialStyles.FilterButton>
+              </Box>
 
-                  <Button
-                    variant={filtroOrden === "recientes" ? "contained" : "outlined"}
-                    size="small"
-                    onClick={() => setFiltroOrden("recientes")}
-                    sx={{
-                      backgroundColor: filtroOrden === "recientes" ? '#1f2937' : 'transparent',
-                      borderColor: '#1f2937',
-                      color: filtroOrden === "recientes" ? 'white' : '#1f2937',
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      '&:hover': {
-                        backgroundColor: filtroOrden === "recientes" ? '#374151' : '#f9fafb',
-                      }
-                    }}
-                  >
-                    Más recientes
-                  </Button>
-
-                  <Button
-                    variant={filtroOrden === "antiguos" ? "contained" : "outlined"}
-                    size="small"
-                    onClick={() => setFiltroOrden("antiguos")}
-                    sx={{
-                      backgroundColor: filtroOrden === "antiguos" ? '#1f2937' : 'transparent',
-                      borderColor: '#1f2937',
-                      color: filtroOrden === "antiguos" ? 'white' : '#1f2937',
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      '&:hover': {
-                        backgroundColor: filtroOrden === "antiguos" ? '#374151' : '#f9fafb',
-                      }
-                    }}
-                  >
-                    Más antiguos
-                  </Button>
-
-                  <Button
-                    variant={filtroOrden === "precio" ? "contained" : "outlined"}
-                    size="small"
-                    onClick={() => setFiltroOrden("precio")}
-                    sx={{
-                      backgroundColor: filtroOrden === "precio" ? '#1f2937' : 'transparent',
-                      borderColor: '#1f2937',
-                      color: filtroOrden === "precio" ? 'white' : '#1f2937',
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      '&:hover': {
-                        backgroundColor: filtroOrden === "precio" ? '#374151' : '#f9fafb',
-                      }
-                    }}
-                  >
-                    Precio
-                  </Button>
-
-                  <Button
-                    onClick={handleMenuClick}
-                    sx={{
-                      color: '#6b7280',
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      '&:hover': {
-                        backgroundColor: '#f9fafb',
-                      }
-                    }}
-                  >
-                    {filtroClase === "todos" ? "Todas las clases" : 
-                     filtroClase === "premium" ? "Clase premium" : "Clase estándar"} ▼
-                  </Button>
-
-                  <Menu
-                    anchorEl={anchorEl}
-                    open={Boolean(anchorEl)}
-                    onClose={handleMenuClose}
-                  >
-                    <MenuItem onClick={() => { setFiltroClase("todos"); handleMenuClose(); }}>
-                      Todas las clases
-                    </MenuItem>
-                    <MenuItem onClick={() => { setFiltroClase("premium"); handleMenuClose(); }}>
-                      Clase premium
-                    </MenuItem>
-                    <MenuItem onClick={() => { setFiltroClase("estandar"); handleMenuClose(); }}>
-                      Clase estándar
-                    </MenuItem>
-                  </Menu>
-                </Box>
+              {/* Status Filters */}
+              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                <HistorialStyles.FilterButton
+                  variant={statusFilter === "todos" ? "contained" : "outlined"}
+                  onClick={() => setStatusFilter("todos")}
+                  size="small"
+                >
+                  Todos
+                </HistorialStyles.FilterButton>
+                <HistorialStyles.FilterButton
+                  variant={statusFilter === "proximo" ? "contained" : "outlined"}
+                  onClick={() => setStatusFilter("proximo")}
+                  size="small"
+                >
+                  Próximos
+                </HistorialStyles.FilterButton>
+                <HistorialStyles.FilterButton
+                  variant={statusFilter === "completado" ? "contained" : "outlined"}
+                  onClick={() => setStatusFilter("completado")}
+                  size="small"
+                >
+                  Completados
+                </HistorialStyles.FilterButton>
               </Box>
             </Box>
+          </Paper>
 
-            {/* Lista de Vuelos */}
-            <Box sx={{ p: 2 }}>
-              <Typography variant="h6" sx={{ mb: 3, color: '#1f2937', fontWeight: 'bold' }}>
-                {vuelosFiltrados.length} vuelos encontrados
-              </Typography>
+          {/* Flight Results */}
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1e40af", mb: 3 }}>
+              {filteredFlights.length} vuelos encontrados
+            </Typography>
 
-              <Grid container spacing={2}>
-                {vuelosFiltrados.map((vuelo) => (
-                  <Grid size={{ xs: 12, md: 6 }} key={vuelo.id}>
-                    <Card
-                      sx={{
-                        borderRadius: 3,
-                        border: '1px solid #e5e7eb',
-                        overflow: 'hidden',
-                        transition: 'all 0.3s ease',
-                        '&:hover': {
-                          transform: 'translateY(-2px)',
-                          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.1)',
-                        }
-                      }}
-                    >
+            {filteredFlights.length === 0 ? (
+              <Paper sx={{ p: 8, textAlign: "center", borderRadius: "16px" }}>
+                <Icon name="Search" sx={{ fontSize: 80, color: "#94a3b8", mb: 2 }} />
+                <Typography variant="h5" sx={{ color: "#64748b", mb: 2 }}>
+                  No se encontraron vuelos
+                </Typography>
+                <Typography variant="body1" sx={{ color: "#94a3b8" }}>
+                  Intenta modificar tus criterios de búsqueda o filtros
+                </Typography>
+              </Paper>
+            ) : (
+              <Grid container spacing={3}>
+                {filteredFlights.map((flight) => (
+                  <Grid size={{ xs: 12, md: 6, lg: 4 }} key={flight.id}>
+                    <HistorialStyles.FlightCard>
                       <CardContent sx={{ p: 0 }}>
-                        <Box sx={{ display: 'flex' }}>
-                          {/* Imagen del destino */}
-                          <Box
-                            sx={{
-                              width: 100,
-                              height: 120,
-                              background: 'linear-gradient(135deg, #3b82f6 0%, #1e40af 100%)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0
-                            }}
-                          >
-                            <Typography sx={{ fontSize: '32px' }}>🌍</Typography>
+                        {/* Flight Header */}
+                        <Box sx={{ 
+                          background: "linear-gradient(135deg, #058ED0 0%, #0369a1 100%)",
+                          color: "white",
+                          p: 2
+                        }}>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+                            <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                              {flight.codigoVuelo}
+                            </Typography>
+                            <Chip
+                              label={getStatusLabel(flight.estado)}
+                              size="small"
+                              sx={{
+                                ...getStatusColor(flight.estado),
+                                fontWeight: "bold"
+                              }}
+                            />
+                          </Box>
+                          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
+                            {flight.origen} → {flight.destino}
+                          </Typography>
+                        </Box>
+
+                        {/* Flight Details */}
+                        <Box sx={{ p: 3 }}>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+                            <Icon name="CalendarToday" sx={{ color: "#64748b", fontSize: 20 }} />
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              {HistorialStyles.formatDate(flight.fechaCompleta)}
+                            </Typography>
                           </Box>
 
-                          {/* Información del vuelo */}
-                          <Box sx={{ flex: 1, p: 2, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            <Box>
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                                <Typography sx={{ fontSize: '16px' }}>✈️</Typography>
-                                <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#1f2937' }}>
-                                  {vuelo.origen} → {vuelo.destino}
-                                </Typography>
-                              </Box>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+                            <Icon name="Clock" sx={{ color: "#64748b", fontSize: 20 }} />
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              {flight.horaSalida} - {flight.horaLlegada}
+                            </Typography>
+                          </Box>
 
-                              <Typography variant="body2" sx={{ color: '#6b7280', mb: 1 }}>
-                                {vuelo.clase}
-                              </Typography>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+                            <Icon name="Person" sx={{ color: "#64748b", fontSize: 20 }} />
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              {flight.pasajeros} pasajero{flight.pasajeros > 1 ? 's' : ''}
+                            </Typography>
+                          </Box>
 
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                                <Typography variant="body2" sx={{ color: '#6b7280', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                  📅 {vuelo.fecha}
-                                </Typography>
-                                <Typography variant="body2" sx={{ color: '#6b7280', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                  👥 {vuelo.pasajeros} pasajero{vuelo.pasajeros > 1 ? 's' : ''}
-                                </Typography>
-                              </Box>
-                            </Box>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3 }}>
+                            <Icon name="Person" sx={{ color: "#64748b", fontSize: 20 }} />
+                            <Typography variant="body2" sx={{ color: "#64748b" }}>
+                              {flight.clase}
+                            </Typography>
+                          </Box>
 
-                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                              <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#ef4444' }}>
-                                -${vuelo.precio.toFixed(2)}
-                              </Typography>
+                          <Divider sx={{ mb: 2 }} />
 
-                              <Chip
-                                label={getEstadoTexto(vuelo.estado)}
+                          <Box sx={HistorialStyles.HistorialVuelosStyles.priceContainer}>
+                            <Typography 
+                              variant="h5" 
+                              sx={HistorialStyles.HistorialVuelosStyles.priceStyle}
+                            >
+                              {HistorialStyles.formatPrice(flight.precio)}
+                            </Typography>
+                            
+                            {flight.estado === "proximo" && (
+                              <Button
+                                variant="outlined"
                                 size="small"
                                 sx={{
-                                  backgroundColor: getEstadoColor(vuelo.estado).bg,
-                                  color: getEstadoColor(vuelo.estado).text,
-                                  fontWeight: 'bold'
+                                  borderColor: "#058ED0",
+                                  color: "#058ED0",
+                                  "&:hover": {
+                                    backgroundColor: "rgba(5, 142, 208, 0.05)",
+                                    borderColor: "#0369a1"
+                                  }
                                 }}
-                              />
-                            </Box>
+                              >
+                                Ver Detalles
+                              </Button>
+                            )}
                           </Box>
                         </Box>
                       </CardContent>
-                    </Card>
+                    </HistorialStyles.FlightCard>
                   </Grid>
                 ))}
               </Grid>
+            )}
+          </Box>
+        </HistorialStyles.MainContainer>
+      </HistorialStyles.PageBackground>
+    </>
+  );
+}
 
-              {vuelosFiltrados.length === 0 && (
-                <Box
-                  sx={{
-                    textAlign: 'center',
-                    py: 8,
-                    color: '#6b7280'
-                  }}
-                >
-                  <Typography variant="h6" sx={{ mb: 2 }}>
-                    No se encontraron vuelos
-                  </Typography>
-                  <Typography variant="body2">
-                    Intenta con otros términos de búsqueda o filtros
-                  </Typography>
-                </Box>
-              )}
-            </Box>
-          </Card>
-        </Container>
+export default function HistorialVuelos() {
+  return (
+    <Suspense fallback={
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <CircularProgress size={60} />
       </Box>
-    </Box>
+    }>
+      <HistorialVuelosContent />
+    </Suspense>
   );
 }

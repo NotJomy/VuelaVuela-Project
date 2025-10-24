@@ -159,7 +159,8 @@ function SearchResultsContent() {
         destination: params.destination,
         departureDate: params.departureDate,
         returnDate: params.returnDate,
-        passengers: params.passengers
+        passengers: params.passengers,
+        isOneWay: !params.returnDate // Determine if it's a one-way trip based on the absence of a return date
       });
 
       console.log('✅ Respuesta de la API:', response);
