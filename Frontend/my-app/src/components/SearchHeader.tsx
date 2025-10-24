@@ -14,6 +14,7 @@ import {
   Divider,
   Typography,
   Paper,
+  Fab,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon } from "./index";
@@ -24,45 +25,6 @@ import { MuiStyles, TailwindStyles } from "../styles/tailwind-components";
 const GradientAppBar = styled(AppBar)({
   ...MuiStyles.headerAppBar,
   boxShadow: "0 4px 20px rgba(5, 142, 208, 0.3), 0 8px 32px rgba(0, 0, 0, 0.15)",
-});
-
-// Container para la información del vuelo
-const FlightInfoContainer = styled(Paper)({
-  background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
-  borderRadius: "16px",
-  padding: "8px 16px", // Reducido aún más de "12px 20px"
-  boxShadow: "0 4px 20px rgba(0, 0, 0, 0.08)",
-  border: "1px solid rgba(5, 142, 208, 0.1)",
-  margin: "0 8px", // Reducido de "0 12px"
-  flex: 1,
-  maxWidth: "800px", // Aumentado de "600px"
-});
-
-const FlightDetailChip = styled(Chip)({
-  backgroundColor: "#f1f5f9",
-  color: "#334155",
-  fontWeight: "500",
-  fontSize: "0.875rem",
-  height: "30px", // Reducido de "32px"
-  "& .MuiChip-label": {
-    padding: "0 10px", // Reducido de "0 12px"
-  },
-});
-
-const EditButton = styled(Button)({
-  borderRadius: "8px",
-  background: "linear-gradient(135deg, #058ED0 0%, #0369a1 100%)",
-  color: "white",
-  fontWeight: "600",
-  padding: "6px 16px", // Reducido de "8px 20px"
-  fontSize: "0.875rem",
-  textTransform: "none",
-  boxShadow: "0 2px 8px rgba(5, 142, 208, 0.3)",
-  "&:hover": {
-    background: "linear-gradient(135deg, #0369a1 0%, #1e40af 100%)",
-    transform: "translateY(-1px)",
-    boxShadow: "0 4px 12px rgba(5, 142, 208, 0.4)",
-  },
 });
 
 interface SearchHeaderProps {
@@ -135,107 +97,29 @@ export default function SearchHeader({
     }
   };
 
-  const formatDate = (dateString: string) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', { 
-      day: '2-digit', 
-      month: 'short',
-      year: 'numeric'
-    });
-  };
-
-  const formatDateShort = (dateString: string) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    return date.toLocaleDateString('es-ES', { 
-      day: '2-digit', 
-      month: 'short'
-    });
-  };
-
   return (
     <>
       <GradientAppBar position="fixed" sx={{ zIndex: 1100 }}>
         <Toolbar sx={{ py: 0.5, minHeight: { xs: "64px", md: "70px" } }}>
           {/* Logo Section */}
-          <Box className={TailwindStyles.headerLogoContainer} onClick={handleHomeClick}>
-            <Box className={TailwindStyles.headerLogoMobile}>
+          <Box 
+            onClick={handleHomeClick}
+            sx={{ 
+              display: "flex", 
+              alignItems: "center", 
+              flex: 1, 
+              cursor: "pointer",
+              minWidth: "180px", // Ancho mínimo para evitar que se reduzca demasiado
+              maxWidth: "300px", // Ancho máximo para controlar el crecimiento
+            }}
+          >
+            <Box sx={{ display: { xs: "block", md: "none" } }}>
               <VuelaVuelaLogoSmall />
             </Box>
-            <Box className={TailwindStyles.headerLogoDesktop}>
+            <Box sx={{ display: { xs: "none", md: "block" } }}>
               <VuelaVuelaLogoHeader />
             </Box>
           </Box>
-
-          {/* Flight Info Section - Only show if searchInfo is provided */}
-          {searchInfo && (
-            <FlightInfoContainer>
-              <Box sx={{ 
-                display: "flex", 
-                alignItems: "center", 
-                gap: { xs: 0.5, md: 1.5 }, // Reducido significativamente
-                flexWrap: "wrap",
-                justifyContent: "space-between",
-                minHeight: "36px" // Reducido de "40px"
-              }}>
-                {/* Route Information */}
-                <Box sx={{ 
-                  display: "flex", 
-                  alignItems: "center", 
-                  gap: 0.5, // Reducido de "1"
-                  flex: "1 1 auto",
-                  minWidth: "200px"
-                }}>
-                  <Typography variant="h6" sx={{ 
-                    fontWeight: "bold", 
-                    color: "#1e40af",
-                    fontSize: { xs: "1rem", md: "1.25rem" }
-                  }}>
-                    {searchInfo.origin} 
-                    <Icon 
-                      name={searchInfo.isRoundTrip ? "CompareArrows" : "East"} 
-                      sx={{ 
-                        mx: 1, 
-                        color: "#058ED0",
-                        fontSize: { xs: "1.2rem", md: "1.5rem" }
-                      }} 
-                    />
-                    {searchInfo.destination}
-                  </Typography>
-                </Box>
-
-                {/* Flight Details */}
-                <Box sx={{ 
-                  display: "flex", 
-                  gap: 0.5, // Reducido de "1"
-                  alignItems: "center",
-                  flexWrap: "wrap"
-                }}>
-                  <FlightDetailChip 
-                    icon={<Icon name="CalendarToday" />}
-                    label={searchInfo.isRoundTrip && searchInfo.returnDate
-                      ? `${formatDateShort(searchInfo.departureDate)} - ${formatDateShort(searchInfo.returnDate)}`
-                      : formatDate(searchInfo.departureDate)
-                    }
-                    size="small"
-                  />
-                  <FlightDetailChip 
-                    icon={<Icon name="Person" />}
-                    label={`${searchInfo.passengers} ${parseInt(searchInfo.passengers) === 1 ? 'Adulto' : 'Adultos'}`}
-                    size="small"
-                  />
-                  <EditButton
-                    onClick={handleEditClick}
-                    startIcon={<Icon name="Edit" />}
-                    size="small"
-                  >
-                    Editar
-                  </EditButton>
-                </Box>
-              </Box>
-            </FlightInfoContainer>
-          )}
 
           {/* Right Section */}
           <Box sx={{ 
@@ -397,6 +281,31 @@ export default function SearchHeader({
           Cerrar Sesión
         </MenuItem>
       </Menu>
+
+      {/* Floating Edit Button - Only show if searchInfo is provided */}
+      {searchInfo && onEditClick && (
+        <Fab
+          onClick={onEditClick}
+          sx={{
+            position: "fixed",
+            bottom: 24,
+            right: 24,
+            backgroundColor: "#058ED0",
+            color: "white",
+            zIndex: 1000,
+            boxShadow: "0 4px 20px rgba(5, 142, 208, 0.4)",
+            "&:hover": {
+              backgroundColor: "#0369a1",
+              transform: "scale(1.1)",
+              boxShadow: "0 6px 25px rgba(5, 142, 208, 0.5)",
+            },
+            transition: "all 0.3s ease-in-out",
+          }}
+          aria-label="editar búsqueda"
+        >
+          <Icon name="Edit" />
+        </Fab>
+      )}
     </>
   );
 }

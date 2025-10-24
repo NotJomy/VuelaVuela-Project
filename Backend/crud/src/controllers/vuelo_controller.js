@@ -1,4 +1,6 @@
 import * as VueloModel from "../models/vueloModel.js";
+import pool from "../database.js";
+import { getPoolStats, generatePoolReport } from "../utils/connectionMonitor.js";
 
 export const getVuelos = async (req, res) => {
   try {
@@ -102,6 +104,9 @@ export const removeVuelo = async (req, res) => {
 export const searchVuelos = async (req, res) => {
   const { origin, destination, departureDate, returnDate, passengers, isOneWay } = req.query;
 
+  // Variable para manejar una sola conexión
+  let client = null;
+
   try {
     // Validar parámetros requeridos
     if (!origin || !destination || !departureDate) {
@@ -127,16 +132,87 @@ export const searchVuelos = async (req, res) => {
 
     console.log(`🔍 Tipo de vuelo: ${isOneWayFlight ? 'Solo ida' : 'Ida y vuelta'}`);
     
-    // Buscar vuelos de ida
-    console.log(`🔍 Buscando vuelos de ida: ${origin} → ${destination} (${departureDate})`);
-    const outboundFlights = await VueloModel.searchVuelos(origin, destination, departureDate);
-    console.log(`✅ Vuelos de ida encontrados: ${outboundFlights.length}`);
+    // ===== OPTIMIZACIÓN: Usar una sola conexión para todas las consultas =====
+    console.log('🔗 Obteniendo conexión del pool...');
+    client = await pool.connect();
+    console.log('✅ Conexión obtenida exitosamente');
 
-    // Buscar vuelos de regreso solo si no es vuelo único y hay fecha de regreso válida
+    // Consulta SQL optimizada para vuelos con cálculo de asientos disponibles
+    const flightSearchQuery = `
+      SELECT *, 
+       CASE 
+         WHEN asientos IS NOT NULL THEN (
+           SELECT COUNT(*)::integer 
+           FROM json_array_elements(asientos) AS asiento 
+           WHERE asiento->>'estado' = 'disponible'
+         )
+         ELSE 0
+       END as asientos_disponibles_calculados
+       FROM Vuelo 
+       WHERE LOWER(origen) = LOWER($1) 
+       AND LOWER(destino) = LOWER($2) 
+       AND fechaSalida = $3 
+       AND estado = 'disponible'
+       ORDER BY horaSalida ASC`;
+
+    // Buscar vuelos de ida usando la conexión compartida
+    console.log(`🔍 Buscando vuelos de ida: ${origin} → ${destination} (${departureDate})`);
+    console.log(`🔍 Parámetros de búsqueda exactos:`);
+    console.log(`   - Origen (LOWER): "${origin.toLowerCase()}"`);
+    console.log(`   - Destino (LOWER): "${destination.toLowerCase()}"`);
+    console.log(`   - Fecha: "${departureDate}"`);
+    console.log(`   - Tipo: isOneWay = ${isOneWayFlight}`);
+    
+    const outboundResult = await client.query(flightSearchQuery, [origin, destination, departureDate]);
+    console.log(`🔍 Vuelos encontrados (antes de filtro asientos): ${outboundResult.rows.length}`);
+    
+    // Debug: Mostrar todos los vuelos encontrados
+    if (outboundResult.rows.length > 0) {
+      console.log(`📋 Vuelos encontrados en BD:`);
+      outboundResult.rows.forEach((vuelo, index) => {
+        console.log(`   ${index + 1}. ID: ${vuelo.idvuelo}, Código: ${vuelo.codigovuelo}`);
+        console.log(`      Ruta: ${vuelo.origen} → ${vuelo.destino}`);
+        console.log(`      Fecha: ${vuelo.fechasalida}, Hora: ${vuelo.horasalida}`);
+        console.log(`      Estado: ${vuelo.estado}`);
+        console.log(`      Asientos disponibles: ${vuelo.asientos_disponibles_calculados || 0}`);
+      });
+    } else {
+      console.log(`❌ No se encontraron vuelos en la BD con estos criterios`);
+      
+      // Debug adicional: Buscar vuelos similares sin filtros estrictos
+      console.log(`🔍 Buscando vuelos similares para debug...`);
+      const debugQuery = `
+        SELECT idvuelo, codigovuelo, origen, destino, fechasalida, estado 
+        FROM Vuelo 
+        WHERE (LOWER(origen) LIKE LOWER($1) OR LOWER(destino) LIKE LOWER($2))
+        LIMIT 10`;
+      
+      const debugResult = await client.query(debugQuery, [`%${origin}%`, `%${destination}%`]);
+      if (debugResult.rows.length > 0) {
+        console.log(`📋 Vuelos similares encontrados:`);
+        debugResult.rows.forEach((vuelo, index) => {
+          console.log(`   ${index + 1}. ${vuelo.codigovuelo}: ${vuelo.origen} → ${vuelo.destino} (${vuelo.fechasalida}) - Estado: ${vuelo.estado}`);
+        });
+      } else {
+        console.log(`❌ No se encontraron vuelos similares`);
+      }
+    }
+    
+    const outboundFlights = outboundResult.rows.filter(vuelo => {
+      const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
+      return asientosDisponibles > 0;
+    });
+    console.log(`✅ Vuelos de ida encontrados (después de filtro asientos): ${outboundFlights.length}`);
+
+    // Buscar vuelos de regreso usando la MISMA conexión (si es necesario)
     let returnFlights = [];
     if (!isOneWayFlight && normalizedReturnDate) {
       console.log(`🔍 Buscando vuelos de regreso: ${destination} → ${origin} (${normalizedReturnDate})`);
-      returnFlights = await VueloModel.searchVuelos(destination, origin, normalizedReturnDate);
+      const returnResult = await client.query(flightSearchQuery, [destination, origin, normalizedReturnDate]);
+      returnFlights = returnResult.rows.filter(vuelo => {
+        const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
+        return asientosDisponibles > 0;
+      });
       console.log(`✅ Vuelos de regreso encontrados: ${returnFlights.length}`);
     } else if (isOneWayFlight) {
       console.log(`ℹ️ Vuelo de solo ida - no se buscan vuelos de regreso`);
@@ -193,10 +269,19 @@ export const searchVuelos = async (req, res) => {
       }
     };
 
+    console.log('✅ Búsqueda completada exitosamente');
     res.json(response);
+    
   } catch (error) {
-    console.error("Error en búsqueda de vuelos:", error);
+    console.error("❌ Error en búsqueda de vuelos:", error);
     res.status(500).json({ error: "Error al buscar vuelos", details: error.message });
+  } finally {
+    // ===== CRÍTICO: Liberar la conexión SIEMPRE =====
+    if (client) {
+      console.log('🔄 Liberando conexión del pool...');
+      client.release();
+      console.log('✅ Conexión liberada exitosamente');
+    }
   }
 };
 
@@ -277,5 +362,102 @@ export const getAsientosStats = async (req, res) => {
   } catch (error) {
     console.error('❌ Error obteniendo estadísticas:', error);
     res.status(500).json({ error: error.message });
+  }
+};
+
+/**
+ * ENDPOINT DE DEBUGGING: Obtener estadísticas del pool de conexiones
+ */
+export const getConnectionStats = async (req, res) => {
+  try {
+    console.log('🔍 === ENDPOINT DEBUG: Estadísticas de conexiones ===');
+    
+    const report = generatePoolReport();
+    
+    res.json({
+      success: true,
+      message: "Estadísticas del pool obtenidas exitosamente",
+      connectionStats: report,
+      recommendations: report.hasLeak ? [
+        "Verificar que todas las conexiones se liberan correctamente",
+        "Revisar funciones que usan client.release()",
+        "Considerar reducir el tiempo de idle timeout"
+      ] : [
+        "Pool funcionando correctamente",
+        "Conexiones se están liberando apropiadamente"
+      ]
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo estadísticas de conexiones:', error);
+    res.status(500).json({ 
+      success: false,
+      error: "Error al obtener estadísticas de conexiones",
+      details: error.message 
+    });
+  }
+};
+
+/**
+ * ENDPOINT DE DEBUGGING: Listar todos los vuelos en la base de datos
+ */
+export const debugAllFlights = async (req, res) => {
+  let client = null;
+  try {
+    console.log('🔍 === ENDPOINT DEBUG: Listando todos los vuelos ===');
+    
+    client = await pool.connect();
+    
+    const query = `
+      SELECT 
+        idvuelo, 
+        codigovuelo, 
+        origen, 
+        destino, 
+        fechasalida, 
+        horasalida,
+        estado,
+        tipo,
+        CASE 
+          WHEN asientos IS NOT NULL THEN (
+            SELECT COUNT(*)::integer 
+            FROM json_array_elements(asientos) AS asiento 
+            WHERE asiento->>'estado' = 'disponible'
+          )
+          ELSE 0
+        END as asientos_disponibles
+      FROM Vuelo 
+      ORDER BY fechasalida DESC`;
+    
+    const result = await client.query(query);
+    
+    console.log(`📋 Total de vuelos en BD: ${result.rows.length}`);
+    
+    res.json({
+      success: true,
+      message: `Se encontraron ${result.rows.length} vuelos en la base de datos`,
+      totalFlights: result.rows.length,
+      flights: result.rows.map(flight => ({
+        id: flight.idvuelo,
+        codigo: flight.codigovuelo,
+        ruta: `${flight.origen} → ${flight.destino}`,
+        fecha: flight.fechasalida,
+        hora: flight.horasalida,
+        estado: flight.estado,
+        tipo: flight.tipo,
+        asientosDisponibles: flight.asientos_disponibles
+      }))
+    });
+    
+  } catch (error) {
+    console.error('❌ Error obteniendo todos los vuelos:', error);
+    res.status(500).json({ 
+      success: false,
+      error: "Error al obtener lista de vuelos",
+      details: error.message 
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 };

@@ -98,7 +98,7 @@ const cities = [
 ];
 
 // Lista de pasajeros
-const passengers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const passengers = ["1", "2", "3", "4", "5"];
 
 interface SearchErrors {
   origin?: string;

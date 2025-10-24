@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../../src/contexts/AuthContext";
-import { flightService, Flight } from "../../../src/services/flightService";
+import { apiService } from "../../../src/services/api";
 import {
   TextField,
   InputAdornment,
@@ -12,11 +12,27 @@ import {
 import { Icon } from "../../../src/components";
 import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
 
+// Interface para vuelos de gestión (estructura real de la BD)
+interface AdminFlight {
+  id: string;
+  codigovuelo: string;
+  origen: string;
+  destino: string;
+  fechasalida: string;
+  horasalida: string;
+  fechallegada: string;
+  horallegada: string;
+  duracion: string;
+  costo: number;
+  tipo: string;
+  estado: string;
+}
+
 export default function ManageFlightsPage() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
+  const [flights, setFlights] = useState<AdminFlight[]>([]);
+  const [selectedFlight, setSelectedFlight] = useState<AdminFlight | null>(null);
   const [searchCode, setSearchCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [editingPrice, setEditingPrice] = useState(false);
@@ -67,12 +83,52 @@ export default function ManageFlightsPage() {
   const loadFlights = async () => {
     try {
       setLoading(true);
-      const flightsData = await flightService.getAllFlights();
-      setFlights(flightsData);
+      
+      // Intentar con getAllFlights primero
+      let flightsData;
+      try {
+        flightsData = await apiService.getAllFlights();
+      } catch (apiError) {
+        // Si falla, intentar llamada directa al endpoint
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/vuelos`);
+        if (!response.ok) {
+          throw new Error(`Error HTTP: ${response.status}`);
+        }
+        flightsData = await response.json();
+      }
+      
+      if (!Array.isArray(flightsData)) {
+        setShowError(true);
+        setErrorMessage("Formato de datos incorrecto recibido del servidor");
+        return;
+      }
+      
+      if (flightsData.length === 0) {
+        setFlights([]);
+        return;
+      }
+      
+      // Asumir que los datos vienen directamente con la estructura de la BD
+      const mappedFlights: AdminFlight[] = flightsData.map((flight: any) => ({
+        id: flight.idvuelo || flight.id || '',
+        codigovuelo: flight.codigovuelo || flight.flightNumber || '',
+        origen: flight.origen || flight.origin || '',
+        destino: flight.destino || flight.destination || '',
+        fechasalida: flight.fechasalida || flight.departureDate || '',
+        horasalida: flight.horasalida || flight.departureTime || '',
+        fechallegada: flight.fechallegada || flight.arrivalDate || '',
+        horallegada: flight.horallegada || flight.arrivalTime || '',
+        duracion: flight.duracion || flight.duration || '',
+        costo: flight.costo || flight.price || 0,
+        tipo: flight.tipo || (flight.class === 'business' ? 'internacional' : 'nacional') || 'nacional',
+        estado: flight.estado || 'disponible'
+      }));
+      
+      setFlights(mappedFlights);
     } catch (error) {
       console.error("Error al cargar vuelos:", error);
       setShowError(true);
-      setErrorMessage("Error al cargar los vuelos");
+      setErrorMessage("Error al cargar los vuelos: " + (error instanceof Error ? error.message : 'Error desconocido'));
     } finally {
       setLoading(false);
     }
@@ -80,10 +136,10 @@ export default function ManageFlightsPage() {
 
   // Filtrar vuelos por código
   const filteredFlights = flights.filter(flight =>
-    flight.codigoVuelo && flight.codigoVuelo.toLowerCase().includes(searchCode.toLowerCase())
+    flight.codigovuelo && flight.codigovuelo.toLowerCase().includes(searchCode.toLowerCase())
   );
 
-  const handleFlightSelect = (flight: Flight) => {
+  const handleFlightSelect = (flight: AdminFlight) => {
     setSelectedFlight(flight);
     setNewPrice((flight.costo || 0).toString());
     setEditingPrice(false);
@@ -98,16 +154,29 @@ export default function ManageFlightsPage() {
 
     try {
       setLoading(true);
-      const updatedFlight = {
-        ...selectedFlight,
-        costo: parseFloat(newPrice)
-      };
       
-      await flightService.updateFlight(selectedFlight.idVuelo!, updatedFlight);
+      // Usar fetch directamente para actualizar el precio
+      const token = localStorage.getItem('vuelavuela_token');
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/vuelos/${selectedFlight.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          costo: parseFloat(newPrice)
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al actualizar el precio');
+      }
+
+      const updatedFlight = await response.json();
       
       // Actualizar el vuelo en la lista
       setFlights(prev => prev.map(flight => 
-        flight.idVuelo === selectedFlight.idVuelo ? updatedFlight : flight
+        flight.id === selectedFlight.id ? updatedFlight : flight
       ));
       setSelectedFlight(updatedFlight);
       setEditingPrice(false);
@@ -133,10 +202,22 @@ export default function ManageFlightsPage() {
 
     try {
       setLoading(true);
-      await flightService.deleteFlight(selectedFlight.idVuelo!);
+      
+      // Usar fetch directamente para eliminar el vuelo
+      const token = localStorage.getItem('vuelavuela_token');
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/vuelos/${selectedFlight.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al eliminar el vuelo');
+      }
       
       // Remover el vuelo de la lista
-      setFlights(prev => prev.filter(flight => flight.idVuelo !== selectedFlight.idVuelo));
+      setFlights(prev => prev.filter(flight => flight.id !== selectedFlight.id));
       setSelectedFlight(null);
       setDeleteDialogOpen(false);
       
@@ -281,22 +362,23 @@ export default function ManageFlightsPage() {
                     <div className="text-center py-8">
                       <Icon name="FlightTakeoff" sx={{ fontSize: 48, color: "#cbd5e1", mb: 2 }} />
                       <p className="text-gray-500">No se encontraron vuelos</p>
+                      {flights.length > 0 && <p className="text-gray-400 text-sm mt-2">Total de vuelos: {flights.length}, pero ninguno coincide con la búsqueda</p>}
                     </div>
                   ) : (
                     filteredFlights.map((flight) => (
                       <div
-                        key={flight.idVuelo}
+                        key={flight.id}
                         onClick={() => handleFlightSelect(flight)}
                         className={cn(
                           "p-4 rounded-xl border-2 cursor-pointer transition-all duration-200",
-                          selectedFlight?.idVuelo === flight.idVuelo
+                          selectedFlight?.id === flight.id
                             ? "border-green-500 bg-green-50 shadow-md"
                             : "border-gray-200 bg-white hover:border-green-300 hover:shadow-sm"
                         )}
                       >
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-bold text-green-700 text-lg">
-                            {flight.codigoVuelo}
+                            {flight.codigovuelo}
                           </span>
                           <span className={cn("px-2 py-1 text-xs rounded-full border", getStatusColor(flight.estado || ""))}>
                             {getStatusText(flight.estado || "")}
@@ -333,7 +415,7 @@ export default function ManageFlightsPage() {
                     {/* Información Principal */}
                     <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-200">
                       <h4 className="text-2xl font-bold text-green-700 mb-2">
-                        {selectedFlight.codigoVuelo}
+                        {selectedFlight.codigovuelo}
                       </h4>
                       <div className="space-y-2 text-sm">
                         <div className="flex items-center gap-2">
@@ -349,14 +431,14 @@ export default function ManageFlightsPage() {
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <Icon name="Badge" sx={{ fontSize: 18, color: "#059669" }} />
-                          <span className="font-semibold">Clase:</span>
+                          <Icon name="LocationOn" sx={{ fontSize: 18, color: "#059669" }} />
+                          <span className="font-semibold">Estado:</span>
                           <Chip 
-                            label={selectedFlight.clase === "estandar" ? "Estándar" : "Business"}
+                            label={getStatusText(selectedFlight.estado || "")}
                             size="small"
                             sx={{ 
-                              backgroundColor: selectedFlight.clase === "estandar" ? "#f3f4f6" : "#fef3c7",
-                              color: selectedFlight.clase === "estandar" ? "#374151" : "#92400e"
+                              backgroundColor: getStatusColor(selectedFlight.estado || "").replace('border-', '').replace('text-', ''),
+                              color: "#fff"
                             }}
                           />
                         </div>
@@ -392,22 +474,22 @@ export default function ManageFlightsPage() {
                           <p className="text-xs text-gray-500 mb-1">Salida</p>
                           <div className="flex items-center gap-1">
                             <Icon name="CalendarToday" sx={{ fontSize: 14, color: "#64748b" }} />
-                            <span className="text-sm">{selectedFlight.fechaSalida}</span>
+                            <span className="text-sm">{selectedFlight.fechasalida}</span>
                           </div>
                           <div className="flex items-center gap-1 mt-1">
                             <Icon name="Clock" sx={{ fontSize: 14, color: "#64748b" }} />
-                            <span className="text-sm">{selectedFlight.horaSalida}</span>
+                              <span className="text-sm">{selectedFlight.horasalida}</span>
                           </div>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Llegada</p>
                           <div className="flex items-center gap-1">
                             <Icon name="CalendarToday" sx={{ fontSize: 14, color: "#64748b" }} />
-                            <span className="text-sm">{selectedFlight.fechaLlegada}</span>
+                            <span className="text-sm">{selectedFlight.fechallegada}</span>
                           </div>
                           <div className="flex items-center gap-1 mt-1">
                             <Icon name="Clock" sx={{ fontSize: 14, color: "#64748b" }} />
-                            <span className="text-sm">{selectedFlight.horaLlegada}</span>
+                              <span className="text-sm">{selectedFlight.horallegada}</span>
                           </div>
                         </div>
                       </div>
@@ -485,8 +567,9 @@ export default function ManageFlightsPage() {
                           <button
                             onClick={handleEditPrice}
                             className={cn(
-                              "w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl",
-                              "font-medium transition-all duration-200 shadow-md hover:shadow-lg"
+                              TailwindStyles.primaryButton,
+                              "w-full bg-blue-600 hover:bg-blue-700 text-white",
+                              "border-blue-600 hover:border-blue-700"
                             )}
                           >
                             <Icon name="Edit" sx={{ fontSize: 18, mr: 0.5 }} />
@@ -494,32 +577,19 @@ export default function ManageFlightsPage() {
                           </button>
                         </div>
                       )}
-
-                      <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Asientos Totales:</span>
-                          <span className="font-semibold">{selectedFlight.asientosTotales}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Asientos Disponibles:</span>
-                          <span className="font-semibold text-green-600">{selectedFlight.asientosDisponibles}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Asientos Ocupados:</span>
-                          <span className="font-semibold text-orange-600">
-                            {(selectedFlight.asientosTotales || 0) - (selectedFlight.asientosDisponibles || 0)}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
                     {/* Botón Eliminar */}
                     <button
-                      onClick={() => setDeleteDialogOpen(true)}
+                      onClick={() => handleDeleteFlight(selectedFlight)}
                       className={cn(
-                        "w-full px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl",
-                        "font-semibold transition-all duration-200 shadow-lg hover:shadow-xl",
-                        "flex items-center justify-center gap-2"
+                        "px-8 py-3 bg-gradient-to-r from-red-600 to-red-700",
+                        "hover:from-red-700 hover:to-red-800",
+                        "text-white font-semibold text-lg rounded-xl",
+                        "shadow-lg hover:shadow-xl",
+                        "transform hover:-translate-y-1 transition-all duration-200",
+                        "focus:outline-none focus:ring-4 focus:ring-red-300",
+                        "w-full flex items-center justify-center gap-2"
                       )}
                     >
                       <Icon name="Delete" sx={{ fontSize: 20 }} />
@@ -547,7 +617,7 @@ export default function ManageFlightsPage() {
                 </div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-2">¿Eliminar Vuelo?</h3>
                 <p className="text-gray-600">
-                  ¿Estás seguro de que deseas eliminar el vuelo <span className="font-bold text-gray-900">{selectedFlight?.codigoVuelo}</span>?
+                  ¿Estás seguro de que deseas eliminar el vuelo <span className="font-bold text-gray-900">{selectedFlight?.codigovuelo}</span>?
                 </p>
                 <p className="text-sm text-red-600 mt-2">Esta acción no se puede deshacer.</p>
               </div>

@@ -96,9 +96,9 @@ export default function CreateAdminPage() {
   const { user, isRoot, token, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
-  const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [hasGeneralError, setHasGeneralError] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState({ 
     strength: 'none', 
     score: 0, 
@@ -148,11 +148,11 @@ export default function CreateAdminPage() {
   }, [showSuccess]);
 
   useEffect(() => {
-    if (showError) {
-      const timer = setTimeout(() => setShowError(false), 6000);
+    if (hasGeneralError) {
+      const timer = setTimeout(() => setHasGeneralError(false), 6000);
       return () => clearTimeout(timer);
     }
-  }, [showError]);
+  }, [hasGeneralError]);
 
   const validateForm = (): boolean => {
     const newErrors = {
@@ -206,10 +206,11 @@ export default function CreateAdminPage() {
       [field]: value
     }));
 
-    // Limpiar errores de conflicto
+    // Limpiar errores de conflicto y general
     if (field === 'email' || field === 'username') {
       setConflictFields(prev => ({ ...prev, [field]: false }));
     }
+    setHasGeneralError(false);
 
     // Validar fortaleza de contraseña
     if (field === 'password') {
@@ -297,7 +298,7 @@ export default function CreateAdminPage() {
       }
     } catch (error) {
       console.error("Error:", error);
-      setShowError(true);
+      setHasGeneralError(true);
       setErrorMessage(error instanceof Error ? error.message : "Error al crear el administrador");
     } finally {
       setLoading(false);
@@ -381,15 +382,21 @@ export default function CreateAdminPage() {
                       type="email"
                       value={formData.email}
                       onChange={handleInputChange('email')}
-                      error={!!errors.email || conflictFields.email}
-                      helperText={errors.email || (conflictFields.email ? "Este correo ya está registrado" : "")}
-                      required
+                      error={!!errors.email || conflictFields.email || hasGeneralError}
+                      helperText={
+                        errors.email || 
+                        (conflictFields.email ? "Este correo ya está registrado" : "") ||
+                        (hasGeneralError ? errorMessage : "")
+                      }
                       sx={{
                         '& .MuiOutlinedInput-root': {
                           borderRadius: '12px',
                           '& fieldset': {
                             borderRadius: '12px',
                           },
+                        },
+                        '& .MuiFormLabel-asterisk': {
+                          display: 'none',
                         },
                         ...(conflictFields.email && {
                           '& .MuiOutlinedInput-root': {
@@ -412,16 +419,22 @@ export default function CreateAdminPage() {
                       label="Nombre de Usuario"
                       value={formData.username}
                       onChange={handleInputChange('username')}
-                      error={!!errors.username || conflictFields.username}
-                      helperText={errors.username || (conflictFields.username ? "Este nombre de usuario ya está en uso" : "")}
+                      error={!!errors.username || conflictFields.username || hasGeneralError}
+                      helperText={
+                        errors.username || 
+                        (conflictFields.username ? "Este nombre de usuario ya está en uso" : "") ||
+                        (hasGeneralError && !errors.username && !conflictFields.username ? errorMessage : "")
+                      }
                       placeholder="usuario123"
-                      required
                       sx={{
                         '& .MuiOutlinedInput-root': {
                           borderRadius: '12px',
                           '& fieldset': {
                             borderRadius: '12px',
                           },
+                        },
+                        '& .MuiFormLabel-asterisk': {
+                          display: 'none',
                         },
                         ...(conflictFields.username && {
                           '& .MuiOutlinedInput-root': {
@@ -447,15 +460,20 @@ export default function CreateAdminPage() {
                       type={showPassword ? "text" : "password"}
                       value={formData.password}
                       onChange={handleInputChange('password')}
-                      error={!!errors.password}
-                      helperText={errors.password}
-                      required
+                      error={!!errors.password || hasGeneralError}
+                      helperText={
+                        errors.password ||
+                        (hasGeneralError && !errors.password ? errorMessage : "")
+                      }
                       sx={{
                         '& .MuiOutlinedInput-root': {
                           borderRadius: '12px',
                           '& fieldset': {
                             borderRadius: '12px',
                           },
+                        },
+                        '& .MuiFormLabel-asterisk': {
+                          display: 'none',
                         },
                       }}
                       InputProps={{
@@ -567,20 +585,6 @@ export default function CreateAdminPage() {
               <span>{errorMessage || "¡Operación exitosa!"}</span>
               <button 
                 onClick={() => setShowSuccess(false)}
-                className={TailwindStyles.notificationCloseButton}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {/* Error Notification */}
-          {showError && (
-            <div className={TailwindStyles.errorNotification}>
-              <Icon name="Alert" sx={{ mr: 1 }} />
-              <span>{errorMessage}</span>
-              <button 
-                onClick={() => setShowError(false)}
                 className={TailwindStyles.notificationCloseButton}
               >
                 ✕

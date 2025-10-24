@@ -40,7 +40,7 @@ const cities = [
   "São Paulo", "Río de Janeiro"
 ];
 
-const passengers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const passengers = ["1", "2", "3", "4", "5"];
 
 // Constantes para el slider de precios
 const MIN_PRICE = 100000;
@@ -572,7 +572,10 @@ function BusquedaContent() {
       month: 'long', 
       day: 'numeric' 
     };
-    return new Date(dateString).toLocaleDateString('es-ES', options);
+    // Evitar problemas de zona horaria parseando la fecha manualmente
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(year, month - 1, day); // month - 1 porque Date usa 0-indexado para meses
+    return date.toLocaleDateString('es-ES', options);
   };
 
   const formatPrice = (price: number) => {
