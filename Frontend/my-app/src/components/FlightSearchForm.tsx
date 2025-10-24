@@ -26,13 +26,19 @@ import dayjs from "dayjs";
 // Switch personalizado con el color azul del botón de búsqueda
 const BlueSwitch = styled(Switch)(({ theme }) => ({
   '& .MuiSwitch-switchBase.Mui-checked': {
-    color: '#058ED0',
+    color: '#fbbf24',
     '&:hover': {
-      backgroundColor: alpha('#058ED0', theme.palette.action.hoverOpacity),
+      backgroundColor: alpha('#fbbf24', theme.palette.action.hoverOpacity),
     },
   },
   '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-    backgroundColor: '#058ED0',
+    backgroundColor: '#fbbf24',
+  },
+  '& .MuiSwitch-track': {
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  '& .MuiSwitch-switchBase': {
+    color: 'rgba(255, 255, 255, 0.7)',
   },
 }));
 
@@ -83,10 +89,11 @@ const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) =
 
 // Styled components
 const SearchSection = styled(Box)({
-  backgroundColor: "#f8fafc",
+  backgroundColor: "transparent",
   padding: "40px 20px",
   marginTop: "0px",
-  borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
+  position: "relative",
+  zIndex: 1,
 });
 
 // Lista de ciudades
@@ -262,18 +269,29 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
             <Typography 
               variant="h4" 
               component="h1" 
-              className={TailwindStyles.searchTitle}
-              sx={{ textAlign: "center", mb: 2, fontWeight: "bold" }}
+              sx={{ 
+                textAlign: "center", 
+                mb: 2, 
+                fontWeight: "bold",
+                color: "white",
+                textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)"
+              }}
             >
-              ¿A dónde quieres volar?
+              Encuentra tu próximo destino
             </Typography>
             <Typography 
               variant="body1"
-              className={TailwindStyles.searchSubtitle}
-              sx={{ textAlign: "center", maxWidth: "500px", mx: "auto", mb: 3 }}
+              sx={{ 
+                textAlign: "center", 
+                maxWidth: "500px", 
+                mx: "auto", 
+                mb: 4,
+                color: "rgba(255, 255, 255, 0.9)",
+                textShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
+                fontSize: "1.1rem"
+              }}
             >
-              Encuentra los mejores vuelos para tu próximo destino. 
-              Completa la información básica y te llevaremos a opciones personalizadas.
+              Las mejores ofertas de vuelos te esperan. ¿A dónde te llevamos hoy?
             </Typography>
 
             {/* Switch para tipo de vuelo */}
@@ -299,13 +317,14 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Icon 
                       name={isRoundTrip ? "CompareArrows" : "East"} 
-                      sx={{ color: isRoundTrip ? "#058ED0" : "#64748b" }} 
+                      sx={{ color: "white" }} 
                     />
                     <Typography 
                       variant="body1" 
                       sx={{ 
-                        fontWeight: "500",
-                        color: isRoundTrip ? "#058ED0" : "#64748b"
+                        fontWeight: "600",
+                        color: "white",
+                        textShadow: "0 1px 2px rgba(0, 0, 0, 0.2)"
                       }}
                     >
                       {isRoundTrip ? "Ida y vuelta" : "Solo ida"}

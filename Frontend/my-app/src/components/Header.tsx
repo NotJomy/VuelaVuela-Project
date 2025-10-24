@@ -77,26 +77,77 @@ export default function Header({ showCartButton = true, showReserveButton = true
             </Box>
           </Box>
 
-          {/* Desktop Menu */}
-          <Box className={TailwindStyles.headerDesktopMenu}>
+          {/* Center Navigation Menu */}
+          <Box sx={{ 
+            display: { xs: 'none', md: 'flex' },
+            flex: 1,
+            justifyContent: 'center',
+            gap: 4,
+            ml: 4,
+            mr: 4
+          }}>
             <Button
               color="inherit"
               onClick={() => router.push("/check-in/online")}
-              sx={MuiStyles.headerMenuButton}
+              sx={{
+                ...MuiStyles.headerMenuButton,
+                fontWeight: 600,
+                fontSize: '0.95rem',
+                px: 3,
+                py: 1,
+                borderRadius: 2,
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  transform: 'translateY(-1px)',
+                }
+              }}
             >
               CHECK IN
             </Button>
             <Button
               color="inherit"
-              sx={MuiStyles.headerMenuButton}
+              sx={{
+                ...MuiStyles.headerMenuButton,
+                fontWeight: 600,
+                fontSize: '0.95rem',
+                px: 3,
+                py: 1,
+                borderRadius: 2,
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  transform: 'translateY(-1px)',
+                }
+              }}
             >
               NOTICIAS
             </Button>
+          </Box>
+
+          {/* Right Side Menu */}
+          <Box sx={{ 
+            display: { xs: 'none', md: 'flex' },
+            alignItems: 'center',
+            gap: 2
+          }}>
             {showReserveButton && (
               <Button
                 color="inherit"
                 onClick={handleReserveClick}
-                sx={MuiStyles.headerMenuButton}
+                sx={{
+                  ...MuiStyles.headerMenuButton,
+                  fontWeight: 600,
+                  fontSize: '0.95rem',
+                  px: 3,
+                  py: 1,
+                  borderRadius: 2,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    transform: 'translateY(-1px)',
+                  }
+                }}
               >
                 RESERVAR
               </Button>

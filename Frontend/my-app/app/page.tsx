@@ -402,29 +402,49 @@ const NewsSection = () => {
   };
 
   return (
-    <Container maxWidth="lg" sx={{ my: 6 }}>
-      <Box sx={{ textAlign: 'center', mb: 4 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 2 }}>
+    <Container maxWidth="lg" sx={{ py: 6, position: 'relative', zIndex: 1 }}>
+      <Box sx={{ textAlign: 'center', mb: 6 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', mb: 3 }}>
           <Box
             sx={{
               backgroundColor: '#0ea5e9',
               borderRadius: '50%',
-              width: 40,
-              height: 40,
+              width: 50,
+              height: 50,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              mr: 2
+              mr: 3,
+              boxShadow: '0 8px 24px rgba(14, 165, 233, 0.3)'
             }}
           >
-            <Typography sx={{ color: 'white', fontSize: '20px' }}>🔔</Typography>
+            <Typography sx={{ color: 'white', fontSize: '24px' }}>🔔</Typography>
           </Box>
-          <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#1f2937' }}>
+          <Typography variant="h4" sx={{ 
+            fontWeight: 'bold', 
+            color: '#1f2937',
+            position: 'relative',
+            '&::after': {
+              content: '""',
+              position: 'absolute',
+              bottom: -8,
+              left: 0,
+              width: '100%',
+              height: 3,
+              background: 'linear-gradient(90deg, #0ea5e9, #3b82f6)',
+              borderRadius: 2
+            }
+          }}>
             Noticias y Ofertas
           </Typography>
         </Box>
-        <Typography variant="subtitle1" sx={{ color: '#6b7280' }}>
-          Mantente Informado
+        <Typography variant="subtitle1" sx={{ 
+          color: '#6b7280',
+          fontSize: '1.1rem',
+          maxWidth: '600px',
+          mx: 'auto'
+        }}>
+          Mantente Informado sobre las últimas novedades, promociones exclusivas y actualizaciones importantes
         </Typography>
       </Box>
 
@@ -1066,11 +1086,32 @@ export default function Home() {
       {/* Header */}
       <Header showCartButton={true} showReserveButton={false} />
 
-      {/* Search Section */}
-      <FlightSearchForm />
+      {/* Search Section with distinct background */}
+      <Box sx={{ 
+        background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)',
+        py: 8,
+        position: 'relative',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 1000 100\' fill=\'%23ffffff\' opacity=\'0.1\'%3E%3Cpath d=\'M0,20 Q250,0 500,20 T1000,20 L1000,100 L0,100 Z\'/%3E%3C/svg%3E") repeat-x',
+          backgroundSize: '1000px 100px',
+          pointerEvents: 'none',
+        }
+      }}>
+        <FlightSearchForm />
+      </Box>
 
-      {/* Main Content */}
-      <Box className={TailwindStyles.mainContent}>
+      {/* Main Content with light background */}
+      <Box sx={{ 
+        background: 'linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%)',
+        py: 8,
+        minHeight: '80vh'
+      }}>
         <Container maxWidth="lg">
           {/* Sección de bienvenida para usuarios autenticados */}
           <UserWelcomeSection 
@@ -1079,177 +1120,454 @@ export default function Home() {
             onProfileClick={handleProfileClick}
           />
 
-          {/* Destinos Populares */}
-          <Typography 
-            variant="h4"
-            className={TailwindStyles.popularDestinationsTitle}
-            sx={{ textAlign: "center", mb: 4, fontWeight: "bold", color: "#1f2937" }}
-          >
-            Destinos Populares
-          </Typography>
+          {/* Destinos Populares Section with white background */}
+          <Box sx={{
+            backgroundColor: 'white',
+            borderRadius: 4,
+            p: 6,
+            mb: 6,
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)',
+            border: '1px solid rgba(0, 0, 0, 0.05)'
+          }}>
+            <Typography 
+              variant="h4"
+              sx={{ 
+                textAlign: "center", 
+                mb: 6, 
+                fontWeight: "bold", 
+                color: "#1f2937",
+                position: 'relative',
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  bottom: -16,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  width: 80,
+                  height: 4,
+                  background: 'linear-gradient(90deg, #0ea5e9, #3b82f6)',
+                  borderRadius: 2
+                }
+              }}
+            >
+              Destinos Populares
+            </Typography>
+            <Typography 
+              variant="subtitle1" 
+              sx={{ 
+                textAlign: "center", 
+                mb: 4, 
+                color: "#6b7280",
+                fontSize: '1.1rem'
+              }}
+            >
+              Descubre los lugares más visitados y encuentra tu próxima aventura
+            </Typography>
 
-          <Grid container spacing={3} sx={{ mb: 6 }}>
-            {popularDestinations.map((destination, index) => (
-              <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-                <Card className={TailwindStyles.destinationCard}>
-                  <Box
-                    sx={{
+            <Grid container spacing={3}>
+              {popularDestinations.map((destination, index) => (
+                <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
+                  <Card sx={{
+                    borderRadius: 3,
+                    overflow: 'hidden',
+                    transition: 'all 0.3s ease',
+                    cursor: 'pointer',
+                    '&:hover': {
+                      transform: 'translateY(-8px)',
+                      boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
+                    }
+                  }}>
+                    <Box sx={{
                       height: 200,
                       background: destination.gradient,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      position: "relative",
-                    }}
-                  >
-                    <Icon name="Place" sx={{ fontSize: 60, color: "white", opacity: 0.8 }} />
-                  </Box>
-                  <CardContent>
-                    <Typography variant="h6" sx={{ fontWeight: "bold", mb: 1 }}>
-                      {destination.city}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {destination.description}
-                    </Typography>
-                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                      <Typography variant="h6" sx={{ color: "#058ED0", fontWeight: "bold" }}>
-                        {destination.price}
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      '&::before': {
+                        content: '""',
+                        position: 'absolute',
+                        top: -50,
+                        right: -50,
+                        width: 100,
+                        height: 100,
+                        background: 'rgba(255, 255, 255, 0.1)',
+                        borderRadius: '50%',
+                      }
+                    }}>
+                      <Typography variant="h3" sx={{ color: 'white', opacity: 0.8 }}>
+                        ✈️
                       </Typography>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        sx={{
-                          borderColor: "#058ED0",
-                          color: "#058ED0",
-                          fontSize: "0.8rem",
-                          fontWeight: "600",
-                          textTransform: "none",
-                          borderRadius: "8px",
-                          px: 2,
-                          py: 0.5,
-                          transition: "all 0.3s ease",
-                          "&:hover": {
-                            backgroundColor: "#058ED0",
-                            color: "white",
-                            transform: "translateY(-1px)",
-                            boxShadow: "0 4px 12px rgba(5, 142, 208, 0.3)",
-                          }
-                        }}
-                      >
-                        Ver Más
-                      </Button>
                     </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
+                    <Box sx={{ p: 3 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
+                        {destination.city}
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: '#6b7280', mb: 2 }}>
+                        {destination.description}
+                      </Typography>
+                      <Typography variant="h6" sx={{ color: '#0ea5e9', fontWeight: 'bold' }}>
+                        Desde {destination.price}
+                      </Typography>
+                    </Box>
+                  </Card>
+                </Grid>
+              ))}
+            </Grid>
+          </Box>
         </Container>
       </Box>
 
-      {/* Sección de Noticias */}
-      <NewsSection />
+      {/* Sección de Noticias with distinct background */}
+      <Box sx={{
+        background: 'linear-gradient(135deg, #e0f2fe 0%, #b3e5fc 50%, #81d4fa 100%)',
+        py: 8,
+        position: 'relative',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\' fill=\'%23ffffff\' opacity=\'0.1\'%3E%3Ccircle cx=\'20\' cy=\'20\' r=\'2\'/%3E%3Ccircle cx=\'80\' cy=\'30\' r=\'3\'/%3E%3Ccircle cx=\'60\' cy=\'70\' r=\'2\'/%3E%3Ccircle cx=\'30\' cy=\'80\' r=\'1.5\'/%3E%3C/svg%3E") repeat',
+          backgroundSize: '100px 100px',
+          pointerEvents: 'none',
+        }
+      }}>
+        <NewsSection />
+      </Box>
 
-      {/* Footer */}
-      <Box component="footer" className={TailwindStyles.mainFooter}>
+      {/* Enhanced Footer */}
+      <Box component="footer" sx={{
+        background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #1d4ed8 100%)',
+        color: 'white',
+        py: 8,
+        mt: 'auto',
+        position: 'relative',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 1,
+          background: 'linear-gradient(90deg, transparent, #60a5fa, transparent)',
+        }
+      }}>
         <Container maxWidth="lg">
-          <Grid container spacing={4}>
-            <Grid size={{ xs: 12, sm: 2 }}>
-              <Box className={TailwindStyles.footerLogoContainer}>
+          <Grid container spacing={6}>
+            {/* Logo and Description Section - Better proportions */}
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                mb: 3,
+                justifyContent: { xs: 'center', md: 'flex-start' }
+              }}>
                 <VuelaVuelaLogoFooter />
               </Box>
-              <Typography className={TailwindStyles.footerDescription}>
+              <Typography sx={{ 
+                fontSize: '0.95rem', 
+                lineHeight: 1.6, 
+                opacity: 0.9,
+                maxWidth: 400,
+                textAlign: { xs: 'center', md: 'left' }
+              }}>
                 Tu aerolínea de confianza para volar a cualquier destino. 
                 Conectamos personas y culturas alrededor del mundo con 
-                seguridad y comodidad.
+                seguridad, comodidad y las mejores tarifas del mercado.
               </Typography>
+              
+              {/* Contact Info */}
+              <Box sx={{ mt: 4 }}>
+                <Typography sx={{ 
+                  fontSize: '1rem', 
+                  fontWeight: 600, 
+                  mb: 2,
+                  textAlign: { xs: 'center', md: 'left' }
+                }}>
+                  CONTACTO
+                </Typography>
+                <Box sx={{ 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  gap: 1,
+                  alignItems: { xs: 'center', md: 'flex-start' }
+                }}>
+                  <Typography sx={{ fontSize: '0.9rem', opacity: 0.8 }}>
+                    📞 +57 300 123 4567
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.9rem', opacity: 0.8 }}>
+                    ✉️ info@vuelavuela.com
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.9rem', opacity: 0.8 }}>
+                    📍 Bogotá, Colombia
+                  </Typography>
+                </Box>
+              </Box>
             </Grid>
 
-            <Grid size={{ xs: 12, md: 2 }}>
-              <Typography className={TailwindStyles.footerSectionTitle}>
+            {/* Company Section */}
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+              <Typography sx={{ 
+                fontSize: '1rem', 
+                fontWeight: 700, 
+                mb: 3,
+                textAlign: { xs: 'center', md: 'left' }
+              }}>
                 EMPRESA
               </Typography>
-              <Box className={TailwindStyles.footerLinkList}>
-                <Typography className={TailwindStyles.footerLink}>
+              <Box sx={{ 
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: 1.5,
+                alignItems: { xs: 'center', md: 'flex-start' }
+              }}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Acerca de nosotros
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Nuestra flota
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Carreras
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
-                  Noticias
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
+                  Sostenibilidad
                 </Typography>
               </Box>
             </Grid>
 
-            <Grid size={{ xs: 12, md: 2 }}>
-              <Typography className={TailwindStyles.footerSectionTitle}>
+            {/* Services Section */}
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+              <Typography sx={{ 
+                fontSize: '1rem', 
+                fontWeight: 700, 
+                mb: 3,
+                textAlign: { xs: 'center', md: 'left' }
+              }}>
                 SERVICIOS
               </Typography>
-              <Box className={TailwindStyles.footerLinkList}>
-                <Typography className={TailwindStyles.footerLink}>
+              <Box sx={{ 
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: 1.5,
+                alignItems: { xs: 'center', md: 'flex-start' }
+              }}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Reservar vuelos
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Check-in online
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Estado del vuelo
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Equipaje
                 </Typography>
               </Box>
             </Grid>
 
-            <Grid size={{ xs: 12, md: 2 }}>
-              <Typography className={TailwindStyles.footerSectionTitle}>
+            {/* Destinations Section */}
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+              <Typography sx={{ 
+                fontSize: '1rem', 
+                fontWeight: 700, 
+                mb: 3,
+                textAlign: { xs: 'center', md: 'left' }
+              }}>
                 DESTINOS
               </Typography>
-              <Box className={TailwindStyles.footerLinkList}>
-                <Typography className={TailwindStyles.footerLink}>
+              <Box sx={{ 
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: 1.5,
+                alignItems: { xs: 'center', md: 'flex-start' }
+              }}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Nacionales
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Internacionales
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Ofertas especiales
                 </Typography>
-                <Typography className={TailwindStyles.footerLink}>
+                <Typography sx={{ 
+                  fontSize: '0.9rem', 
+                  opacity: 0.8, 
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    opacity: 1, 
+                    transform: 'translateX(4px)',
+                    color: '#60a5fa'
+                  }
+                }}>
                   Paquetes turísticos
-                </Typography>
-              </Box>
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 2 }}>
-              <Typography className={TailwindStyles.footerSectionTitle}>
-                SOPORTE
-              </Typography>
-              <Box className={TailwindStyles.footerLinkList}>
-                <Typography className={TailwindStyles.footerLink}>
-                  Centro de ayuda
-                </Typography>
-                <Typography className={TailwindStyles.footerLink}>
-                  Contacto
-                </Typography>
-                <Typography className={TailwindStyles.footerLink}>
-                  Política de privacidad
-                </Typography>
-                <Typography className={TailwindStyles.footerLink}>
-                  Términos de uso
                 </Typography>
               </Box>
             </Grid>
           </Grid>
 
-          <Box className={TailwindStyles.footerBottom}>
-            <Typography className={TailwindStyles.footerCopyright}>
+          {/* Footer Bottom */}
+          <Box sx={{
+            borderTop: '1px solid rgba(255, 255, 255, 0.2)',
+            mt: 6,
+            pt: 4,
+            textAlign: 'center'
+          }}>
+            <Typography sx={{
+              fontSize: '0.9rem',
+              opacity: 0.7,
+              mb: 2
+            }}>
               © 2025 VuelaVuela. Todos los derechos reservados.
             </Typography>
+            <Box sx={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 4,
+              flexWrap: 'wrap'
+            }}>
+              <Typography sx={{ 
+                fontSize: '0.8rem', 
+                opacity: 0.6, 
+                cursor: 'pointer',
+                '&:hover': { opacity: 1, color: '#60a5fa' }
+              }}>
+                Términos de Servicio
+              </Typography>
+              <Typography sx={{ 
+                fontSize: '0.8rem', 
+                opacity: 0.6, 
+                cursor: 'pointer',
+                '&:hover': { opacity: 1, color: '#60a5fa' }
+              }}>
+                Política de Privacidad
+              </Typography>
+              <Typography sx={{ 
+                fontSize: '0.8rem', 
+                opacity: 0.6, 
+                cursor: 'pointer',
+                '&:hover': { opacity: 1, color: '#60a5fa' }
+              }}>
+                Política de Cookies
+              </Typography>
+            </Box>
           </Box>
         </Container>
       </Box>
