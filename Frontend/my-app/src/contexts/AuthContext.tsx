@@ -316,7 +316,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           activo: loginData.activo,
           imagen: loginData.imagen
         };
-        setToken('cliente_authenticated');
+        // Preservar el token JWT real del login si existe
+        const existingJWTToken = localStorage.getItem('vuelavuela_token');
+        if (existingJWTToken && existingJWTToken.includes('.') && existingJWTToken.split('.').length === 3) {
+          console.log('✅ Preservando token JWT existente para cliente');
+          setToken(existingJWTToken);
+        } else {
+          console.error('❌ No hay token JWT válido para cliente');
+          setToken(null);
+        }
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
       // Verificar si es un objeto admin (verificar ambos formatos de ID por compatibilidad)
@@ -351,10 +359,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.log('✅ Preservando token JWT existente para admin');
           setToken(existingJWTToken);
         } else {
-          // Para login directo de admin, usar un token que incluya el ID
-          const directToken = `admin_authenticated_${adminId}`;
-          console.log('🔑 Creando token directo para admin:', directToken);
-          setToken(directToken);
+          console.error('❌ No hay token JWT válido para admin');
+          setToken(null);
         }
         
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
@@ -373,7 +379,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (existingToken) {
           setToken(existingToken);
         } else {
-          setToken('root_authenticated');
+          console.error('❌ No hay token JWT válido para root');
+          setToken(null);
         }
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }

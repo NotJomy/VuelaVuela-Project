@@ -1,11 +1,26 @@
 import express from "express";
+import { createServer } from "http";
+import { Server } from "socket.io";
 import dotenv from "dotenv";
 import routes from "./routes/index.js";
 import cors from "cors";
 import { runAsientosMigrations } from "./utils/asientosMigrations.js";
+import { setupSocketHandlers } from "./sockets/chatSocket.js";
 
 dotenv.config();
 const app = express();
+const server = createServer(app);
+
+// Configurar Socket.io con CORS
+const io = new Server(server, {
+  cors: {
+    origin: ['http://localhost:3000', 'http://localhost:4000', 'http://192.168.56.1:3000'],
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true
+  },
+  transports: ['websocket', 'polling']
+});
 
 // CORS configuration - debe ir antes de otras configuraciones
 app.use(cors({
@@ -61,12 +76,17 @@ async function initializeServer() {
 
 // Función para iniciar el servidor
 function startServer() {
-  const server = app.listen(PORT, (err) => {
+  // Configurar Socket.io handlers
+  console.log('🔌 Configurando Socket.io handlers...');
+  setupSocketHandlers(io);
+  
+  server.listen(PORT, (err) => {
     if (err) {
       console.error('❌ Error al iniciar el servidor:', err);
       process.exit(1);
     }
-    console.log(`🚀 Servidor corriendo en http://localhost:${PORT}/api`);
+    console.log(`🚀 Servidor HTTP corriendo en http://localhost:${PORT}/api`);
+    console.log(`💬 Servidor Socket.io corriendo en ws://localhost:${PORT}`);
     console.log(`🔧 Servidor también accesible en http://0.0.0.0:${PORT}/api`);
     console.log(`🌐 Servidor escuchando en todas las interfaces del puerto ${PORT}`);
   });

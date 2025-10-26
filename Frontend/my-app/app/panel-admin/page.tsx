@@ -159,6 +159,14 @@ export default function DashboardPage() {
         colorClass: "text-emerald-700",
         bgClass: "bg-emerald-100",
         action: () => router.push("/panel-admin/manage-flights"),
+      },
+      {
+        title: "Panel de Chat",
+        description: "Gestionar conversaciones con clientes",
+        icon: "Chat",
+        colorClass: "text-blue-700",
+        bgClass: "bg-blue-100",
+        action: () => router.push("/panel-admin/chat"),
       }
     );
   }

@@ -88,6 +88,11 @@ export default function LoginPage() {
           }
         } else if (response.cliente) {
           // Login de CLIENTE con datos completos
+          // Si el cliente también tiene token JWT, guardarlo
+          if (response.token) {
+            localStorage.setItem('vuelavuela_token', response.token);
+            localStorage.setItem('token', response.token);
+          }
           await login(response.cliente);
         } else {
           throw new Error("Formato de respuesta de login no válido");

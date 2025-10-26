@@ -11,14 +11,14 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT,
   
-  // Configuración optimizada para reducir el número de conexiones
-  max: 10,                    // Máximo 10 conexiones simultáneas (reducido de 20 por defecto)
-  min: 2,                     // Mínimo 2 conexiones en el pool
-  idleTimeoutMillis: 30000,   // Cerrar conexiones inactivas después de 30 segundos
-  connectionTimeoutMillis: 10000, // Timeout para obtener una conexión del pool (10 segundos)
+  // Configuración ultra-conservadora para evitar límites de conexión
+  max: 5,                     // Máximo 5 conexiones simultáneas (muy conservador)
+  min: 1,                     // Mínimo 1 conexión en el pool
+  idleTimeoutMillis: 15000,   // Cerrar conexiones inactivas rápidamente (15 segundos)
+  connectionTimeoutMillis: 5000, // Timeout corto para obtener conexión (5 segundos)
   
   // Configuración para evitar conexiones colgadas
-  acquireTimeoutMillis: 60000,    // Timeout para adquirir una conexión (60 segundos)
+  acquireTimeoutMillis: 10000,    // Timeout reducido para adquirir conexión (10 segundos)
   
   // Configuración SSL si es necesaria (para Clever Cloud)
   ssl: process.env.NODE_ENV === 'production' ? {

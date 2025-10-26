@@ -6,6 +6,7 @@ import { AuthProvider } from "../src/contexts/AuthContext";
 import ThemeProvider from "../src/providers/ThemeProvider";
 import { RootRouteGuard } from "../src/components";
 import ProfileCompletionGuard from "../src/hooks/useProfileCompletion";
+import ChatProvider from "../src/components/ChatProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,7 +38,9 @@ export default function RootLayout({
           <AuthProvider>
             <RootRouteGuard>
               <ProfileCompletionGuard>
-                {children}
+                <ChatProvider>
+                  {children}
+                </ChatProvider>
               </ProfileCompletionGuard>
             </RootRouteGuard>
           </AuthProvider>

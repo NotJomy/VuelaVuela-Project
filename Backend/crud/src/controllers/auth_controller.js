@@ -130,9 +130,24 @@ export const login = async (req, res) => {
         // Convertir imagen a base64 usando función helper
         clienteResponse.imagen = convertImageToBase64(clienteResponse.imagen);
         
+        // Generar JWT token para el cliente
+        const token = jwt.sign(
+          { 
+            id: cliente.idcliente,
+            usuario: cliente.usuario,
+            rol: 'cliente',
+            tabla: 'cliente'
+          }, 
+          process.env.JWT_SECRET, 
+          { expiresIn: '24h' }
+        );
+        
+        console.log('✅ JWT token generado para cliente:', cliente.usuario);
+        
         return res.json({ 
           success: true, 
           cliente: clienteResponse,
+          token: token,
           userType: 'cliente',
           message: `Bienvenido ${cliente.nombre} ${cliente.apellido}`
         });
