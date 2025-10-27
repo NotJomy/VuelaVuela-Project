@@ -141,6 +141,7 @@ interface FlightDetails {
   duracion: string;
   costo: number;
   clase: string;
+  tipo: string;
   availableSeats: number;
 }
 
@@ -566,16 +567,65 @@ function BusquedaContent() {
   };
 
   const formatDate = (dateString: string) => {
+    console.log('🔍 formatDate recibió:', dateString, 'tipo:', typeof dateString);
+    
+    if (!dateString) {
+      console.log('❌ dateString está vacío o es null/undefined');
+      return 'Fecha no disponible';
+    }
+    
     const options: Intl.DateTimeFormatOptions = { 
       weekday: 'long', 
       year: 'numeric', 
       month: 'long', 
       day: 'numeric' 
     };
-    // Evitar problemas de zona horaria parseando la fecha manualmente
-    const [year, month, day] = dateString.split('-').map(Number);
-    const date = new Date(year, month - 1, day); // month - 1 porque Date usa 0-indexado para meses
-    return date.toLocaleDateString('es-ES', options);
+    
+    try {
+      let date: Date;
+      
+      // Si el dateString incluye 'T' es probable que sea formato ISO
+      if (dateString.includes('T')) {
+        console.log('📅 Detectado formato ISO:', dateString);
+        date = new Date(dateString);
+      } else if (dateString.includes('-')) {
+        console.log('📅 Detectado formato con guiones:', dateString);
+        // Formato YYYY-MM-DD o DD-MM-YYYY
+        const parts = dateString.split('-');
+        if (parts.length === 3) {
+          const [first, second, third] = parts.map(Number);
+          console.log('📅 Partes de la fecha:', { first, second, third });
+          // Si el primer número es mayor que 31, probablemente es año
+          if (first > 31) {
+            date = new Date(first, second - 1, third); // YYYY-MM-DD
+            console.log('📅 Interpretado como YYYY-MM-DD');
+          } else {
+            date = new Date(third, second - 1, first); // DD-MM-YYYY
+            console.log('📅 Interpretado como DD-MM-YYYY');
+          }
+        } else {
+          throw new Error('Formato de fecha inválido');
+        }
+      } else {
+        console.log('📅 Intentando parseado directo:', dateString);
+        // Intentar parseado directo
+        date = new Date(dateString);
+      }
+      
+      console.log('📅 Fecha parseada:', date);
+      
+      // Verificar si la fecha es válida
+      if (isNaN(date.getTime())) {
+        throw new Error('Fecha inválida después del parseo');
+      }
+      
+      const formatted = date.toLocaleDateString('es-ES', options);
+      console.log('✅ Fecha formateada exitosamente:', formatted);
+      return formatted;
+    } catch (error) {
+      console.error('❌ Error formateando fecha:', dateString, error);
+      return `Error: ${dateString}`;
+    }
   };
 
   const formatPrice = (price: number) => {
@@ -871,15 +921,34 @@ function BusquedaContent() {
                               </Typography>
                             </Box>
                             <Box>
+                              <Typography variant="caption" color="textSecondary">Tipo</Typography>
+                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
+                                {outboundFlight.tipo === 'nacional' ? 'Nacional' : 'Internacional'}
+                              </Typography>
+                            </Box>
+                            <Box>
                               <Typography variant="caption" color="textSecondary">Fecha de Salida</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {formatDate(outboundFlight.departureDate || outboundFlight.fechasalida)}
+                                {(() => {
+                                  console.log('🛫 Datos de vuelo de salida:', {
+                                    departureDate: outboundFlight.departureDate,
+                                    fechasalida: outboundFlight.fechasalida,
+                                    flightObject: outboundFlight
+                                  });
+                                  return formatDate(outboundFlight.departureDate || outboundFlight.fechasalida);
+                                })()}
                               </Typography>
                             </Box>
                             <Box>
                               <Typography variant="caption" color="textSecondary">Fecha de Llegada</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {formatDate(outboundFlight.arrivalDate || outboundFlight.fechallegada)}
+                                {(() => {
+                                  console.log('🛬 Datos de vuelo de llegada:', {
+                                    arrivalDate: outboundFlight.arrivalDate,
+                                    fechallegada: outboundFlight.fechallegada
+                                  });
+                                  return formatDate(outboundFlight.arrivalDate || outboundFlight.fechallegada);
+                                })()}
                               </Typography>
                             </Box>
                             <Box>
@@ -904,12 +973,6 @@ function BusquedaContent() {
                               <Typography variant="caption" color="textSecondary">Asientos Disponibles</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
                                 {outboundFlight.availableSeats || outboundFlight.asientosdisponibles}
-                              </Typography>
-                            </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Clase</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.class || outboundFlight.tipo}
                               </Typography>
                             </Box>
                             <Box>

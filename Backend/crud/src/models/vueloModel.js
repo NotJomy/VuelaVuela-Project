@@ -176,6 +176,133 @@ export const updateVuelo = async (id, origen, destino, fechaSalida, horaSalida, 
   }
 };
 
+export const updateVueloPartial = async (id, fields) => {
+  let client = null;
+  try {
+    console.log('🔗 Obteniendo conexión del pool para actualización parcial...');
+    client = await pool.connect();
+    console.log('✅ Conexión obtenida para actualización parcial');
+    
+    // Obtener vuelo actual usando la misma conexión
+    const vueloActualResult = await client.query("SELECT * FROM Vuelo WHERE idVuelo=$1", [id]);
+    const vueloActual = vueloActualResult.rows[0];
+    
+    if (!vueloActual) {
+      throw new Error('Vuelo no encontrado');
+    }
+    
+    // Construir consulta dinámicamente solo con los campos proporcionados
+    const validFields = ['origen', 'destino', 'fechasalida', 'horasalida', 'fechallegada', 'horallegada', 'duracion', 'costo', 'tipo', 'estado'];
+    const fieldsToUpdate = [];
+    const values = [];
+    let paramCounter = 1;
+    
+    // Mapear nombres de campos del frontend al backend
+    const fieldMapping = {
+      'fechaSalida': 'fechasalida',
+      'horaSalida': 'horasalida', 
+      'fechaLlegada': 'fechallegada',
+      'horaLlegada': 'horallegada'
+    };
+    
+    for (const [key, value] of Object.entries(fields)) {
+      const dbField = fieldMapping[key] || key.toLowerCase();
+      
+      if (validFields.includes(dbField) && value !== undefined) {
+        fieldsToUpdate.push(`${dbField}=$${paramCounter}`);
+        values.push(value);
+        paramCounter++;
+      }
+    }
+    
+    if (fieldsToUpdate.length === 0) {
+      throw new Error('No hay campos válidos para actualizar');
+    }
+    
+    // Agregar el ID al final
+    values.push(id);
+    
+    const query = `UPDATE Vuelo SET ${fieldsToUpdate.join(', ')} WHERE idVuelo=$${paramCounter} RETURNING *`;
+    
+    console.log('🔄 Consulta de actualización parcial:', query);
+    console.log('🔄 Valores:', values);
+    
+    const result = await client.query(query, values);
+    
+    console.log(`✅ Vuelo ${id} actualizado parcialmente usando una sola conexión`);
+    return result.rows[0];
+  } catch (error) {
+    console.error('❌ Error actualizando vuelo parcialmente:', error);
+    throw error;
+  } finally {
+    if (client) {
+      console.log('🔄 Liberando conexión del pool...');
+      client.release();
+      console.log('✅ Conexión liberada exitosamente');
+    }
+  }
+};
+
+export const updateVueloSafe = async (id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado) => {
+  let client = null;
+  try {
+    console.log('🔗 Obteniendo conexión del pool para actualización segura...');
+    client = await pool.connect();
+    console.log('✅ Conexión obtenida para actualización segura');
+    
+    // Obtener vuelo actual usando la misma conexión
+    const vueloActualResult = await client.query("SELECT * FROM Vuelo WHERE idVuelo=$1", [id]);
+    const vueloActual = vueloActualResult.rows[0];
+    
+    if (!vueloActual) {
+      throw new Error('Vuelo no encontrado');
+    }
+    
+    // Estrategia completamente diferente: NO tocar el campo asientos en absoluto
+    // Si el tipo cambió, será una operación separada, pero para cambios de precio, no tocar asientos
+    
+    if (vueloActual.tipo !== tipo) {
+      console.log(`🔄 Tipo de vuelo cambió de ${vueloActual.tipo} a ${tipo}, regenerando asientos...`);
+      const asientosGenerados = generateAsientos(tipo);
+      const asientosJSON = JSON.stringify(asientosGenerados);
+      
+      // Actualizar TODO incluyendo asientos cuando el tipo cambia
+      const result = await client.query(
+        `UPDATE Vuelo 
+         SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, tipo=$9, estado=$10, asientos=$11
+         WHERE idVuelo=$12 RETURNING *`,
+        [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosJSON, id]
+      );
+      
+      console.log(`✅ Vuelo ${id} actualizado con nuevo tipo y asientos regenerados`);
+      return result.rows[0];
+    } else {
+      console.log(`✅ Tipo de vuelo no cambió (${tipo}), actualizando SIN tocar asientos`);
+      
+      // Actualizar TODO EXCEPTO asientos cuando el tipo no cambia
+      const result = await client.query(
+        `UPDATE Vuelo 
+         SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, tipo=$9, estado=$10
+         WHERE idVuelo=$11 RETURNING *`,
+        [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, id]
+      );
+      
+      console.log(`✅ Vuelo ${id} actualizado preservando asientos completamente intactos`);
+      return result.rows[0];
+    }
+  } catch (error) {
+    console.error('❌ Error actualizando vuelo de forma segura:', error);
+    console.error('❌ Stack trace completo:', error.stack);
+    throw error;
+  } finally {
+    if (client) {
+      console.log('🔄 Liberando conexión del pool...');
+      client.release();
+      console.log('✅ Conexión liberada exitosamente');
+    }
+  }
+};
+
 export const deleteVuelo = async (id) => {
   const result = await pool.query("DELETE FROM Vuelo WHERE idVuelo=$1 RETURNING *", [id]);
   return result.rows[0];

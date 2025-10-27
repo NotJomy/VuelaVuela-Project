@@ -147,6 +147,51 @@ export default function CreateFlightPage() {
     }));
   }, [formData.tipo]);
 
+  // Calcular duración automáticamente cuando cambian las fechas y horas
+  useEffect(() => {
+    const calculateDuration = () => {
+      if (formData.fechaSalida && formData.horaSalida && formData.fechaLlegada && formData.horaLlegada) {
+        try {
+          // Crear objetos Date para salida y llegada
+          const salidaDateTime = new Date(`${formData.fechaSalida}T${formData.horaSalida}:00`);
+          const llegadaDateTime = new Date(`${formData.fechaLlegada}T${formData.horaLlegada}:00`);
+          
+          // Verificar que las fechas sean válidas
+          if (isNaN(salidaDateTime.getTime()) || isNaN(llegadaDateTime.getTime())) {
+            console.warn('Fechas u horas inválidas para calcular duración');
+            return;
+          }
+          
+          // Verificar que la llegada sea después de la salida
+          if (llegadaDateTime <= salidaDateTime) {
+            console.warn('La fecha/hora de llegada debe ser posterior a la de salida');
+            setFormData(prev => ({ ...prev, duracion: 0 }));
+            return;
+          }
+          
+          // Calcular diferencia en milisegundos y convertir a minutos
+          const diferenciaMilisegundos = llegadaDateTime.getTime() - salidaDateTime.getTime();
+          const duracionMinutos = Math.round(diferenciaMilisegundos / (1000 * 60));
+          
+          console.log('Duración calculada:', duracionMinutos, 'minutos');
+          
+          setFormData(prev => ({
+            ...prev,
+            duracion: duracionMinutos
+          }));
+        } catch (error) {
+          console.error('Error calculando duración:', error);
+          setFormData(prev => ({ ...prev, duracion: 0 }));
+        }
+      } else {
+        // Si falta algún dato, resetear duración
+        setFormData(prev => ({ ...prev, duracion: 0 }));
+      }
+    };
+
+    calculateDuration();
+  }, [formData.fechaSalida, formData.horaSalida, formData.fechaLlegada, formData.horaLlegada]);
+
   // Auto-hide notifications
   useEffect(() => {
     if (showSuccess) {
@@ -179,6 +224,22 @@ export default function CreateFlightPage() {
     }
     
     return integerPart;
+  };
+
+  // Función para formatear duración de minutos a formato legible
+  const formatDuration = (minutes: number) => {
+    if (minutes === 0) return 'No calculada';
+    
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+    
+    if (hours === 0) {
+      return `${remainingMinutes}min`;
+    } else if (remainingMinutes === 0) {
+      return `${hours}h`;
+    } else {
+      return `${hours}h ${remainingMinutes}min`;
+    }
   };
 
   // Función para obtener ciudades disponibles según el tipo de vuelo
@@ -245,7 +306,7 @@ export default function CreateFlightPage() {
     
     setFormData(prev => ({
       ...prev,
-      [field]: field === 'duracion' || field === 'asientosTotales' || field === 'asientosDisponibles' 
+      [field]: field === 'asientosTotales' || field === 'asientosDisponibles' 
         ? Number(value) 
         : value
     }));
@@ -264,6 +325,20 @@ export default function CreateFlightPage() {
     setLoading(true);
 
     try {
+      // Validación adicional para fechas y horas
+      if (formData.fechaSalida && formData.horaSalida && formData.fechaLlegada && formData.horaLlegada) {
+        const salidaDateTime = new Date(`${formData.fechaSalida}T${formData.horaSalida}:00`);
+        const llegadaDateTime = new Date(`${formData.fechaLlegada}T${formData.horaLlegada}:00`);
+        
+        if (llegadaDateTime <= salidaDateTime) {
+          throw new Error('La fecha y hora de llegada debe ser posterior a la fecha y hora de salida');
+        }
+        
+        if (formData.duracion <= 0) {
+          throw new Error('La duración del vuelo debe ser mayor a 0 minutos');
+        }
+      }
+
       const validationErrors = flightService.validateFlightData(formData);
       if (validationErrors.length > 0) {
         throw new Error(validationErrors.join(', '));
@@ -601,7 +676,20 @@ export default function CreateFlightPage() {
                       value={formData.horaSalida ? dayjs(`2000-01-01T${formData.horaSalida}`) : null}
                       onChange={(newValue: dayjs.Dayjs | null) => {
                         if (newValue) {
-                          setFormData({ ...formData, horaSalida: newValue.format("HH:mm") });
+                          const nuevaHoraSalida = newValue.format("HH:mm");
+                          setFormData({ ...formData, horaSalida: nuevaHoraSalida });
+                          
+                          // Si es el mismo día y ya hay una hora de llegada, verificar que siga siendo válida
+                          if (formData.fechaSalida && formData.fechaLlegada && formData.horaLlegada && 
+                              formData.fechaSalida === formData.fechaLlegada) {
+                            const horaSalida = dayjs(`2000-01-01T${nuevaHoraSalida}`);
+                            const horaLlegada = dayjs(`2000-01-01T${formData.horaLlegada}`);
+                            
+                            if (horaLlegada.isBefore(horaSalida) || horaLlegada.isSame(horaSalida)) {
+                              // Limpiar la hora de llegada si ya no es válida
+                              setFormData(prev => ({ ...prev, horaSalida: nuevaHoraSalida, horaLlegada: "" }));
+                            }
+                          }
                         } else {
                           setFormData({ ...formData, horaSalida: "" });
                         }
@@ -616,6 +704,9 @@ export default function CreateFlightPage() {
                           variant: "outlined" as const,
                           required: true,
                           placeholder: "Seleccione hora de salida",
+                          helperText: formData.fechaSalida && formData.fechaLlegada && formData.fechaSalida === formData.fechaLlegada
+                                     ? "La hora de llegada debe ser posterior a esta hora"
+                                     : "Hora de inicio del vuelo",
                           sx: {
                             '& .MuiOutlinedInput-root': {
                               borderRadius: '12px',
@@ -642,7 +733,23 @@ export default function CreateFlightPage() {
                       value={formData.horaLlegada ? dayjs(`2000-01-01T${formData.horaLlegada}`) : null}
                       onChange={(newValue: dayjs.Dayjs | null) => {
                         if (newValue) {
-                          setFormData({ ...formData, horaLlegada: newValue.format("HH:mm") });
+                          const nuevaHoraLlegada = newValue.format("HH:mm");
+                          
+                          // Verificar si es el mismo día y la hora de llegada es menor a la de salida
+                          if (formData.fechaSalida && formData.fechaLlegada && formData.horaSalida && 
+                              formData.fechaSalida === formData.fechaLlegada) {
+                            const horaSalida = dayjs(`2000-01-01T${formData.horaSalida}`);
+                            const horaLlegada = dayjs(`2000-01-01T${nuevaHoraLlegada}`);
+                            
+                            if (horaLlegada.isBefore(horaSalida) || horaLlegada.isSame(horaSalida)) {
+                              // No actualizar si la hora es menor o igual
+                              setShowError(true);
+                              setErrorMessage("La hora de llegada debe ser posterior a la hora de salida en el mismo día");
+                              return;
+                            }
+                          }
+                          
+                          setFormData({ ...formData, horaLlegada: nuevaHoraLlegada });
                         } else {
                           setFormData({ ...formData, horaLlegada: "" });
                         }
@@ -657,6 +764,27 @@ export default function CreateFlightPage() {
                           variant: "outlined" as const,
                           required: true,
                           placeholder: "Seleccione hora de llegada",
+                          error: Boolean(formData.fechaSalida && formData.fechaLlegada && formData.horaSalida && formData.horaLlegada &&
+                                        formData.fechaSalida === formData.fechaLlegada &&
+                                        dayjs(`2000-01-01T${formData.horaLlegada}`).isBefore(dayjs(`2000-01-01T${formData.horaSalida}`))),
+                          helperText: (() => {
+                            // Solo mostrar ayuda si las fechas son del mismo día
+                            if (formData.fechaSalida && formData.fechaLlegada && formData.fechaSalida === formData.fechaLlegada) {
+                              if (formData.horaSalida && formData.horaLlegada) {
+                                const horaSalida = dayjs(`2000-01-01T${formData.horaSalida}`);
+                                const horaLlegada = dayjs(`2000-01-01T${formData.horaLlegada}`);
+                                
+                                if (horaLlegada.isBefore(horaSalida) || horaLlegada.isSame(horaSalida)) {
+                                  return "La hora de llegada debe ser posterior a la de salida";
+                                }
+                              }
+                              if (formData.horaSalida) {
+                                return `Debe ser posterior a ${formData.horaSalida}`;
+                              }
+                              return "Mismo día que la salida";
+                            }
+                            return "Hora de finalización del vuelo";
+                          })(),
                           sx: {
                             '& .MuiOutlinedInput-root': {
                               borderRadius: '12px',
@@ -679,26 +807,26 @@ export default function CreateFlightPage() {
 
                   <TextField
                     fullWidth
-                    label="Duración (minutos)"
-                    type="number"
-                    value={formData.duracion}
-                    onChange={handleInputChange('duracion')}
-                    required
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
-                        '& fieldset': {
-                          borderRadius: '12px',
-                        },
-                      },
-                    }}
+                    label="Duración del Vuelo"
+                    value={`${formData.duracion} min (${formatDuration(formData.duracion)})`}
                     InputProps={{
+                      readOnly: true,
                       startAdornment: (
                         <InputAdornment position="start">
                           <Icon name="Clock" sx={{ color: "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        '& fieldset': {
+                          borderRadius: '12px',
+                        },
+                        backgroundColor: '#f8fafc', // Fondo gris claro para indicar solo lectura
+                      },
+                    }}
+                    helperText="Calculado automáticamente basado en fechas y horas de salida/llegada"
                   />
                 </div>
               </div>
@@ -779,6 +907,25 @@ export default function CreateFlightPage() {
                         <li>• <strong>Vuelos Nacionales:</strong> 150 asientos (25 filas × 6 asientos: A-F)</li>
                         <li>• <strong>Vuelos Internacionales:</strong> 250 asientos (42 filas × 6 asientos: A-F)</li>
                         <li>• <strong>Estados:</strong> Disponible, Reservado, Ocupado</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Información sobre el cálculo automático de duración */}
+                <div className="bg-green-50 border border-green-200 rounded-xl p-4 mt-4">
+                  <div className="flex items-start gap-3">
+                    <Icon name="Clock" sx={{ color: "#10b981", marginTop: "2px" }} />
+                    <div>
+                      <h4 className="font-semibold text-green-800 mb-1">Cálculo Automático de Duración</h4>
+                      <p className="text-green-700 text-sm leading-relaxed">
+                        La duración del vuelo se calcula automáticamente considerando:
+                      </p>
+                      <ul className="text-green-700 text-sm mt-2 space-y-1">
+                        <li>• <strong>Fecha y hora de salida:</strong> Punto de inicio del vuelo</li>
+                        <li>• <strong>Fecha y hora de llegada:</strong> Punto de finalización del vuelo</li>
+                        <li>• <strong>Cálculo en tiempo real:</strong> Se actualiza automáticamente al cambiar horarios</li>
+                        <li>• <strong>Formato legible:</strong> Muestra horas y minutos (ej: 2h 30min)</li>
                       </ul>
                     </div>
                   </div>

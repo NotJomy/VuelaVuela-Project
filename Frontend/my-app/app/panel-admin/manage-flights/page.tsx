@@ -42,6 +42,33 @@ export default function ManageFlightsPage() {
   const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Función para formatear precio con separadores de miles
+  const formatPrice = (value: string | number) => {
+    if (!value || value === 0) return '';
+    
+    const stringValue = value.toString();
+    // Separar parte entera y decimal
+    const parts = stringValue.split('.');
+    
+    // Formatear parte entera con puntos como separadores de miles
+    const integerPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    
+    // Si hay decimales, agregarlos con coma
+    if (parts.length > 1 && parts[1] !== '0' && parts[1] !== '00') {
+      return integerPart + ',' + parts[1];
+    }
+    
+    return integerPart;
+  };
+
+  // Función para limpiar el formato de precio y obtener el número
+  const cleanPrice = (formattedPrice: string): number => {
+    if (!formattedPrice) return 0;
+    // Remover puntos y comas para obtener el valor numérico
+    const cleanValue = formattedPrice.replace(/[.,]/g, '');
+    return cleanValue === '' ? 0 : Number(cleanValue);
+  };
+
   // Verificar acceso de admin
   useEffect(() => {
     if (authLoading) {
@@ -141,7 +168,7 @@ export default function ManageFlightsPage() {
 
   const handleFlightSelect = (flight: AdminFlight) => {
     setSelectedFlight(flight);
-    setNewPrice((flight.costo || 0).toString());
+    setNewPrice(formatPrice(flight.costo || 0));
     setEditingPrice(false);
   };
 
@@ -155,24 +182,66 @@ export default function ManageFlightsPage() {
     try {
       setLoading(true);
       
-      // Usar fetch directamente para actualizar el precio
+      // Limpiar el precio formateado y convertir a número
+      const cleanedPrice = cleanPrice(newPrice);
+      
+      if (cleanedPrice > 99999999.99) {
+        setShowError(true);
+        setErrorMessage("El precio no puede exceder $99.999.999,99");
+        setLoading(false);
+        return;
+      }
+      
+      if (cleanedPrice <= 0) {
+        setShowError(true);
+        setErrorMessage("El precio debe ser mayor a 0");
+        setLoading(false);
+        return;
+      }
+      
+      console.log('Vuelo seleccionado completo:', selectedFlight);
+      
+      // Preparar todos los datos del vuelo para PUT, pero solo cambiar el precio
+      const updateData = {
+        origen: selectedFlight.origen,
+        destino: selectedFlight.destino,
+        fechaSalida: selectedFlight.fechasalida,
+        horaSalida: selectedFlight.horasalida,
+        fechaLlegada: selectedFlight.fechallegada,
+        horaLlegada: selectedFlight.horallegada,
+        duracion: selectedFlight.duracion,
+        costo: cleanedPrice,  // Solo este campo cambia
+        tipo: selectedFlight.tipo,
+        estado: selectedFlight.estado || 'disponible'
+        // No incluir asientos para evitar problemas JSON
+      };
+      
+      console.log('Datos a enviar para actualización PUT completa:', updateData);
+      
       const token = localStorage.getItem('vuelavuela_token');
+      
+      // Usar PUT estándar
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/vuelos/${selectedFlight.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({
-          costo: parseFloat(newPrice)
-        })
+        body: JSON.stringify(updateData)
       });
 
       if (!response.ok) {
-        throw new Error('Error al actualizar el precio');
+        const errorData = await response.text();
+        console.error('Error response status:', response.status);
+        console.error('Error response:', errorData);
+        throw new Error(`Error al actualizar el precio (${response.status}): ${errorData}`);
       }
 
-      const updatedFlight = await response.json();
+      // Crear el vuelo actualizado localmente con el nuevo precio
+      const updatedFlight: AdminFlight = {
+        ...selectedFlight,
+        costo: cleanedPrice
+      };
       
       // Actualizar el vuelo en la lista
       setFlights(prev => prev.map(flight => 
@@ -183,10 +252,18 @@ export default function ManageFlightsPage() {
       
       setShowSuccess(true);
       setErrorMessage("Precio actualizado exitosamente");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error al actualizar precio:", error);
       setShowError(true);
-      setErrorMessage("Error al actualizar el precio");
+      
+      // Mostrar mensaje de error más específico
+      if (error.message && error.message.includes('constraint')) {
+        setErrorMessage("Error de base de datos: Faltan campos requeridos");
+      } else if (error.message && error.message.includes('network')) {
+        setErrorMessage("Error de conexión al servidor");
+      } else {
+        setErrorMessage(error.message || "Error al actualizar el precio");
+      }
     } finally {
       setLoading(false);
     }
@@ -194,7 +271,7 @@ export default function ManageFlightsPage() {
 
   const handleCancelEdit = () => {
     setEditingPrice(false);
-    setNewPrice((selectedFlight?.costo || 0).toString());
+    setNewPrice(formatPrice(selectedFlight?.costo || 0));
   };
 
   const handleDeleteFlight = async () => {
@@ -394,7 +471,7 @@ export default function ManageFlightsPage() {
                           </div>
                           <div className="flex items-center gap-1">
                             <Icon name="Badge" sx={{ fontSize: 16, color: "#64748b" }} />
-                            <span className="font-semibold">${flight.costo?.toLocaleString('es-CO')}</span>
+                            <span className="font-semibold">${formatPrice(flight.costo || 0)}</span>
                           </div>
                         </div>
                       </div>
@@ -511,10 +588,27 @@ export default function ManageFlightsPage() {
                           <TextField
                             fullWidth
                             label="Nuevo Precio (COP)"
-                            type="number"
+                            type="text"
                             value={newPrice}
-                            onChange={(e) => setNewPrice(e.target.value)}
-                            inputProps={{ step: "0.01", min: "0" }}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              
+                              // Remover puntos y comas para obtener el valor numérico
+                              const cleanValue = value.replace(/[.,]/g, '');
+                              const numValue = cleanValue === '' ? 0 : Number(cleanValue);
+                              
+                              if (numValue > 99999999.99) {
+                                setShowError(true);
+                                setErrorMessage("El precio no puede exceder $99.999.999,99");
+                                return;
+                              }
+                              
+                              // Formatear y actualizar el valor
+                              const formattedValue = numValue === 0 ? '' : formatPrice(numValue.toString());
+                              setNewPrice(formattedValue);
+                            }}
+                            placeholder="0"
+                            helperText="Máximo: $99.999.999,99"
                             sx={{
                               '& .MuiOutlinedInput-root': {
                                 borderRadius: '12px',
@@ -526,7 +620,7 @@ export default function ManageFlightsPage() {
                             InputProps={{
                               startAdornment: (
                                 <InputAdornment position="start">
-                                  <Icon name="Badge" sx={{ color: "#64748b" }} />
+                                  <span style={{ color: "#64748b", fontWeight: "bold" }}>$</span>
                                 </InputAdornment>
                               ),
                             }}
@@ -561,7 +655,7 @@ export default function ManageFlightsPage() {
                               <span className="text-sm text-gray-600">Precio:</span>
                             </div>
                             <span className="text-2xl font-bold text-green-700">
-                              ${selectedFlight.costo?.toLocaleString('es-CO')}
+                              ${formatPrice(selectedFlight.costo || 0)}
                             </span>
                           </div>
                           <button
@@ -581,7 +675,7 @@ export default function ManageFlightsPage() {
 
                     {/* Botón Eliminar */}
                     <button
-                      onClick={() => handleDeleteFlight(selectedFlight)}
+                      onClick={() => setDeleteDialogOpen(true)}
                       className={cn(
                         "px-8 py-3 bg-gradient-to-r from-red-600 to-red-700",
                         "hover:from-red-700 hover:to-red-800",

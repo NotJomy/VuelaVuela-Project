@@ -70,19 +70,18 @@ export const editVuelo = async (req, res) => {
     }
     
     console.log(`🔄 Actualizando vuelo ID: ${req.params.id}`);
+    console.log(`🔄 Método: ${req.method}`);
+    console.log(`🔄 Datos recibidos:`, req.body);
     
-    const actualizado = await VueloModel.updateVuelo(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado);
+    // Usar siempre el método de actualización que preserva asientos
+    const actualizado = await VueloModel.updateVueloSafe(req.params.id, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado);
     
     if (!actualizado) {
       return res.status(404).json({ message: "Vuelo no encontrado" });
     }
     
-    // Obtener estadísticas de asientos actualizadas
-    const asientosStats = await VueloModel.getAsientosStats(actualizado.idvuelo);
-    
     res.json({
       ...actualizado,
-      asientosStats,
       message: "Vuelo actualizado exitosamente"
     });
   } catch (error) {

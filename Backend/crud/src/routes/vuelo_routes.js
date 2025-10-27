@@ -28,6 +28,7 @@ router.get("/:id/asientos/stats", getAsientosStats);  // Estadísticas de asient
 // Rutas protegidas para admin/root
 router.post("/", verifyToken, requireAdmin, addVuelo);
 router.put("/:id", verifyToken, requireAdmin, editVuelo);
+router.patch("/:id", verifyToken, requireAdmin, editVuelo);  // Actualización parcial
 router.put("/:id/asientos", verifyToken, updateAsiento);  // Actualizar estado de asiento (clientes pueden reservar)
 router.delete("/:id", verifyToken, requireAdmin, removeVuelo);
 
