@@ -1,0 +1,216 @@
+import { Pool } from 'pg';
+import crypto from 'crypto';
+
+// Configuración de la base de datos PostgreSQL
+const pool = new Pool({
+    user: process.env.DB_USER,
+    host: process.env.DB_HOST,
+    database: process.env.DB_NAME,
+    password: process.env.DB_PASSWORD,
+    port: process.env.DB_PORT || 5432,
+});
+
+// Clave de encriptación para el CVV
+const CVV_ENCRYPTION_KEY = process.env.CVV_ENCRYPTION_KEY || 'vuelavuela_secure_key_2025_change_in_production';
+
+class TarjetasController {
+    
+    // Crear nueva tarjeta
+    static async crearTarjeta(req, res) {
+        const { 
+            idcliente, 
+            nombre_tarjeta,
+            numerotarjeta, 
+            fechavencimiento, 
+            titular, 
+            banco, 
+            cvv, 
+            estilo_tarjeta 
+        } = req.body;
+        
+        const client = await pool.connect();
+        
+        try {
+            // Validaciones básicas
+            if (!idcliente || !numerotarjeta || !titular || !cvv) {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'Faltan campos requeridos' 
+                });
+            }
+
+            // Validar que el banco sea válido
+            if (!['Mastercard', 'Visa'].includes(banco)) {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'Banco debe ser Mastercard o Visa' 
+                });
+            }
+            
+            // Validar que el estilo sea válido  
+            if (!['clasico', 'neon', 'minimalista', 'degradado'].includes(estilo_tarjeta)) {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'Estilo de tarjeta inválido' 
+                });
+            }
+            
+            // Validar que el primer dígito coincida con el tipo de tarjeta
+            const numeroLimpio = numerotarjeta.replace(/\s/g, '');
+            const primerDigito = numeroLimpio[0];
+            
+            if (banco === 'Visa' && primerDigito !== '4') {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'Las tarjetas Visa deben comenzar con 4' 
+                });
+            }
+            if (banco === 'Mastercard' && primerDigito !== '5') {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'Las tarjetas Mastercard deben comenzar con 5' 
+                });
+            }
+
+            // Verificar si ya existe una tarjeta con el mismo número
+            const existeQuery = `
+                SELECT idmetodo FROM metodopago 
+                WHERE numerotarjeta = $1 AND idcliente = $2
+            `;
+            const existeResult = await client.query(existeQuery, [numeroLimpio, idcliente]);
+            
+            if (existeResult.rows.length > 0) {
+                return res.status(409).json({ 
+                    success: false,
+                    error: 'Ya tienes una tarjeta registrada con este número' 
+                });
+            }
+            
+            // Convertir fecha de MM/YY a formato de base de datos
+            const [mes, año] = fechavencimiento.split('/');
+            const fechaCompleta = `20${año}-${mes.padStart(2, '0')}-01`;
+            
+            // Insertar la nueva tarjeta usando la función de encriptación de PostgreSQL
+            const query = `
+                INSERT INTO metodopago (
+                    idcliente, 
+                    numerotarjeta, 
+                    fechavencimiento, 
+                    titular, 
+                    banco, 
+                    nombre_tarjeta, 
+                    cvv, 
+                    estilo_tarjeta
+                ) VALUES ($1, $2, $3, $4, $5::banco_enum, $6, encrypt_cvv($7, $8), $9::estilo_tarjeta_enum)
+                RETURNING idmetodo, nombre_tarjeta
+            `;
+            
+            const result = await client.query(query, [
+                idcliente,
+                numeroLimpio,
+                fechaCompleta,
+                titular.toUpperCase(),
+                banco,
+                nombre_tarjeta || 'Mi Tarjeta',
+                cvv,
+                CVV_ENCRYPTION_KEY,
+                estilo_tarjeta || 'clasico'
+            ]);
+            
+            res.status(201).json({
+                success: true,
+                message: 'Tarjeta agregada exitosamente',
+                data: {
+                    idmetodo: result.rows[0].idmetodo,
+                    nombre_tarjeta: result.rows[0].nombre_tarjeta
+                }
+            });
+            
+        } catch (error) {
+            console.error('Error creando tarjeta:', error);
+            
+            // Manejar errores específicos de PostgreSQL
+            if (error.code === '23505') { // Duplicate key
+                res.status(409).json({ 
+                    success: false,
+                    error: 'Ya existe una tarjeta con este número' 
+                });
+            } else if (error.message.includes('Las tarjetas')) {
+                res.status(400).json({ 
+                    success: false,
+                    error: error.message 
+                });
+            } else {
+                res.status(500).json({ 
+                    success: false,
+                    error: 'Error interno del servidor' 
+                });
+            }
+        } finally {
+            client.release();
+        }
+    }
+    
+    // Obtener tarjetas de un cliente (enmascaradas)
+    static async obtenerTarjetas(req, res) {
+        const { idcliente } = req.params;
+        
+        const client = await pool.connect();
+        
+        try {
+            const query = `
+                SELECT * FROM get_masked_payment_methods($1)
+            `;
+            const result = await client.query(query, [idcliente]);
+            
+            res.json({
+                success: true,
+                data: result.rows
+            });
+            
+        } catch (error) {
+            console.error('Error obteniendo tarjetas:', error);
+            res.status(500).json({ 
+                success: false,
+                error: 'Error interno del servidor' 
+            });
+        } finally {
+            client.release();
+        }
+    }
+    
+    // Eliminar tarjeta
+    static async eliminarTarjeta(req, res) {
+        const { idmetodo } = req.params;
+        
+        const client = await pool.connect();
+        
+        try {
+            const query = `DELETE FROM metodopago WHERE idmetodo = $1`;
+            const result = await client.query(query, [idmetodo]);
+            
+            if (result.rowCount === 0) {
+                return res.status(404).json({ 
+                    success: false,
+                    error: 'Tarjeta no encontrada' 
+                });
+            }
+            
+            res.json({
+                success: true,
+                message: 'Tarjeta eliminada exitosamente'
+            });
+            
+        } catch (error) {
+            console.error('Error eliminando tarjeta:', error);
+            res.status(500).json({ 
+                success: false,
+                error: 'Error interno del servidor' 
+            });
+        } finally {
+            client.release();
+        }
+    }
+}
+
+export default TarjetasController;

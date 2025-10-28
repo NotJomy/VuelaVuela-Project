@@ -4,10 +4,21 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import CreditCard, { CardType, CardStyle } from '../../src/components/CreditCard';
 import { useAuth } from '../../src/contexts/AuthContext';
+import TarjetasService from '../../src/services/TarjetasService';
 
 export default function TarjetasPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, token, isAuthenticated, isCliente } = useAuth();
+  
+  // Debug: Mostrar información del usuario al cargar la página
+  useEffect(() => {
+    console.log('🚀 Tarjetas Page - Estado de autenticación:');
+    console.log('   Usuario:', user);
+    console.log('   Rol:', user?.rol);
+    console.log('   ID Cliente:', user?.idcliente);
+    console.log('   ID General:', user?.id);
+  }, [user]);
+  
   const [cardData, setCardData] = useState({
     cardName: '',
     cardNumber: '',
@@ -23,6 +34,8 @@ export default function TarjetasPage() {
   const [isFlipped, setIsFlipped] = useState(false);
   const [errors, setErrors] = useState<{[key: string]: string}>({});
   const [showSuccess, setShowSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>('');
 
   // Auto-detectar tipo de tarjeta basado en el número
   useEffect(() => {
@@ -133,21 +146,57 @@ export default function TarjetasPage() {
     
     if (!validateForm()) return;
     
+    // Debug: Ver qué datos del usuario tenemos
+    console.log('🔍 Datos del usuario:', user);
+    console.log('🔍 Rol del usuario:', user?.rol);
+    console.log('🔍 ID del cliente:', user?.idcliente);
+    console.log('🔍 ID general:', user?.id);
+    
+    // Verificar que el usuario esté autenticado y sea cliente
+    const clienteId = user?.idcliente || user?.id;
+    if (!user || user.rol !== 'cliente' || !clienteId) {
+      console.error('❌ Validación de autenticación falló:');
+      console.error('   - Usuario existe:', !!user);
+      console.error('   - Es cliente:', user?.rol === 'cliente');
+      console.error('   - Tiene idcliente:', !!user?.idcliente);
+      console.error('   - Tiene ID general:', !!user?.id);
+      console.error('   - Cliente ID final:', clienteId);
+      setErrorMessage('Debe estar autenticado como cliente para agregar tarjetas');
+      return;
+    }
+    
+    setIsLoading(true);
+    setErrorMessage('');
+    
     try {
-      // Aquí se enviaría la información a tu API
-      console.log('Datos de tarjeta:', {
-        ...cardData,
-        cardType,
-        expiryDate: `${cardData.expiryMonth}/${cardData.expiryYear}`
-      });
+      // Preparar datos para la API
+      const tarjetaData = {
+        idcliente: typeof clienteId === 'string' ? parseInt(clienteId) : clienteId,
+        nombre_tarjeta: cardData.cardName.trim(),
+        numerotarjeta: cardData.cardNumber.replace(/\s/g, ''), // Remover espacios
+        fechavencimiento: `${cardData.expiryMonth}/${cardData.expiryYear}`,
+        titular: cardData.cardHolder.trim(),
+        banco: cardType === 'visa' ? 'Visa' : 'Mastercard',
+        cvv: cardData.cvv,
+        estilo_tarjeta: cardStyle as string
+      };
+      
+      console.log('Enviando datos a la API:', tarjetaData);
+      
+      const response = await TarjetasService.crearTarjeta(tarjetaData);
+      console.log('Respuesta de la API:', response);
       
       setShowSuccess(true);
       setTimeout(() => {
         setShowSuccess(false);
         router.back();
       }, 2000);
-    } catch (error) {
+      
+    } catch (error: any) {
       console.error('Error guardando tarjeta:', error);
+      setErrorMessage(error.message || 'Error al guardar la tarjeta. Intente nuevamente.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -158,6 +207,25 @@ export default function TarjetasPage() {
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-2">VuelaVuela</h1>
           <h2 className="text-2xl font-semibold text-white mb-4">Agregar Tarjeta</h2>
+          
+          {/* Debug info temporal */}
+          <div className="bg-white/10 backdrop-blur-sm text-white p-4 rounded-xl mb-4 text-sm max-w-md mx-auto">
+            <h3 className="font-bold mb-2">Estado de Autenticación:</h3>
+            <p><strong>✅ Autenticado:</strong> {isAuthenticated ? 'Sí' : 'No'}</p>
+            <p><strong>👤 Es Cliente:</strong> {isCliente ? 'Sí' : 'No'}</p>
+            <p><strong>🔑 Tiene Token:</strong> {token ? 'Sí' : 'No'}</p>
+            {user ? (
+              <>
+                <p><strong>👤 Usuario:</strong> {user.usuario || 'N/A'}</p>
+                <p><strong>🏷️ Rol:</strong> {user.rol || 'N/A'}</p>
+                <p><strong>🆔 ID Cliente:</strong> {user.idcliente || 'N/A'}</p>
+                <p><strong>🆔 ID General:</strong> {user.id || 'N/A'}</p>
+              </>
+            ) : (
+              <p><strong>⚠️ Usuario:</strong> No definido</p>
+            )}
+          </div>
+          
           <button
             onClick={() => router.back()}
             className="bg-white/20 backdrop-blur-sm text-white px-6 py-2 rounded-xl hover:bg-white/30 transition-all"
@@ -418,12 +486,31 @@ export default function TarjetasPage() {
                   </div>
                 </div>
 
+                {/* Mensaje de error */}
+                {errorMessage && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                    <p className="text-sm">{errorMessage}</p>
+                  </div>
+                )}
+
                 {/* Botón submit */}
                 <button
                   type="submit"
-                  className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-4 rounded-xl font-semibold text-lg hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all transform hover:scale-[1.02] active:scale-[0.98]"
+                  disabled={isLoading}
+                  className={`w-full py-4 rounded-xl font-semibold text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all transform ${
+                    isLoading 
+                      ? 'bg-gray-400 cursor-not-allowed' 
+                      : 'bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:from-blue-700 hover:to-blue-800 hover:scale-[1.02] active:scale-[0.98]'
+                  }`}
                 >
-                  Añadir Tarjeta
+                  {isLoading ? (
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                      Guardando...
+                    </div>
+                  ) : (
+                    'Añadir Tarjeta'
+                  )}
                 </button>
               </form>
             </div>
