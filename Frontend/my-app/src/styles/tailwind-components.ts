@@ -776,8 +776,7 @@ export const TailwindStyles = {
   `,
 
   userWelcomeAvatar: `
-    w-24 h-24 border-4 border-yellow-400 shadow-xl
-    ring-4 ring-yellow-400/30
+    w-24 h-24 shadow-xl
   `,
 
   userWelcomeInfo: `
@@ -1377,9 +1376,49 @@ export const MuiStyles = {
   profileTextFieldEditable: {
     '& .MuiOutlinedInput-root': {
       borderRadius: '12px',
-      backgroundColor: 'white',
+      backgroundColor: '#fffbeb', // Fondo amarillo muy claro (yellow-50)
+      border: '2px solid #fbbf24', // Marco amarillo (yellow-400)
+      boxShadow: '0 0 0 3px rgba(251, 191, 36, 0.1)', // Sombra amarilla sutil
+      transition: 'all 0.3s ease',
       '& fieldset': {
         borderRadius: '12px',
+        borderColor: 'transparent', // Hacer transparente el borde del fieldset para que se vea el borde personalizado
+      },
+      '&:hover': {
+        backgroundColor: '#fef3c7', // Amarillo más intenso en hover (yellow-100)
+        border: '2px solid #f59e0b', // Marco amarillo más oscuro en hover (yellow-500)
+        boxShadow: '0 0 0 3px rgba(245, 158, 11, 0.2)',
+      },
+      '&.Mui-focused': {
+        backgroundColor: 'white',
+        border: '2px solid #d97706', // Marco amarillo aún más oscuro cuando está enfocado (yellow-600)
+        boxShadow: '0 0 0 3px rgba(217, 119, 6, 0.3)',
+        '& fieldset': {
+          borderColor: 'transparent',
+        },
+      },
+    },
+    '& .MuiInputLabel-root': {
+      color: '#d97706', // Label amarillo oscuro (yellow-600)
+      fontWeight: '600',
+      fontSize: '0.95rem',
+      letterSpacing: '0.01em',
+      textShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+      '&.Mui-focused': {
+        color: '#b45309', // Amarillo más oscuro cuando está enfocado (yellow-700)
+        fontWeight: '700',
+      },
+      '&.MuiInputLabel-shrink': {
+        fontSize: '0.85rem',
+        fontWeight: '700',
+        transform: 'translate(14px, -9px) scale(0.9)',
+      },
+    },
+    '& .MuiFormHelperText-root': {
+      fontSize: '0.8rem',
+      marginTop: '6px',
+      '&.Mui-error': {
+        color: '#dc2626',
       },
     },
   },
@@ -1388,10 +1427,34 @@ export const MuiStyles = {
   profileTextFieldReadOnly: {
     '& .MuiOutlinedInput-root': {
       borderRadius: '12px',
-      backgroundColor: '#f8fafc',
+      backgroundColor: '#f8fafc', // Fondo gris más suave (slate-50)
+      border: '1px solid #e2e8f0', // Borde gris sutil (slate-200)
+      opacity: '0.9',
       '& fieldset': {
         borderRadius: '12px',
+        borderColor: 'transparent', // Usar el borde personalizado
       },
+      '&:hover': {
+        backgroundColor: '#f1f5f9', // Ligero cambio en hover
+        opacity: '1',
+      },
+    },
+    '& .MuiInputLabel-root': {
+      color: '#64748b', // Label gris (slate-500)
+      fontWeight: '500',
+      fontSize: '0.9rem',
+      '&.MuiInputLabel-shrink': {
+        fontSize: '0.8rem',
+        color: '#475569',
+      },
+    },
+    '& .MuiInputBase-input': {
+      color: '#475569', // Texto gris oscuro (slate-600)
+      fontWeight: '400',
+    },
+    '& .MuiFormHelperText-root': {
+      color: '#64748b',
+      fontSize: '0.75rem',
     },
   },
 

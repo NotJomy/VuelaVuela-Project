@@ -970,9 +970,14 @@ export default function ProfilePage() {
                   readOnly: !editMode,
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="Person" className="text-gray-500" />
+                      <Icon name="Person" className={editMode ? "text-yellow-600" : "text-gray-500"} />
                     </InputAdornment>
                   ),
+                  endAdornment: editMode ? (
+                    <InputAdornment position="end">
+                      <Icon name="Edit" className="text-yellow-500" />
+                    </InputAdornment>
+                  ) : undefined,
                 }}
                 sx={getProfileTextFieldStyles(editMode)}
               />
@@ -989,9 +994,14 @@ export default function ProfilePage() {
                   readOnly: !editMode,
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="Person" className="text-gray-500" />
+                      <Icon name="Person" className={editMode ? "text-yellow-600" : "text-gray-500"} />
                     </InputAdornment>
                   ),
+                  endAdornment: editMode ? (
+                    <InputAdornment position="end">
+                      <Icon name="Edit" className="text-yellow-500" />
+                    </InputAdornment>
+                  ) : undefined,
                 }}
                 sx={getProfileTextFieldStyles(editMode)}
               />
@@ -1131,9 +1141,14 @@ export default function ProfilePage() {
                   readOnly: !editMode,
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Icon name="Home" className="text-gray-500" />
+                      <Icon name="Home" className={editMode ? "text-yellow-600" : "text-gray-500"} />
                     </InputAdornment>
                   ),
+                  endAdornment: editMode ? (
+                    <InputAdornment position="end">
+                      <Icon name="Edit" className="text-yellow-500" />
+                    </InputAdornment>
+                  ) : undefined,
                 }}
                 sx={getProfileTextFieldStyles(editMode)}
               />
@@ -1477,6 +1492,11 @@ export default function ProfilePage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Icon name="Lock" className="text-yellow-600" />
+                      </InputAdornment>
+                    ),
                     endAdornment: (
                       <InputAdornment position="end">
                         <IconButton
@@ -1521,6 +1541,18 @@ export default function ProfilePage() {
                     ? "Las contraseñas no coinciden"
                     : ""
                 }
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Icon name="Lock" className="text-yellow-600" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Icon name="Edit" className="text-yellow-500" />
+                    </InputAdornment>
+                  ),
+                }}
                 sx={getProfileTextFieldStyles(true)}
               />
             </div>

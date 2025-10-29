@@ -158,7 +158,11 @@ export default function Header({ showCartButton = true, showReserveButton = true
               <Chip
                 avatar={
                   <Avatar 
-                    src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+                    src={user.imagen ? (
+                      user.imagen.startsWith('data:image') 
+                        ? user.imagen 
+                        : `data:image/jpeg;base64,${user.imagen}`
+                    ) : undefined}
                     sx={MuiStyles.headerUserAvatar}
                   >
                     {user.usuario?.charAt(0).toUpperCase() || "U"}
@@ -196,7 +200,11 @@ export default function Header({ showCartButton = true, showReserveButton = true
               <Chip
                 avatar={
                   <Avatar 
-                    src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+                    src={user.imagen ? (
+                      user.imagen.startsWith('data:image') 
+                        ? user.imagen 
+                        : `data:image/jpeg;base64,${user.imagen}`
+                    ) : undefined}
                     sx={MuiStyles.headerUserAvatarMobile}
                   >
                     {user.usuario?.charAt(0).toUpperCase() || "U"}
@@ -245,7 +253,11 @@ export default function Header({ showCartButton = true, showReserveButton = true
         <Box className={TailwindStyles.headerProfileDropdownHeader}>
           <Box className={TailwindStyles.headerProfileDropdownUserInfo}>
             <Avatar 
-              src={user?.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+              src={user?.imagen ? (
+                user.imagen.startsWith('data:image') 
+                  ? user.imagen 
+                  : `data:image/jpeg;base64,${user.imagen}`
+              ) : undefined}
               sx={MuiStyles.headerProfileMenuAvatar}
             >
               {user?.usuario?.charAt(0).toUpperCase() || "U"}

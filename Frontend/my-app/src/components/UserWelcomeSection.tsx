@@ -50,11 +50,11 @@ export const UserWelcomeSection: React.FC<UserWelcomeSectionProps> = ({
     <Card 
       className={TailwindStyles.userWelcomeCard}
       sx={{
-        background: "linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #3730a3 100%)",
+        background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)",
         color: "white",
         borderRadius: "24px",
-        boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
-        border: "1px solid rgba(59, 130, 246, 0.2)",
+        boxShadow: "0 25px 50px -12px rgba(14, 165, 233, 0.25)",
+        border: "1px solid rgba(14, 165, 233, 0.2)",
         transition: "all 0.3s ease",
         "&:hover": {
           transform: "scale(1.02)"
@@ -69,14 +69,18 @@ export const UserWelcomeSection: React.FC<UserWelcomeSectionProps> = ({
           {/* User Info */}
           <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
             <Avatar 
-              src={user.imagen ? `data:image/jpeg;base64,${user.imagen}` : undefined}
+              src={user.imagen ? (
+                user.imagen.startsWith('data:image') 
+                  ? user.imagen 
+                  : `data:image/jpeg;base64,${user.imagen}`
+              ) : undefined}
               className={TailwindStyles.userWelcomeAvatar}
               sx={{
-                bgcolor: "#fbbf24",
-                color: "#1e3a8a", 
+                bgcolor: "#60a5fa",
+                color: "#0f172a", 
                 fontSize: "2rem",
                 fontWeight: "bold",
-                boxShadow: "0 8px 24px rgba(251, 191, 36, 0.3)"
+                boxShadow: "0 8px 24px rgba(96, 165, 250, 0.3)"
               }}
             >
               {user.nombre && user.apellido 
@@ -109,7 +113,7 @@ export const UserWelcomeSection: React.FC<UserWelcomeSectionProps> = ({
             <Typography 
               className={TailwindStyles.userWelcomeActionTitle}
               sx={{ 
-                color: "#fbbf24",
+                color: "#60a5fa",
                 fontWeight: "bold",
                 textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)"
               }}

@@ -1086,22 +1086,10 @@ export default function Home() {
       {/* Header */}
       <Header showCartButton={true} showReserveButton={false} />
 
-      {/* Search Section with distinct background */}
+      {/* Search Section without background - image comes from FlightSearchForm */}
       <Box sx={{ 
-        background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)',
         py: 8,
         position: 'relative',
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 1000 100\' fill=\'%23ffffff\' opacity=\'0.1\'%3E%3Cpath d=\'M0,20 Q250,0 500,20 T1000,20 L1000,100 L0,100 Z\'/%3E%3C/svg%3E") repeat-x',
-          backgroundSize: '1000px 100px',
-          pointerEvents: 'none',
-        }
       }}>
         <FlightSearchForm />
       </Box>

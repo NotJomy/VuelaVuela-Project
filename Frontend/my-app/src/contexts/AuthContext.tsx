@@ -450,13 +450,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Buscar el admin actual por usuario
           const currentAdmin = data.find((admin: any) => admin.usuario === user.usuario);
           if (currentAdmin) {
+            // Procesar imagen si existe como array buffer
+            let imagenBase64 = currentAdmin.imagen;
+            if (currentAdmin.imagen && Array.isArray(currentAdmin.imagen?.data)) {
+              const buffer = currentAdmin.imagen.data;
+              imagenBase64 = btoa(String.fromCharCode.apply(null, buffer));
+            }
+            
             updatedUser = {
               ...user,
               nombre: currentAdmin.nombre,
               apellido: currentAdmin.apellido,
               correo: currentAdmin.correo,
               cedula: currentAdmin.cedula,
-              imagen: currentAdmin.imagen,
+              imagen: imagenBase64,
               pais: currentAdmin.pais,
               estado: currentAdmin.estado,
               ciudad: currentAdmin.ciudad,
@@ -469,13 +476,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             cliente.usuario === user.usuario || cliente.idcliente === user.idcliente
           );
           if (currentCliente) {
+            // Procesar imagen si existe como array buffer
+            let imagenBase64 = currentCliente.imagen;
+            if (currentCliente.imagen && Array.isArray(currentCliente.imagen?.data)) {
+              const buffer = currentCliente.imagen.data;
+              imagenBase64 = btoa(String.fromCharCode.apply(null, buffer));
+            }
+            
             updatedUser = {
               ...user,
               nombre: currentCliente.nombre,
               apellido: currentCliente.apellido,
               correo: currentCliente.correo,
               cedula: currentCliente.cedula,
-              imagen: currentCliente.imagen,
+              imagen: imagenBase64,
               pais: currentCliente.pais,
               estado: currentCliente.estado,
               ciudad: currentCliente.ciudad,
@@ -487,6 +501,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         
         if (updatedUser) {
+          console.log('🔄 Datos del usuario actualizados:', {
+            hasImagen: !!updatedUser.imagen,
+            imagenLength: updatedUser.imagen?.length
+          });
           setUser(updatedUser);
           localStorage.setItem('vuelavuela_user', JSON.stringify(updatedUser));
         }

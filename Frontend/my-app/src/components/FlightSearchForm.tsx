@@ -26,21 +26,69 @@ import dayjs from "dayjs";
 // Switch personalizado con el color azul del botón de búsqueda
 const BlueSwitch = styled(Switch)(({ theme }) => ({
   '& .MuiSwitch-switchBase.Mui-checked': {
-    color: '#fbbf24',
+    color: '#0ea5e9',
     '&:hover': {
-      backgroundColor: alpha('#fbbf24', theme.palette.action.hoverOpacity),
+      backgroundColor: alpha('#0ea5e9', theme.palette.action.hoverOpacity),
     },
   },
   '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-    backgroundColor: '#fbbf24',
+    backgroundColor: '#0ea5e9',
   },
   '& .MuiSwitch-track': {
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    backgroundColor: 'rgba(107, 114, 128, 0.3)',
   },
   '& .MuiSwitch-switchBase': {
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: 'rgba(107, 114, 128, 0.7)',
   },
 }));
+
+// Estilo personalizado para campos de búsqueda con labels arriba y bordes como antes
+const customSearchFieldStyles = {
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "white",
+    borderRadius: "12px",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+    marginTop: "8px", // Espacio para el label arriba
+    "& fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.23)", // Borde gris original
+      borderWidth: "1px",
+    },
+    "&:hover fieldset": {
+      borderColor: "rgba(0, 0, 0, 0.5)", // Borde gris más oscuro en hover
+      borderWidth: "1px",
+    },
+    "&.Mui-focused fieldset": {
+      borderColor: "#058ED0", // Azul cuando está enfocado
+      borderWidth: "2px",
+    },
+    "& input": {
+      color: "#1f2937",
+      fontSize: "0.95rem",
+    },
+    "& .MuiInputBase-input": {
+      color: "#1f2937",
+      fontSize: "0.95rem",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: "#374151", // Label gris oscuro como antes
+    fontSize: "0.9rem",
+    fontWeight: "600",
+    position: "relative",
+    transform: "translate(0, 0) scale(1)", // Label arriba
+    transformOrigin: "top left",
+    marginBottom: "4px",
+    "&.Mui-focused": {
+      color: "#058ED0", // Azul cuando está enfocado
+    },
+    "&.MuiInputLabel-shrink": {
+      transform: "translate(0, 0) scale(1)", // Mantener arriba
+    },
+  },
+  "& .MuiAutocomplete-inputRoot": {
+    color: "#1f2937",
+  },
+};
 
 // Styled components for DatePicker with proper border radius
 const StyledDatePickerField = styled(TextField)(({ theme }) => ({
@@ -49,17 +97,18 @@ const StyledDatePickerField = styled(TextField)(({ theme }) => ({
     borderRadius: "12px",
     boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
     transition: "all 0.3s ease",
+    marginTop: "8px", // Espacio para el label arriba
     "& fieldset": {
-      borderColor: "rgba(0, 0, 0, 0.23)",
+      borderColor: "rgba(0, 0, 0, 0.23)", // Borde gris original
       borderWidth: "1px",
       borderRadius: "12px",
     },
     "&:hover fieldset": {
-      borderColor: "rgba(0, 0, 0, 0.5)",
+      borderColor: "rgba(0, 0, 0, 0.5)", // Borde gris más oscuro en hover
       borderWidth: "1px",
     },
     "&.Mui-focused fieldset": {
-      borderColor: "#058ED0",
+      borderColor: "#058ED0", // Azul cuando está enfocado
       borderWidth: "2px",
     },
     "& input": {
@@ -68,9 +117,17 @@ const StyledDatePickerField = styled(TextField)(({ theme }) => ({
     },
   },
   "& .MuiInputLabel-root": {
-    color: "#64748b",
+    color: "#374151", // Label gris oscuro como antes
+    fontWeight: "600",
+    position: "relative",
+    transform: "translate(0, 0) scale(1)", // Label arriba
+    transformOrigin: "top left",
+    marginBottom: "4px",
     "&.Mui-focused": {
-      color: "#058ED0",
+      color: "#058ED0", // Azul cuando está enfocado
+    },
+    "&.MuiInputLabel-shrink": {
+      transform: "translate(0, 0) scale(1)", // Mantener arriba
     },
   },
 }));
@@ -89,11 +146,38 @@ const DatePickerTextField = React.forwardRef<HTMLDivElement, any>((props, ref) =
 
 // Styled components
 const SearchSection = styled(Box)({
+  background: "none", // Sin fondo de color, solo la imagen
   backgroundColor: "transparent",
-  padding: "40px 20px",
+  padding: "60px 20px", // Aumentado padding para cubrir más área
   marginTop: "0px",
+  marginBottom: "0px", // Asegurar que no haya margen inferior
   position: "relative",
   zIndex: 1,
+  width: "100%", // Ancho completo
+  minHeight: "500px", // Altura mínima para cubrir el área azul
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "center", // Centrar contenido verticalmente
+  backgroundImage: "url('/avionbusqueda.jpg'), url('/avionbusqueda.png')", // Imagen de fondo
+  backgroundSize: "cover", // Cubrir toda la área
+  backgroundPosition: "center center", // Centrar completamente
+  backgroundRepeat: "no-repeat",
+  backgroundAttachment: "scroll", // Para mejor rendimiento en móviles
+  "&::before": {
+    content: '""',
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    height: "100%",
+    backgroundImage: "inherit",
+    backgroundSize: "cover",
+    backgroundPosition: "center center",
+    backgroundRepeat: "no-repeat",
+    zIndex: -1,
+  }
 });
 
 // Lista de ciudades
@@ -265,34 +349,74 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
       {/* Search Section */}
       <SearchSection className={className}>
         <Container maxWidth="lg">
-          <Box className={TailwindStyles.searchFormContainer}>
-            <Typography 
-              variant="h4" 
-              component="h1" 
-              sx={{ 
-                textAlign: "center", 
-                mb: 2, 
-                fontWeight: "bold",
-                color: "white",
-                textShadow: "0 2px 4px rgba(0, 0, 0, 0.3)"
-              }}
-            >
-              Encuentra tu próximo destino
-            </Typography>
-            <Typography 
-              variant="body1"
-              sx={{ 
-                textAlign: "center", 
-                maxWidth: "500px", 
-                mx: "auto", 
-                mb: 4,
-                color: "rgba(255, 255, 255, 0.9)",
-                textShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
-                fontSize: "1.1rem"
-              }}
-            >
-              Las mejores ofertas de vuelos te esperan. ¿A dónde te llevamos hoy?
-            </Typography>
+          {/* White Box Container for Search Form */}
+          <Box
+            sx={{
+              backgroundColor: "rgba(255, 255, 255, 0.3)", // Solo opacidad, sin imagen
+              borderRadius: 4,
+              p: { xs: 3, sm: 4, md: 5 },
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.12)",
+              border: "1px solid rgba(255, 255, 255, 0.3)",
+              backdropFilter: "blur(10px)",
+              position: "relative",
+              overflow: "hidden",
+              "&::before": {
+                content: '""',
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                background: "rgba(255, 255, 255, 0.3)", // Overlay transparente
+                zIndex: 0,
+              },
+              "& > *": {
+                position: "relative",
+                zIndex: 1,
+              }
+            }}
+          >
+            <Box className={TailwindStyles.searchFormContainer}>
+              <Typography 
+                variant="h4" 
+                component="h1" 
+                sx={{ 
+                  textAlign: "center", 
+                  mb: 2, 
+                  fontWeight: "bold",
+                  color: "#1f2937",
+                  textShadow: "2px 2px 6px rgba(255, 255, 255, 0.9), 1px 1px 3px rgba(0, 0, 0, 0.3)", // Sombra más fuerte para mejor contraste
+                  position: 'relative',
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    bottom: -8,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 80,
+                    height: 4,
+                    background: 'linear-gradient(90deg, #0ea5e9, #3b82f6)',
+                    borderRadius: 2
+                  }
+                }}
+              >
+                Encuentra tu próximo destino
+              </Typography>
+              <Typography 
+                variant="body1"
+                sx={{ 
+                  textAlign: "center", 
+                  maxWidth: "500px", 
+                  mx: "auto", 
+                  mb: 4,
+                  color: "#374151",
+                  fontSize: "1.1rem",
+                  textShadow: "1px 1px 4px rgba(255, 255, 255, 0.9), 1px 1px 2px rgba(0, 0, 0, 0.3)", // Sombra más fuerte para mejor contraste
+                  fontWeight: "500"
+                }}
+              >
+                Las mejores ofertas de vuelos te esperan. ¿A dónde te llevamos hoy?
+              </Typography>
 
             {/* Switch para tipo de vuelo */}
             <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
@@ -317,14 +441,14 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Icon 
                       name={isRoundTrip ? "CompareArrows" : "East"} 
-                      sx={{ color: "white" }} 
+                      sx={{ color: "#0ea5e9", filter: "drop-shadow(1px 1px 2px rgba(255, 255, 255, 0.8))" }} 
                     />
                     <Typography 
                       variant="body1" 
                       sx={{ 
                         fontWeight: "600",
-                        color: "white",
-                        textShadow: "0 1px 2px rgba(0, 0, 0, 0.2)"
+                        color: "#1f2937",
+                        textShadow: "1px 1px 4px rgba(255, 255, 255, 0.9), 1px 1px 2px rgba(0, 0, 0, 0.3)", // Sombra más fuerte para mejor contraste
                       }}
                     >
                       {isRoundTrip ? "Ida y vuelta" : "Solo ida"}
@@ -365,7 +489,10 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                     placeholder="¿Desde dónde viajas?"
                     error={!!searchErrors.origin}
                     helperText={searchErrors.origin}
-                    sx={TailwindStyles.searchTextField}
+                    sx={customSearchFieldStyles}
+                    InputLabelProps={{
+                      shrink: true, // Mantener label arriba
+                    }}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
@@ -404,7 +531,10 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                     placeholder="¿A dónde vas?"
                     error={!!searchErrors.destination}
                     helperText={searchErrors.destination}
-                    sx={TailwindStyles.searchTextField}
+                    sx={customSearchFieldStyles}
+                    InputLabelProps={{
+                      shrink: true, // Mantener label arriba
+                    }}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
@@ -440,6 +570,9 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                       fullWidth: true,
                       error: !!searchErrors.departureDate,
                       helperText: searchErrors.departureDate,
+                      InputLabelProps: {
+                        shrink: true, // Mantener label arriba
+                      },
                       InputProps: {
                         startAdornment: (
                           <InputAdornment position="start">
@@ -477,6 +610,9 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                         fullWidth: true,
                         error: !!searchErrors.returnDate,
                         helperText: searchErrors.returnDate,
+                        InputLabelProps: {
+                          shrink: true, // Mantener label arriba
+                        },
                         InputProps: {
                           startAdornment: (
                             <InputAdornment position="start">
@@ -517,7 +653,10 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                     placeholder="Número de pasajeros"
                     error={!!searchErrors.passengers}
                     helperText={searchErrors.passengers}
-                    sx={TailwindStyles.searchTextField}
+                    sx={customSearchFieldStyles}
+                    InputLabelProps={{
+                      shrink: true, // Mantener label arriba
+                    }}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
@@ -550,6 +689,7 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
               </Button>
             </Grid>
           </Grid>
+          </Box>
         </Container>
       </SearchSection>
 
