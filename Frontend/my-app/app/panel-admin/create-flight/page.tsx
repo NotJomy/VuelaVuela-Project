@@ -49,8 +49,9 @@ DatePickerTextField.displayName = 'DatePickerTextField';
 
 // Ciudades disponibles para vuelos nacionales e internacionales
 const CIUDADES_NACIONALES = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartagena"];
-const CIUDADES_INTERNACIONALES_ORIGEN = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartagena"];
-const CIUDADES_INTERNACIONALES_DESTINO = ["Madrid", "Londres", "New York", "Buenos Aires"];
+const CIUDADES_COLOMBIANAS = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartagena"];
+const CIUDADES_EXTRANJERAS = ["Madrid", "Londres", "New York", "Buenos Aires", "Miami"];
+const CIUDADES_INTERNACIONALES_TODAS = [...CIUDADES_COLOMBIANAS, ...CIUDADES_EXTRANJERAS];
 
 export default function CreateFlightPage() {
   const router = useRouter();
@@ -243,18 +244,39 @@ export default function CreateFlightPage() {
   };
 
   // Función para obtener ciudades disponibles según el tipo de vuelo
-  const getCiudadesDisponibles = (field: 'origen' | 'destino', tipoVuelo: string) => {
+  const getCiudadesDisponibles = (field: 'origen' | 'destino', tipoVuelo: string): string[] => {
     if (tipoVuelo === 'nacional') {
       return CIUDADES_NACIONALES;
     } else {
-      return field === 'origen' ? CIUDADES_INTERNACIONALES_ORIGEN : CIUDADES_INTERNACIONALES_DESTINO;
+      // Para vuelos internacionales, todas las ciudades están disponibles como origen
+      if (field === 'origen') {
+        return CIUDADES_INTERNACIONALES_TODAS;
+      } else {
+        // Para destino, depende del origen seleccionado
+        return getCiudadesDestinoInternacionales();
+      }
+    }
+  };
+
+  // Función para obtener ciudades de destino internacionales válidas según el origen
+  const getCiudadesDestinoInternacionales = (): string[] => {
+    if (!formData.origen) return [];
+    
+    const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(formData.origen);
+    
+    if (esOrigenColombiano) {
+      // Si el origen es colombiano, solo se puede ir a ciudades extranjeras
+      return CIUDADES_EXTRANJERAS;
+    } else {
+      // Si el origen es extranjero, solo se puede ir a ciudades colombianas
+      return CIUDADES_COLOMBIANAS;
     }
   };
 
   // Función para obtener ciudades de destino filtradas (excluyendo el origen)
-  const getCiudadesDestinoFiltradas = () => {
+  const getCiudadesDestinoFiltradas = (): string[] => {
     const ciudadesDisponibles = getCiudadesDisponibles('destino', formData.tipo);
-    return ciudadesDisponibles.filter(ciudad => ciudad !== formData.origen);
+    return ciudadesDisponibles.filter((ciudad: string) => ciudad !== formData.origen);
   };
 
   const handleInputChange = (field: keyof FlightForm) => (
@@ -536,9 +558,12 @@ export default function CreateFlightPage() {
                         </InputAdornment>
                       ),
                     }}
-                    helperText={`Ciudades disponibles para vuelos ${formData.tipo}s`}
+                    helperText={formData.tipo === 'internacional' 
+                      ? "Ciudades de Colombia y del extranjero disponibles como origen"
+                      : `Ciudades disponibles para vuelos ${formData.tipo}s`
+                    }
                   >
-                    {getCiudadesDisponibles('origen', formData.tipo).map((ciudad) => (
+                    {getCiudadesDisponibles('origen', formData.tipo).map((ciudad: string) => (
                       <MenuItem key={ciudad} value={ciudad}>
                         {ciudad}
                       </MenuItem>
@@ -569,11 +594,15 @@ export default function CreateFlightPage() {
                       ),
                     }}
                     helperText={formData.origen ? 
-                      `Destinos disponibles desde ${formData.origen}` : 
-                      "Primero seleccione la ciudad de salida"
+                      formData.tipo === 'internacional' 
+                        ? (CIUDADES_COLOMBIANAS.includes(formData.origen) 
+                          ? `Destinos internacionales desde ${formData.origen} (Colombia → Extranjero)`
+                          : `Destinos internacionales desde ${formData.origen} (Extranjero → Colombia)`)
+                        : `Destinos disponibles desde ${formData.origen}` 
+                      : "Primero seleccione la ciudad de salida"
                     }
                   >
-                    {getCiudadesDestinoFiltradas().map((ciudad) => (
+                    {getCiudadesDestinoFiltradas().map((ciudad: string) => (
                       <MenuItem key={ciudad} value={ciudad}>
                         {ciudad}
                       </MenuItem>
