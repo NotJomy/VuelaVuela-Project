@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { processImageFromAPI } from '../utils/imageUtils';
 
 // Interfaz para usuario autenticado (puede ser root, admin o cliente)
 interface User {
@@ -450,12 +451,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Buscar el admin actual por usuario
           const currentAdmin = data.find((admin: any) => admin.usuario === user.usuario);
           if (currentAdmin) {
-            // Procesar imagen si existe como array buffer
-            let imagenBase64 = currentAdmin.imagen;
-            if (currentAdmin.imagen && Array.isArray(currentAdmin.imagen?.data)) {
-              const buffer = currentAdmin.imagen.data;
-              imagenBase64 = btoa(String.fromCharCode.apply(null, buffer));
-            }
+            // Procesar imagen de manera segura
+            const imagenBase64 = processImageFromAPI(currentAdmin.imagen);
             
             updatedUser = {
               ...user,
@@ -476,12 +473,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             cliente.usuario === user.usuario || cliente.idcliente === user.idcliente
           );
           if (currentCliente) {
-            // Procesar imagen si existe como array buffer
-            let imagenBase64 = currentCliente.imagen;
-            if (currentCliente.imagen && Array.isArray(currentCliente.imagen?.data)) {
-              const buffer = currentCliente.imagen.data;
-              imagenBase64 = btoa(String.fromCharCode.apply(null, buffer));
-            }
+            // Procesar imagen de manera segura
+            const imagenBase64 = processImageFromAPI(currentCliente.imagen);
             
             updatedUser = {
               ...user,

@@ -11,19 +11,33 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT,
   
-  // Configuración ultra-conservadora para evitar límites de conexión
-  max: 5,                     // Máximo 5 conexiones simultáneas (muy conservador)
-  min: 1,                     // Mínimo 1 conexión en el pool
-  idleTimeoutMillis: 15000,   // Cerrar conexiones inactivas rápidamente (15 segundos)
-  connectionTimeoutMillis: 5000, // Timeout corto para obtener conexión (5 segundos)
+  // ===== CONFIGURACIÓN ULTRA-AGRESIVA PARA BASES DE DATOS EN LA NUBE =====
+  max: 2,                     // MÁXIMO 2 conexiones simultáneas (extremadamente conservador)
+  min: 0,                     // SIN conexiones mínimas (ahorro máximo de recursos)
+  idleTimeoutMillis: 5000,    // Cerrar conexiones inactivas INMEDIATAMENTE (5 segundos)
+  connectionTimeoutMillis: 6000, // Timeout corto para obtener conexión (6 segundos)
   
-  // Configuración para evitar conexiones colgadas
-  acquireTimeoutMillis: 10000,    // Timeout reducido para adquirir conexión (10 segundos)
+  // Timeouts agresivos para evitar conexiones colgadas
+  acquireTimeoutMillis: 8000,     // Timeout muy corto para adquirir conexión (8 segundos)
   
-  // Configuración SSL si es necesaria (para Clever Cloud)
+  // Optimizaciones para rotación de conexiones
+  allowExitOnIdle: true,         // Permitir que el proceso termine si no hay actividad
+  maxUses: 5000,                 // Renovar conexiones después de 5000 usos
+  
+  // Configuración SSL para producción (Clever Cloud)
   ssl: process.env.NODE_ENV === 'production' ? {
     rejectUnauthorized: false
   } : false,
+  
+  // Keep-alive optimizado para conexiones de larga duración mínima
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 5000,
+  
+  // ===== CONFIGURACIONES ADICIONALES PARA OPTIMIZACIÓN =====
+  // Configuración de statement timeout (5 segundos máximo por consulta)
+  statement_timeout: 5000,
+  // Timeout de query a nivel de conexión
+  query_timeout: 5000,
 });
 
 // Event listeners para monitorear el pool

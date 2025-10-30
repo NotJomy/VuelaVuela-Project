@@ -1,4 +1,5 @@
 import pool from "../database.js";
+import { executeQuery } from "../utils/dbUtils.js";
 
 // Crear cliente
 export const createCliente = async (cliente) => {
@@ -40,25 +41,25 @@ export const createCliente = async (cliente) => {
     direccionFacturacion, pais, estado, ciudad, imagen
   ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`;
 
-  const result = await pool.query(query, parametros);
+  const result = await executeQuery(query, parametros, `createCliente(${usuario})`);
   return result.rows[0];
 };
 
 // Obtener cliente por usuario (para login)
 export const getClienteByUsuario = async (usuario) => {
-  const result = await pool.query("SELECT * FROM Cliente WHERE usuario = $1", [usuario]);
+  const result = await executeQuery("SELECT * FROM Cliente WHERE usuario = $1", [usuario], `getClienteByUsuario(${usuario})`);
   return result.rows[0];
 };
 
 // Obtener todos los clientes
 export const getAllClientes = async () => {
-  const result = await pool.query("SELECT * FROM Cliente");
+  const result = await executeQuery("SELECT * FROM Cliente", [], 'getAllClientes');
   return result.rows;
 };
 
 // Obtener cliente por ID
 export const getClienteById = async (id) => {
-  const result = await pool.query("SELECT * FROM Cliente WHERE idCliente = $1", [id]);
+  const result = await executeQuery("SELECT * FROM Cliente WHERE idCliente = $1", [id], `getClienteById(${id})`);
   return result.rows[0];
 };
 

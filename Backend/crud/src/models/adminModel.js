@@ -1,66 +1,84 @@
 import pool from "../database.js";
+import { executeQuery, executeTransaction } from "../utils/dbUtils.js";
 
-// Crear admin
+// Crear admin - Usando transacción con una sola conexión
 export const createAdmin = async (admin) => {
-  const {
-    cedula,
-    usuario,
-    nombre,
-    apellido,
-    correo,
-    contrasena,
-    fechaNacimiento,
-    genero,
-    direccionFacturacion,
-    pais,
-    estado,
-    ciudad,
-    imagen,
-    requiere_completar_perfil = false,
-  } = admin;
-
-  // Primero, verificar si la columna requiere_completar_perfil existe, si no, agregarla
+  let client = null;
   try {
-    await pool.query(`
-      DO $$
-      BEGIN
-        IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
-                       WHERE table_name = 'administrador' AND column_name = 'requiere_completar_perfil') THEN
-          ALTER TABLE Administrador ADD COLUMN requiere_completar_perfil BOOLEAN DEFAULT false;
-        END IF;
-      END $$;
-    `);
+    console.log('🔗 Obteniendo conexión para createAdmin...');
+    client = await pool.connect();
+    console.log('✅ Conexión obtenida para createAdmin');
+
+    const {
+      cedula,
+      usuario,
+      nombre,
+      apellido,
+      correo,
+      contrasena,
+      fechaNacimiento,
+      genero,
+      direccionFacturacion,
+      pais,
+      estado,
+      ciudad,
+      imagen,
+      requiere_completar_perfil = false,
+    } = admin;
+
+    // Verificar si la columna existe usando la misma conexión
+    try {
+      await client.query(`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                         WHERE table_name = 'administrador' AND column_name = 'requiere_completar_perfil') THEN
+            ALTER TABLE Administrador ADD COLUMN requiere_completar_perfil BOOLEAN DEFAULT false;
+          END IF;
+        END $$;
+      `);
+    } catch (error) {
+      console.log('⚠️ Error verificando/creando columna requiere_completar_perfil:', error.message);
+    }
+
+    const query = `INSERT INTO Administrador (
+      cedula, usuario, nombre, apellido, correo, contrasena, fechaNacimiento, genero,
+      direccionFacturacion, pais, estado, ciudad, imagen, requiere_completar_perfil
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`;
+
+    const result = await client.query(query, [
+      cedula,
+      usuario,
+      nombre,
+      apellido,
+      correo,
+      contrasena,
+      fechaNacimiento,
+      genero,
+      direccionFacturacion,
+      pais,
+      estado,
+      ciudad,
+      imagen,
+      requiere_completar_perfil,
+    ]);
+
+    console.log(`✅ Admin ${usuario} creado exitosamente`);
+    return result.rows[0];
   } catch (error) {
+    console.error(`❌ Error creando admin ${admin.usuario}:`, error);
+    throw error;
+  } finally {
+    if (client) {
+      client.release();
+      console.log('✅ Conexión liberada en createAdmin');
+    }
   }
-
-  const query = `INSERT INTO Administrador (
-    cedula, usuario, nombre, apellido, correo, contrasena, fechaNacimiento, genero,
-    direccionFacturacion, pais, estado, ciudad, imagen, requiere_completar_perfil
-  ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`;
-
-  const result = await pool.query(query, [
-    cedula,
-    usuario,
-    nombre,
-    apellido,
-    correo,
-    contrasena,
-    fechaNacimiento,
-    genero,
-    direccionFacturacion,
-    pais,
-    estado,
-    ciudad,
-    imagen,
-    requiere_completar_perfil,
-  ]);
-
-  return result.rows[0];
 };
 
 // Obtener todos
 export const getAllAdmins = async () => {
-  const result = await pool.query("SELECT * FROM Administrador");
+  const result = await executeQuery("SELECT * FROM Administrador", [], 'getAllAdmins');
   return result.rows;
 };
 

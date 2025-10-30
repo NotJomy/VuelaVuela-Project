@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../src/contexts/AuthContext";
+import { processImageFromAPI, formatImageDataURLForReact } from "../../src/utils/imageUtils";
 import {
   TextField,
   Avatar,
@@ -201,12 +202,8 @@ export default function ProfilePage() {
           
           console.log('✅ Datos recibidos, fecha raw:', rawData.fechanacimiento);
           
-          // Procesar imagen si existe
-          let imagenBase64 = rawData.imagen;
-          if (rawData.imagen && Array.isArray(rawData.imagen?.data)) {
-            const buffer = rawData.imagen.data;
-            imagenBase64 = btoa(String.fromCharCode.apply(null, buffer));
-          }
+          // Procesar imagen de manera segura
+          const imagenBase64 = processImageFromAPI(rawData.imagen);
           
           // Crear objeto normalizado con todos los campos en camelCase
           const normalizedUserData: UserData = {
@@ -891,7 +888,7 @@ export default function ProfilePage() {
             </h3>
             <div className="flex items-center justify-center gap-6">
               <Avatar
-                src={imagePreview || (userData.imagen ? `data:image/jpeg;base64,${userData.imagen}` : undefined)}
+                src={imagePreview || formatImageDataURLForReact(userData.imagen)}
                 sx={MuiStyles.profileAvatar}
               >
                 <Icon name="User" style={{ fontSize: '80px' }} />

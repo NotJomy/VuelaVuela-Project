@@ -1,108 +1,65 @@
 import pool from "../database.js";
 import { generateAsientos, getCapacidadByTipo, countAsientosDisponibles } from "../utils/asientosGenerator.js";
+import { executeQuery, executeMultipleQueries, executeTransaction } from "../utils/dbUtils.js";
 
-// ===== FUNCIONES UTILITARIAS PARA MANEJO DE CONEXIONES =====
-
-/**
- * Ejecuta múltiples consultas usando una sola conexión
- * Esto reduce el número de conexiones concurrentes
- */
-export const executeMultipleQueriesWithSingleConnection = async (queries) => {
-  let client = null;
-  try {
-    console.log('🔗 Obteniendo conexión del pool para múltiples consultas...');
-    client = await pool.connect();
-    console.log('✅ Conexión obtenida para batch de consultas');
-    
-    const results = [];
-    for (const { text, params } of queries) {
-      const result = await client.query(text, params);
-      results.push(result);
-    }
-    
-    console.log(`✅ ${queries.length} consultas ejecutadas exitosamente`);
-    return results;
-  } catch (error) {
-    console.error('❌ Error ejecutando múltiples consultas:', error);
-    throw error;
-  } finally {
-    if (client) {
-      console.log('🔄 Liberando conexión del pool...');
-      client.release();
-      console.log('✅ Conexión liberada exitosamente');
-    }
-  }
-};
+// Las funciones utilitarias de DB ahora están en dbUtils.js
 
 /**
  * Versión optimizada de searchVuelos que puede ejecutar múltiples búsquedas
  * usando una sola conexión
  */
 export const searchVuelosOptimized = async (searches) => {
-  let client = null;
-  try {
-    console.log('🔗 Obteniendo conexión del pool para búsqueda optimizada...');
-    client = await pool.connect();
-    console.log('✅ Conexión obtenida para búsquedas de vuelos');
-    
-    const searchQuery = `
-      SELECT *, 
-       CASE 
-         WHEN asientos IS NOT NULL THEN (
-           SELECT COUNT(*)::integer 
-           FROM json_array_elements(asientos) AS asiento 
-           WHERE asiento->>'estado' = 'disponible'
-         )
-         ELSE 0
-       END as asientos_disponibles_calculados
-       FROM Vuelo 
-       WHERE LOWER(origen) = LOWER($1) 
-       AND LOWER(destino) = LOWER($2) 
-       AND fechaSalida = $3 
-       AND estado = 'disponible'
-       ORDER BY horaSalida ASC`;
-    
-    const results = [];
-    for (const { origen, destino, fechaSalida } of searches) {
-      console.log(`🔍 Buscando: ${origen} → ${destino} (${fechaSalida})`);
-      const result = await client.query(searchQuery, [origen, destino, fechaSalida]);
-      
-      // Filtrar solo vuelos con asientos disponibles
-      const vuelosConAsientos = result.rows.filter(vuelo => {
-        const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
-        return asientosDisponibles > 0;
-      });
-      
-      results.push(vuelosConAsientos);
-      console.log(`✅ Encontrados: ${vuelosConAsientos.length} vuelos`);
-    }
-    
-    console.log(`✅ Todas las búsquedas completadas usando una sola conexión`);
-    return results;
-  } catch (error) {
-    console.error('❌ Error en búsqueda optimizada:', error);
-    throw error;
-  } finally {
-    if (client) {
-      console.log('🔄 Liberando conexión del pool...');
-      client.release();
-      console.log('✅ Conexión liberada exitosamente');
-    }
-  }
+  const searchQuery = `
+    SELECT *, 
+     CASE 
+       WHEN asientos IS NOT NULL THEN (
+         SELECT COUNT(*)::integer 
+         FROM json_array_elements(asientos) AS asiento 
+         WHERE asiento->>'estado' = 'disponible'
+       )
+       ELSE 0
+     END as asientos_disponibles_calculados
+     FROM Vuelo 
+     WHERE LOWER(origen) = LOWER($1) 
+     AND LOWER(destino) = LOWER($2) 
+     AND fechaSalida = $3 
+     AND estado = 'disponible'
+     ORDER BY horaSalida ASC`;
+  
+  // Preparar consultas para el batch
+  const queries = searches.map(({ origen, destino, fechaSalida }) => ({
+    text: searchQuery,
+    params: [origen, destino, fechaSalida],
+    name: `searchVuelos(${origen} → ${destino}, ${fechaSalida})`
+  }));
+  
+  const results = await executeMultipleQueries(queries);
+  
+  // Procesar resultados para filtrar solo vuelos con asientos disponibles
+  return results.map(result => {
+    return result.rows.filter(vuelo => {
+      const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
+      return asientosDisponibles > 0;
+    });
+  });
 };
 
 export const getAllVuelos = async () => {
-  const result = await pool.query("SELECT * FROM Vuelo");
+  const result = await executeQuery("SELECT * FROM Vuelo", [], 'getAllVuelos');
   return result.rows;
 };
 
 export const getVueloById = async (id) => {
-  const result = await pool.query("SELECT * FROM Vuelo WHERE idVuelo=$1", [id]);
+  const result = await executeQuery("SELECT * FROM Vuelo WHERE idVuelo=$1", [id], `getVueloById(${id})`);
   return result.rows[0];
 };
 
 export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo) => {
+  let client = null;
   try {
+    console.log('🔗 Obteniendo conexión para createVuelo...');
+    client = await pool.connect();
+    
     // Generar asientos automáticamente según el tipo de vuelo
     const asientosGenerados = generateAsientos(tipo);
     const asientosJSON = JSON.stringify(asientosGenerados);
@@ -116,7 +73,7 @@ export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, hor
     console.log(`   - Asientos disponibles: ${asientosDisponibles}`);
     console.log(`   - Asientos generados: ${asientosGenerados.length}`);
     
-    const result = await pool.query(
+    const result = await client.query(
       `INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientos, estado) 
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosJSON, 'disponible']
@@ -127,6 +84,11 @@ export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, hor
   } catch (error) {
     console.error('❌ Error creando vuelo:', error);
     throw error;
+  } finally {
+    if (client) {
+      client.release();
+      console.log('✅ Conexión liberada en createVuelo');
+    }
   }
 };
 
@@ -304,37 +266,52 @@ export const updateVueloSafe = async (id, origen, destino, fechaSalida, horaSali
 };
 
 export const deleteVuelo = async (id) => {
-  const result = await pool.query("DELETE FROM Vuelo WHERE idVuelo=$1 RETURNING *", [id]);
+  const result = await executeQuery("DELETE FROM Vuelo WHERE idVuelo=$1 RETURNING *", [id], `deleteVuelo(${id})`);
   return result.rows[0];
 };
 
 export const searchVuelos = async (origen, destino, fechaSalida) => {
-  const result = await pool.query(
-    `SELECT *, 
-     CASE 
-       WHEN asientos IS NOT NULL THEN (
-         SELECT COUNT(*)::integer 
-         FROM json_array_elements(asientos) AS asiento 
-         WHERE asiento->>'estado' = 'disponible'
-       )
-       ELSE 0
-     END as asientos_disponibles_calculados
-     FROM Vuelo 
-     WHERE LOWER(origen) = LOWER($1) 
-     AND LOWER(destino) = LOWER($2) 
-     AND fechaSalida = $3 
-     AND estado = 'disponible'
-     ORDER BY horaSalida ASC`,
-    [origen, destino, fechaSalida]
-  );
-  
-  // Filtrar solo vuelos con asientos disponibles
-  const vuelosConAsientos = result.rows.filter(vuelo => {
-    const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
-    return asientosDisponibles > 0;
-  });
-  
-  return vuelosConAsientos;
+  let client = null;
+  try {
+    console.log(`🔗 Obteniendo conexión para searchVuelos: ${origen} → ${destino} (${fechaSalida})...`);
+    client = await pool.connect();
+    
+    const result = await client.query(
+      `SELECT *, 
+       CASE 
+         WHEN asientos IS NOT NULL THEN (
+           SELECT COUNT(*)::integer 
+           FROM json_array_elements(asientos) AS asiento 
+           WHERE asiento->>'estado' = 'disponible'
+         )
+         ELSE 0
+       END as asientos_disponibles_calculados
+       FROM Vuelo 
+       WHERE LOWER(origen) = LOWER($1) 
+       AND LOWER(destino) = LOWER($2) 
+       AND fechaSalida = $3 
+       AND estado = 'disponible'
+       ORDER BY horaSalida ASC`,
+      [origen, destino, fechaSalida]
+    );
+    
+    // Filtrar solo vuelos con asientos disponibles
+    const vuelosConAsientos = result.rows.filter(vuelo => {
+      const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
+      return asientosDisponibles > 0;
+    });
+    
+    console.log(`✅ Búsqueda completada: ${vuelosConAsientos.length} vuelos encontrados con asientos disponibles`);
+    return vuelosConAsientos;
+  } catch (error) {
+    console.error(`❌ Error buscando vuelos ${origen} → ${destino} (${fechaSalida}):`, error);
+    throw error;
+  } finally {
+    if (client) {
+      client.release();
+      console.log('✅ Conexión liberada en searchVuelos');
+    }
+  }
 };
 
 /**
@@ -393,40 +370,70 @@ export const updateAsientoEstado = async (vueloId, nombreAsiento, nuevoEstado) =
  * Obtiene los asientos de un vuelo específico
  */
 export const getAsientosByVueloId = async (vueloId) => {
-  try {
-    const vuelo = await getVueloById(vueloId);
-    if (!vuelo) {
-      throw new Error('Vuelo no encontrado');
-    }
-    
-    if (vuelo.asientos) {
-      return typeof vuelo.asientos === 'string' ? JSON.parse(vuelo.asientos) : vuelo.asientos;
-    }
-    
-    return [];
-  } catch (error) {
-    console.error('❌ Error obteniendo asientos:', error);
-    throw error;
+  const result = await executeQuery("SELECT asientos FROM Vuelo WHERE idVuelo=$1", [vueloId], `getAsientosByVueloId(${vueloId})`);
+  const vuelo = result.rows[0];
+  
+  if (!vuelo) {
+    throw new Error('Vuelo no encontrado');
   }
+  
+  let asientos = [];
+  if (vuelo.asientos) {
+    asientos = typeof vuelo.asientos === 'string' ? JSON.parse(vuelo.asientos) : vuelo.asientos;
+  }
+  
+  return asientos;
 };
 
 /**
- * Obtiene estadísticas de asientos de un vuelo
+ * Obtiene estadísticas de asientos de un vuelo usando una sola consulta optimizada
  */
 export const getAsientosStats = async (vueloId) => {
+  let client = null;
   try {
-    const asientos = await getAsientosByVueloId(vueloId);
+    console.log(`🔗 Obteniendo conexión para getAsientosStats: ${vueloId}...`);
+    client = await pool.connect();
     
-    const stats = {
-      total: asientos.length,
-      disponibles: asientos.filter(a => a.estado === 'disponible').length,
-      reservados: asientos.filter(a => a.estado === 'reservado').length,
-      ocupados: asientos.filter(a => a.estado === 'ocupado').length
+    const result = await client.query(
+      `SELECT 
+         CASE 
+           WHEN asientos IS NOT NULL THEN (
+             SELECT json_agg(
+               json_build_object(
+                 'total', COUNT(*),
+                 'disponibles', COUNT(*) FILTER (WHERE asiento->>'estado' = 'disponible'),
+                 'reservados', COUNT(*) FILTER (WHERE asiento->>'estado' = 'reservado'),
+                 'ocupados', COUNT(*) FILTER (WHERE asiento->>'estado' = 'ocupado')
+               )
+             )
+             FROM json_array_elements(asientos) AS asiento
+           )
+           ELSE '[{"total": 0, "disponibles": 0, "reservados": 0, "ocupados": 0}]'::json
+         END as stats
+       FROM Vuelo WHERE idVuelo=$1`,
+      [vueloId]
+    );
+    
+    if (!result.rows[0]) {
+      throw new Error('Vuelo no encontrado');
+    }
+    
+    const stats = result.rows[0].stats[0] || {
+      total: 0,
+      disponibles: 0,
+      reservados: 0,
+      ocupados: 0
     };
     
+    console.log(`✅ Estadísticas obtenidas para vuelo ${vueloId}:`, stats);
     return stats;
   } catch (error) {
-    console.error('❌ Error obteniendo estadísticas de asientos:', error);
+    console.error(`❌ Error obteniendo estadísticas de asientos del vuelo ${vueloId}:`, error);
     throw error;
+  } finally {
+    if (client) {
+      client.release();
+      console.log(`✅ Conexión liberada en getAsientosStats para vuelo ${vueloId}`);
+    }
   }
 };
