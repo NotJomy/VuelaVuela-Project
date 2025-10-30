@@ -636,6 +636,40 @@ function BusquedaContent() {
     }).format(price);
   };
 
+  const formatDuration = (duration: string | number) => {
+    if (!duration) return 'N/A';
+    
+    // Si es string, intentar convertir a número
+    let minutes: number;
+    if (typeof duration === 'string') {
+      // Si ya viene formateado como "1h 50m", devolverlo tal como está
+      if (duration.includes('h') || duration.includes('m')) {
+        return duration;
+      }
+      minutes = parseInt(duration);
+    } else {
+      minutes = duration;
+    }
+    
+    // Si no se pudo parsear o es inválido
+    if (isNaN(minutes) || minutes < 0) {
+      return duration.toString();
+    }
+    
+    // Formatear según la duración
+    if (minutes < 60) {
+      return `${minutes}m`;
+    } else {
+      const hours = Math.floor(minutes / 60);
+      const remainingMinutes = minutes % 60;
+      if (remainingMinutes === 0) {
+        return `${hours}h`;
+      } else {
+        return `${hours}h ${remainingMinutes}m`;
+      }
+    }
+  };
+
   return (
     <>
       {/* Header */}
@@ -887,7 +921,7 @@ function BusquedaContent() {
                               {outboundFlight.departureTime || outboundFlight.horasalida} - {outboundFlight.arrivalTime || outboundFlight.horallegada}
                             </Typography>
                             <Typography variant="caption" color="textSecondary">
-                              {outboundFlight.duration || outboundFlight.duracion}
+                              {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
                             </Typography>
                           </Box>
                         </Box>
@@ -912,12 +946,6 @@ function BusquedaContent() {
                               <Typography variant="caption" color="textSecondary">Código de Vuelo</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
                                 {outboundFlight.flightNumber || outboundFlight.codigovuelo}
-                              </Typography>
-                            </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Clase</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {(outboundFlight.clase || outboundFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}
                               </Typography>
                             </Box>
                             <Box>
@@ -966,7 +994,7 @@ function BusquedaContent() {
                             <Box>
                               <Typography variant="caption" color="textSecondary">Duración</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.duration || outboundFlight.duracion}
+                                {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
                               </Typography>
                             </Box>
                             <Box>
@@ -1064,7 +1092,7 @@ function BusquedaContent() {
                               </Typography>
                               
                               <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-                                Duración: {returnFlight.duration || returnFlight.duracion}
+                                Duración: {formatDuration(returnFlight.duration || returnFlight.duracion)}
                               </Typography>
 
                               {/* Información detallada expandible */}
@@ -1081,12 +1109,6 @@ function BusquedaContent() {
                                       </Typography>
                                     </Box>
                                     <Box>
-                                      <Typography variant="caption" color="textSecondary">Clase</Typography>
-                                      <Typography variant="body2" sx={{ fontWeight: "600", fontSize: "0.8rem" }}>
-                                        {(returnFlight.clase || returnFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}
-                                      </Typography>
-                                    </Box>
-                                    <Box>
                                       <Typography variant="caption" color="textSecondary">Asientos</Typography>
                                       <Typography variant="body2" sx={{ fontWeight: "600", fontSize: "0.8rem" }}>
                                         {returnFlight.availableSeats || returnFlight.asientosdisponibles}
@@ -1096,6 +1118,12 @@ function BusquedaContent() {
                                       <Typography variant="caption" color="textSecondary">Tipo</Typography>
                                       <Typography variant="body2" sx={{ fontWeight: "600", fontSize: "0.8rem" }}>
                                         {returnFlight.tipo === 'nacional' ? 'Nacional' : 'Internacional'}
+                                      </Typography>
+                                    </Box>
+                                    <Box>
+                                      <Typography variant="caption" color="textSecondary">Duración</Typography>
+                                      <Typography variant="body2" sx={{ fontWeight: "600", fontSize: "0.8rem" }}>
+                                        {formatDuration(returnFlight.duration || returnFlight.duracion)}
                                       </Typography>
                                     </Box>
                                   </Box>
