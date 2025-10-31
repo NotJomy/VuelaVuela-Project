@@ -88,6 +88,8 @@ export default function LoginPage() {
           }
         } else if (response.cliente) {
           // Login de CLIENTE con datos completos
+          console.log('🔍 Datos del cliente recibidos desde backend:', response.cliente);
+          
           // Si el cliente también tiene token JWT, guardarlo
           if (response.token) {
             localStorage.setItem('vuelavuela_token', response.token);

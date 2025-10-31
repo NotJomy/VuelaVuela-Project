@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const [isLoggingIn, setIsLoggingIn] = useState(false); // Nueva bandera
 
   // Verificar si el token JWT está expirado
   const isTokenExpired = (token: string): boolean => {
@@ -104,17 +104,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Cargar usuario del localStorage al iniciar
   useEffect(() => {
+    // No cargar sesión si estamos en proceso de login
+    if (isLoggingIn) {
+      console.log('🔄 useEffect: Saltando carga porque está haciendo login...');
+      return;
+    }
+    
     const loadUserSession = async () => {
+      console.log('🔄 useEffect: Iniciando carga de sesión...');
       try {
         // Prioridad 1: Verificar token JWT real
         const savedToken = localStorage.getItem('vuelavuela_token');
         const savedUser = localStorage.getItem('vuelavuela_user');
-
+        
+        console.log('🔄 useEffect: Datos encontrados en localStorage:', {
+          hasSavedToken: !!savedToken,
+          hasSavedUser: !!savedUser,
+          savedUser: savedUser ? JSON.parse(savedUser) : null
+        });
+        
         if (savedToken && savedUser) {
           try {
             // Verificar que el token JWT no haya expirado
             if (!isTokenExpired(savedToken)) {
-              const userData = JSON.parse(savedUser);
+              let userData = JSON.parse(savedUser);
+              
+              // CORRECCIÓN: Asegurar que idcliente esté presente para clientes
+              if (userData.rol === 'cliente') {
+                console.log('🔄 Cargando cliente desde localStorage:', userData);
+                
+                // Si no tiene idcliente pero tiene id, usar id como idcliente
+                if (!userData.idcliente && userData.id) {
+                  userData.idcliente = typeof userData.id === 'number' ? userData.id : parseInt(userData.id);
+                  console.log('✅ Corrigiendo idcliente desde id:', userData.idcliente);
+                }
+                
+                // Si aún no tiene idcliente válido, hay un problema grave
+                if (!userData.idcliente || userData.idcliente <= 0) {
+                  console.error('❌ Cliente sin idcliente válido, limpiando sesión:', userData);
+                  localStorage.removeItem('vuelavuela_token');
+                  localStorage.removeItem('vuelavuela_user');
+                  localStorage.removeItem('token');
+                  return;
+                }
+                
+                // Asegurar que el objeto tenga estructura correcta
+                userData = {
+                  ...userData,
+                  id: userData.idcliente,
+                  idcliente: userData.idcliente
+                };
+                console.log('✅ Cliente corregido desde localStorage:', userData);
+              }
+              
+              console.log('✅ useEffect: Estableciendo usuario desde localStorage:', userData);
               setUser(userData);
               setToken(savedToken);
             } else {
@@ -123,7 +166,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.removeItem('token'); // Limpiar token legacy
             }
           } catch (parseError) {
-            console.error('❌ Error parsing user data:', parseError);
             localStorage.removeItem('vuelavuela_token');
             localStorage.removeItem('vuelavuela_user');
             localStorage.removeItem('token');
@@ -132,6 +174,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Caso: Solo tenemos token JWT, intentar decodificar
           const userData = decodeJWT(savedToken);
           if (userData && !isTokenExpired(savedToken)) {
+            // CORRECCIÓN: Para clientes, asegurar idcliente
+            if (userData.rol === 'cliente') {
+              if (!userData.idcliente && userData.id) {
+                userData.idcliente = typeof userData.id === 'number' ? userData.id : parseInt(String(userData.id));
+              }
+              
+              if (!userData.idcliente) {
+                localStorage.removeItem('vuelavuela_token');
+                localStorage.removeItem('token');
+                return;
+              }
+            }
+            
             setUser(userData);
             setToken(savedToken);
             localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
@@ -141,7 +196,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (error) {
-        console.error('❌ Error crítico cargando sesión:', error);
         // Limpiar todo en caso de error crítico
         localStorage.removeItem('vuelavuela_user');
         localStorage.removeItem('vuelavuela_token');
@@ -152,7 +206,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     loadUserSession();
-  }, []);
+  }, [isLoggingIn]); // Agregar isLoggingIn como dependencia
 
   // Verificar periódicamente la validez del token
   useEffect(() => {
@@ -160,17 +214,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Solo verificar tokens JWT reales (no los tokens estáticos como 'cliente_authenticated')
     if (token.includes('.') && token.split('.').length === 3) {
-      const checkTokenValidity = () => {
-        if (isTokenExpired(token)) {
-          logout();
-        }
-      };
+    const checkTokenValidity = () => {
+      if (isTokenExpired(token)) {
+        logout();
+      }
+    };
 
-      // Verificar inmediatamente
-      checkTokenValidity();
+    // Verificar inmediatamente
+    checkTokenValidity();
 
-      // Verificar cada 5 minutos
-      const interval = setInterval(checkTokenValidity, 5 * 60 * 1000);
+    // Verificar cada 5 minutos
+    const interval = setInterval(checkTokenValidity, 5 * 60 * 1000);
 
       return () => clearInterval(interval);
     }
@@ -196,15 +250,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isInRestrictedRoute = restrictedRoutes.some(route => currentPath.startsWith(route));
         
         if (isInRestrictedRoute) {
-          router.push('/');
+          window.location.href = '/';
         }
       }
-      // Admin y Root: permitir que cada página maneje sus propias redirecciones
-      // Esto evita conflictos con los useEffect de las páginas individuales
     }, 100);
-  }, [user, loading, router]);
+  }, [user, loading]);
 
   const login = async (loginData: any) => {
+    setIsLoggingIn(true); // Marcar que estamos haciendo login
     try {
       let userData: User;
       
@@ -220,28 +273,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           try {
             // Hacer petición para obtener datos completos del admin
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
-            console.log('🔗 URL de API siendo usada:', apiUrl);
             const response = await fetch(`${apiUrl}/admins`, {
               headers: {
                 'Authorization': `Bearer ${loginData}`
               }
             });
             
-            console.log('📡 Response status:', response.status);
-            
             if (response.ok) {
               const admins = await response.json();
-              console.log('📋 Admins obtenidos del backend:', admins);
-              console.log('🔍 Buscando admin con usuario:', decodedData.usuario);
               
               // Buscar el admin actual por usuario
               const currentAdmin = admins.find((admin: any) => admin.usuario === decodedData.usuario);
               
               if (currentAdmin) {
-                console.log('✅ Datos completos del admin obtenidos:', currentAdmin);
-                console.log('🔍 idadmin del admin encontrado:', currentAdmin.idadmin);
-                console.log('🔍 Tipo de idadmin:', typeof currentAdmin.idadmin);
-                
                 userData = {
                   id: currentAdmin.idadmin,
                   idadmin: currentAdmin.idadmin,
@@ -252,22 +296,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   apellido: currentAdmin.apellido,
                   correo: currentAdmin.correo,
                   cedula: currentAdmin.cedula,
-                  // Agregar otros campos si están disponibles
                 };
-                
-                console.log('✅ userData final creado:', JSON.stringify(userData, null, 2));
               } else {
-                console.error('❌ No se encontró el admin en la base de datos para usuario:', decodedData.usuario);
-                console.error('❌ Admins disponibles:', admins.map((a: any) => a.usuario));
-                console.error('❌ Comparando con decodedData.usuario:', decodedData.usuario);
-                console.error('❌ Lista completa de admins:', JSON.stringify(admins, null, 2));
                 userData = decodedData;
               }
             } else {
-              const errorText = await response.text();
-              console.error('❌ Error obteniendo datos del admin:', response.status, errorText);
-              console.log('⚠️ Usando datos del JWT como fallback');
-              
               // Si no podemos obtener datos del backend, usar los del JWT con ID mapeado
               userData = {
                 ...decodedData,
@@ -275,9 +308,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               };
             }
           } catch (error) {
-            console.error('❌ Error en petición de datos admin:', error);
-            console.log('⚠️ Backend no disponible, usando datos del JWT como fallback');
-            
             // Si no podemos conectar con el backend, usar los datos del JWT
             userData = {
               ...decodedData,
@@ -292,47 +322,112 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.setItem('vuelavuela_token', loginData); // Guardar el token JWT real
         localStorage.setItem('token', loginData); // También guardar en 'token' para compatibilidad
         
-        console.log('💾 Guardando userData en localStorage:', JSON.stringify(userData, null, 2));
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
       }
-      // Verificar si es un objeto cliente
-      else if (loginData && typeof loginData === 'object' && loginData.idcliente) {
-        console.log('👤 Login de cliente');
-        userData = {
-          id: loginData.idcliente,
-          idcliente: loginData.idcliente, // Para compatibilidad
-          usuario: loginData.usuario,
-          rol: 'cliente',
-          tabla: 'cliente',
-          nombre: loginData.nombre,
-          apellido: loginData.apellido,
-          correo: loginData.correo,
-          pais: loginData.pais,
-          cedula: loginData.cedula,
-          fechaNacimiento: loginData.fechaNacimiento,
-          genero: loginData.genero,
-          direccionFacturacion: loginData.direccionFacturacion,
-          estado: loginData.estado,
-          ciudad: loginData.ciudad,
-          activo: loginData.activo,
-          imagen: loginData.imagen
-        };
-        // Preservar el token JWT real del login si existe
-        const existingJWTToken = localStorage.getItem('vuelavuela_token');
-        if (existingJWTToken && existingJWTToken.includes('.') && existingJWTToken.split('.').length === 3) {
-          console.log('✅ Preservando token JWT existente para cliente');
-          setToken(existingJWTToken);
-        } else {
-          console.error('❌ No hay token JWT válido para cliente');
-          setToken(null);
+      // Verificar si es un objeto cliente o admin
+      else if (loginData && typeof loginData === 'object' && loginData.usuario) {
+        // Determinar el tipo de usuario basado en la estructura de datos
+        const isAdmin = loginData.rol === 'admin' || 
+                       loginData.idadmin || 
+                       loginData.idAdmin ||
+                       loginData.userType === 'admin';
+        
+        const isClient = loginData.rol === 'cliente' || 
+                        loginData.idcliente || 
+                        (!isAdmin && loginData.usuario);
+        
+        if (isAdmin) {
+          // Manejar login de admin
+          const adminId = loginData.idadmin || loginData.idAdmin || loginData.id;
+          
+          userData = {
+            id: adminId,
+            idadmin: adminId,
+            usuario: loginData.usuario,
+            rol: 'admin',
+            tabla: 'administrador',
+            nombre: loginData.nombre,
+            apellido: loginData.apellido,
+            correo: loginData.correo,
+            pais: loginData.pais,
+            cedula: loginData.cedula,
+            fechaNacimiento: loginData.fechaNacimiento,
+            genero: loginData.genero,
+            direccionFacturacion: loginData.direccionFacturacion,
+            estado: loginData.estado,
+            ciudad: loginData.ciudad,
+            activo: loginData.activo,
+            imagen: loginData.imagen
+          };
+
+          // Preservar token JWT si existe
+          const existingJWTToken = localStorage.getItem('vuelavuela_token');
+          if (existingJWTToken && existingJWTToken.includes('.') && existingJWTToken.split('.').length === 3) {
+            setToken(existingJWTToken);
+          } else {
+            setToken(null);
+          }
+
+          localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
         }
-        localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
+        else if (isClient) {
+          // Manejar login de cliente
+          let idcliente = loginData.idcliente;
+          
+          // Si no tiene idcliente pero tiene id, usar id
+          if (!idcliente && loginData.id) {
+            idcliente = loginData.id;
+          }
+          
+          // Convertir a número si es string
+          if (typeof idcliente === 'string') {
+            idcliente = parseInt(idcliente);
+          }
+          
+          // Si aún no tenemos un idcliente válido, usar hash del usuario como ID temporal
+          if (!idcliente || isNaN(idcliente) || idcliente <= 0) {
+            // Generar un ID temporal basado en el usuario
+            idcliente = Math.abs(loginData.usuario.toLowerCase().split('').reduce((hash: number, char: string) => {
+              return ((hash << 5) - hash + char.charCodeAt(0)) & 0xffffffff;
+            }, 0)) || 1;
+          }
+
+          userData = {
+            id: idcliente,
+            idcliente: idcliente,
+            usuario: loginData.usuario,
+            rol: 'cliente',
+            tabla: 'cliente',
+            nombre: loginData.nombre,
+            apellido: loginData.apellido,
+            correo: loginData.correo,
+            pais: loginData.pais,
+            cedula: loginData.cedula,
+            fechaNacimiento: loginData.fechaNacimiento,
+            genero: loginData.genero,
+            direccionFacturacion: loginData.direccionFacturacion,
+            estado: loginData.estado,
+            ciudad: loginData.ciudad,
+            activo: loginData.activo,
+            imagen: loginData.imagen
+          };
+
+          // Preservar token JWT si existe
+          const existingJWTToken = localStorage.getItem('vuelavuela_token');
+          if (existingJWTToken && existingJWTToken.includes('.') && existingJWTToken.split('.').length === 3) {
+            setToken(existingJWTToken);
+          } else {
+            setToken(null);
+          }
+
+          localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
+        } else {
+          throw new Error('No se pudo determinar el tipo de usuario');
+        }
       }
       // Verificar si es un objeto admin (verificar ambos formatos de ID por compatibilidad)
       else if (loginData && typeof loginData === 'object' && (loginData.idadmin || loginData.idAdmin)) {
-        console.log('👨‍💼 Login de administrador');
         const adminId = loginData.idadmin || loginData.idAdmin; // Usar el que esté disponible
-        console.log('🆔 ID de admin detectado:', adminId);
         
         userData = {
           id: adminId,
@@ -357,10 +452,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Preservar el token JWT si ya existe en localStorage (desde el login)
         const existingJWTToken = localStorage.getItem('vuelavuela_token');
         if (existingJWTToken && existingJWTToken.includes('.') && existingJWTToken.split('.').length === 3) {
-          console.log('✅ Preservando token JWT existente para admin');
           setToken(existingJWTToken);
         } else {
-          console.error('❌ No hay token JWT válido para admin');
           setToken(null);
         }
         
@@ -368,7 +461,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       // Verificar si es datos de root
       else if (loginData && typeof loginData === 'object' && (loginData.rol === 'root' || loginData.usuario === 'root')) {
-        console.log('🔑 Login de root');
         userData = {
           id: loginData.id || 'root',
           usuario: loginData.usuario || 'root',
@@ -380,7 +472,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (existingToken) {
           setToken(existingToken);
         } else {
-          console.error('❌ No hay token JWT válido para root');
           setToken(null);
         }
         localStorage.setItem('vuelavuela_user', JSON.stringify(userData));
@@ -390,21 +481,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       
       setUser(userData);
-      console.log('✅ Usuario autenticado:', userData);
       
       // Trigger inmediato para verificación de perfil si es admin
       if (userData.rol === 'admin' && userData.idadmin) {
-        console.log('🔄 Admin logueado, perfil establecido correctamente');
+        // Admin logueado, perfil establecido correctamente
       }
       
     } catch (error) {
       console.error('❌ Error en login:', error);
       throw error;
+    } finally {
+      setIsLoggingIn(false); // Desmarcar cuando termine (exitoso o con error)
     }
   };
 
   const logout = () => {
-    console.log('🚪 Cerrando sesión');
     setUser(null);
     setToken(null);
     
@@ -413,10 +504,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('vuelavuela_token');
     localStorage.removeItem('token'); // Legacy token
     
-    console.log('🧹 localStorage limpiado completamente');
-    
-    // Redirigir al login en lugar de home para mayor seguridad
-    router.push('/password/login');
+    // Redirigir al login usando window.location en lugar de router para evitar dependencias
+    window.location.href = '/password/login';
   };
 
   // Función para refrescar datos del usuario desde el backend
@@ -589,7 +678,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Computed properties para roles
-  const isAuthenticated = !!user && !!token;
+  // Para clientes, verificar si tienen idcliente válido, para otros roles requerir token
+  
+  // CORRECCIÓN CRÍTICA: Asegurar que idcliente esté presente SOLO para clientes
+  if (user && user.rol === 'cliente' && (!user.idcliente || user.idcliente <= 0)) {
+    console.log('🔧 Corrigiendo usuario cliente sin idcliente:', user);
+    if (user.id) {
+      const numericId = typeof user.id === 'number' ? user.id : parseInt(String(user.id));
+      if (numericId > 0) {
+        // Corregir el usuario agregando idcliente
+        const correctedUser = { ...user, idcliente: numericId };
+        setUser(correctedUser);
+        // También actualizar localStorage
+        localStorage.setItem('vuelavuela_user', JSON.stringify(correctedUser));
+        console.log('✅ Usuario corregido:', correctedUser);
+      }
+    }
+  }
+  
+  const isAuthenticated = !!user && (
+    (user.rol === 'cliente' && !!user.idcliente && user.idcliente > 0) || 
+    (user.rol === 'admin' && !!user.idadmin && user.idadmin > 0) ||
+    (user.rol === 'root' && !!token)
+  );
+  
+  // DEBUG: Agregar logs para debuggear
+  console.log('🔍 Auth State:', {
+    user: user,
+    userRole: user?.rol,
+    idcliente: user?.idcliente,
+    userId: user?.id,
+    token: !!token,
+    isAuthenticated: isAuthenticated,
+    loading: loading
+  });
+  
   const isRoot = user?.rol === 'root';
   const isAdmin = user?.rol === 'admin';
   const isCliente = user?.rol === 'cliente';

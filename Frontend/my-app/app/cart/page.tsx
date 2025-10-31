@@ -16,7 +16,6 @@ export default function CartPage() {
   const [flights, setFlights] = useState<EnrichedCartItem[]>([]);
   const [selectedFlights, setSelectedFlights] = useState<number[]>([]);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [filterClass, setFilterClass] = useState<string>("all");
   const [notification, setNotification] = useState<{
     message: string;
     type: "success" | "error" | "info";
@@ -73,10 +72,10 @@ export default function CartPage() {
   };
 
   const handleSelectAll = () => {
-    if (selectedFlights.length === filteredFlights.length) {
+    if (selectedFlights.length === flights.length) {
       setSelectedFlights([]);
     } else {
-      setSelectedFlights(filteredFlights.map((f) => f.idVuelo));
+      setSelectedFlights(flights.map((f) => f.idVuelo));
     }
   };
 
@@ -127,7 +126,7 @@ export default function CartPage() {
   };
 
   const handleUpdatePassengers = async (id: number, passengers: number) => {
-    if (passengers < 1 || passengers > 9) return;
+    if (passengers < 1 || passengers > 5) return;
     
     if (!user?.idcliente) {
       showNotification("Error: Usuario no válido", "error");
@@ -137,7 +136,6 @@ export default function CartPage() {
     try {
       const updatedFlights = await cartWithFlightService.updatePassengers(user.idcliente, id, passengers);
       setFlights(updatedFlights);
-      showNotification("Número de pasajeros actualizado", "success");
     } catch (error) {
       console.error('Error actualizando pasajeros:', error);
       showNotification("Error actualizando número de pasajeros", "error");
@@ -152,12 +150,7 @@ export default function CartPage() {
     // router.push('/checkout');
   };
 
-  const filteredFlights =
-    filterClass === "all"
-      ? flights
-      : flights.filter((f) => f.class === filterClass);
-
-  const subtotal = filteredFlights.reduce(
+  const subtotal = flights.reduce(
     (sum, flight) => sum + flight.costo * flight.passengers,
     0
   );
@@ -225,7 +218,7 @@ export default function CartPage() {
             {/* Header con botón de volver */}
             <div className="flex items-center gap-4 mb-4">
               <button
-                onClick={() => router.back()}
+                onClick={() => router.push('/busqueda')}
                 className="p-2 hover:bg-blue-100 rounded-full transition-colors duration-200 flex-shrink-0"
               >
                 <Icon name="ArrowBack" className="w-6 h-6 text-blue-600" />
@@ -234,7 +227,7 @@ export default function CartPage() {
                 <Icon name="ShoppingCart" className="w-8 h-8 text-blue-600" />
                 <h1 className="text-3xl font-bold text-slate-800">Carrito de Compras</h1>
                 <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
-                  {filteredFlights.length} {filteredFlights.length === 1 ? 'vuelo' : 'vuelos'}
+                  {flights.length} {flights.length === 1 ? 'vuelo' : 'vuelos'}
                 </span>
               </div>
             </div>
@@ -242,21 +235,23 @@ export default function CartPage() {
           <div className="grid lg:grid-cols-3 gap-8">
           {/* Lista de vuelos */}
           <div className="lg:col-span-2">
+            {/* Botón para volver a búsqueda */}
+            <div className="mb-4">
+              <button
+                onClick={() => router.push('/busqueda')}
+                className="flex items-center gap-2 px-4 py-2 text-blue-600 hover:bg-blue-50 
+                         rounded-lg transition-all duration-200 font-medium"
+              >
+                <Icon name="ArrowBack" className="w-5 h-5" />
+                Volver a búsqueda
+              </button>
+            </div>
+            
             {/* Panel de filtros y acciones */}
             <div className={TailwindStyles.filterPanel}>
               <div className="flex items-center gap-3">
-                <Icon name="Settings" className="w-5 h-5 text-slate-600" />
-                <select
-                  value={filterClass}
-                  onChange={(e) => setFilterClass(e.target.value)}
-                  className="px-4 py-2 rounded-lg border-2 border-gray-200
-                           focus:border-sky-500 focus:outline-none
-                           transition-all duration-200 font-medium"
-                >
-                  <option value="all">Todas las clases</option>
-                  <option value="Clase Estándar">Clase Estándar</option>
-                  <option value="Primera Clase">Primera Clase</option>
-                </select>
+                <Icon name="ShoppingCart" className="w-5 h-5 text-slate-600" />
+                <span className="text-slate-600 font-medium">Carrito de Vuelos</span>
               </div>
 
               <div className="flex gap-3">
@@ -267,7 +262,7 @@ export default function CartPage() {
                     "text-sm whitespace-nowrap"
                   )}
                 >
-                  {selectedFlights.length === filteredFlights.length
+                  {selectedFlights.length === flights.length
                     ? "Deseleccionar todos"
                     : "Seleccionar todos"}
                 </button>
@@ -293,7 +288,7 @@ export default function CartPage() {
                   <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
                   <span className="ml-3 text-slate-600 font-medium">Cargando carrito...</span>
                 </div>
-              ) : filteredFlights.length === 0 ? (
+              ) : flights.length === 0 ? (
                 <div className={TailwindStyles.emptyCart}>
                   <Icon name="ShoppingCart" className={TailwindStyles.emptyCartIcon} />
                   <h3 className={TailwindStyles.emptyCartTitle}>
@@ -311,7 +306,7 @@ export default function CartPage() {
                 </div>
               ) : (
                 <>
-                  {filteredFlights.map((flight) => (
+                  {flights.map((flight) => (
                     <FlightCard
                       key={flight.idVuelo}
                       flight={flight}
@@ -351,7 +346,7 @@ export default function CartPage() {
               {/* Botón de checkout */}
               <button
                 onClick={handleCheckout}
-                disabled={filteredFlights.length === 0}
+                disabled={flights.length === 0}
                 className={TailwindStyles.checkoutButton}
               >
                 Continuar con el pago
@@ -362,7 +357,7 @@ export default function CartPage() {
                 <div className={TailwindStyles.cartBenefitItem}>
                   <Icon name="CheckCircle" className="w-4 h-4 text-blue-600" />
                   <p className="text-sm">
-                    Cancelación gratuita en las primeras 24 horas
+                    Las reservas solo se mantendrán por 24 horas
                   </p>
                 </div>
                 <div className={cn(TailwindStyles.cartBenefitItem, "mt-2")}>

@@ -475,8 +475,8 @@ function BusquedaContent() {
   };
 
   const handleSelectFlight = async (outboundFlight: any, returnFlight: any) => {
-    // Verificar que el usuario esté autenticado
-    if (!isAuthenticated || !user || !user.idcliente) {
+    // Verificar que el usuario esté autenticado y sea cliente con idcliente
+    if (!isAuthenticated || !user || user.rol !== 'cliente' || !user.idcliente) {
       setShowAuthModal(true);
       return;
     }

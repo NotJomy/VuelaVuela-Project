@@ -28,7 +28,7 @@ export function FlightCard({
     setTempPassengers(value);
     
     const num = parseInt(value);
-    if (!isNaN(num) && num >= 1 && num <= 9) {
+    if (!isNaN(num) && num >= 1 && num <= 5) {
       onUpdatePassengers(flight.idVuelo, num);
     }
   };
@@ -38,9 +38,9 @@ export function FlightCard({
     if (isNaN(num) || num < 1) {
       setTempPassengers("1");
       onUpdatePassengers(flight.idVuelo, 1);
-    } else if (num > 9) {
-      setTempPassengers("9");
-      onUpdatePassengers(flight.idVuelo, 9);
+    } else if (num > 5) {
+      setTempPassengers("5");
+      onUpdatePassengers(flight.idVuelo, 5);
     }
   };
 
@@ -129,7 +129,7 @@ export function FlightCard({
                   <input
                     type="number"
                     min="1"
-                    max="9"
+                    max="5"
                     value={tempPassengers}
                     onChange={handlePassengersChange}
                     onBlur={handlePassengersBlur}
