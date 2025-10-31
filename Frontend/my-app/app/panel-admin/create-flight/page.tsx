@@ -922,43 +922,6 @@ export default function CreateFlightPage() {
                     helperText={`Generación automática: ${formData.tipo === 'nacional' ? 'Nacional (150 asientos)' : 'Internacional (250 asientos)'}`}
                   />
                 </div>
-                
-                {/* Información sobre el sistema de asientos */}
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mt-4">
-                  <div className="flex items-start gap-3">
-                    <Icon name="Info" sx={{ color: "#3b82f6", marginTop: "2px" }} />
-                    <div>
-                      <h4 className="font-semibold text-blue-800 mb-1">Sistema de Asientos Automático</h4>
-                      <p className="text-blue-700 text-sm leading-relaxed">
-                        Los asientos se generarán automáticamente al crear el vuelo:
-                      </p>
-                      <ul className="text-blue-700 text-sm mt-2 space-y-1">
-                        <li>• <strong>Vuelos Nacionales:</strong> 150 asientos (25 filas × 6 asientos: A-F)</li>
-                        <li>• <strong>Vuelos Internacionales:</strong> 250 asientos (42 filas × 6 asientos: A-F)</li>
-                        <li>• <strong>Estados:</strong> Disponible, Reservado, Ocupado</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Información sobre el cálculo automático de duración */}
-                <div className="bg-green-50 border border-green-200 rounded-xl p-4 mt-4">
-                  <div className="flex items-start gap-3">
-                    <Icon name="Clock" sx={{ color: "#10b981", marginTop: "2px" }} />
-                    <div>
-                      <h4 className="font-semibold text-green-800 mb-1">Cálculo Automático de Duración</h4>
-                      <p className="text-green-700 text-sm leading-relaxed">
-                        La duración del vuelo se calcula automáticamente considerando:
-                      </p>
-                      <ul className="text-green-700 text-sm mt-2 space-y-1">
-                        <li>• <strong>Fecha y hora de salida:</strong> Punto de inicio del vuelo</li>
-                        <li>• <strong>Fecha y hora de llegada:</strong> Punto de finalización del vuelo</li>
-                        <li>• <strong>Cálculo en tiempo real:</strong> Se actualiza automáticamente al cambiar horarios</li>
-                        <li>• <strong>Formato legible:</strong> Muestra horas y minutos (ej: 2h 30min)</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
               </div>
 
               {/* Botón de Envío */}
