@@ -47,10 +47,16 @@ export const addVuelo = async (req, res) => {
     // Obtener estadísticas de asientos para respuesta
     const asientosStats = await VueloModel.getAsientosStats(nuevo.idvuelo);
     
+    // Mensaje personalizado si se generó un código automáticamente
+    let message = `Vuelo ${tipo} creado exitosamente con ${asientosStats.total} asientos generados automáticamente`;
+    if (nuevo.codeGenerated) {
+      message += `. Nota: El código '${nuevo.originalCode}' ya existía, se generó automáticamente '${nuevo.finalCode}'`;
+    }
+    
     res.status(201).json({
       ...nuevo,
       asientosStats,
-      message: `Vuelo ${tipo} creado exitosamente con ${asientosStats.total} asientos generados automáticamente`
+      message
     });
   } catch (error) {
     console.error('❌ Error creando vuelo:', error);

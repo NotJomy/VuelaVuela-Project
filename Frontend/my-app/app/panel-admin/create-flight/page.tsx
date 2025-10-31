@@ -783,6 +783,15 @@ export default function CreateFlightPage() {
                           setFormData({ ...formData, horaLlegada: "" });
                         }
                       }}
+                      minTime={
+                        // Solo aplicar restricción si es el mismo día y hay hora de salida
+                        (formData.fechaSalida && 
+                         formData.fechaLlegada && 
+                         formData.horaSalida && 
+                         formData.fechaSalida === formData.fechaLlegada)
+                          ? dayjs(`2000-01-01T${formData.horaSalida}`).add(1, 'minute')
+                          : undefined
+                      }
                       enableAccessibleFieldDOMStructure={false}
                       slots={{
                         textField: DatePickerTextField
@@ -875,8 +884,14 @@ export default function CreateFlightPage() {
                     type="text"
                     value={formData.costo === 0 ? '' : formatPrice(formData.costo.toString())}
                     onChange={handleInputChange('costo')}
+                    onKeyPress={(event) => {
+                      // Solo permitir números
+                      if (!/[0-9]/.test(event.key)) {
+                        event.preventDefault();
+                      }
+                    }}
                     placeholder="0"
-                    helperText="Máximo: $99.999.999,99"
+                    helperText="Máximo: $99.999.999,99 - Solo números permitidos"
                     required
                     InputProps={{
                       startAdornment: (

@@ -5,6 +5,52 @@ import { executeQuery, executeMultipleQueries, executeTransaction } from "../uti
 // Las funciones utilitarias de DB ahora están en dbUtils.js
 
 /**
+ * Genera un código de vuelo único
+ */
+export const generateUniqueFlightCode = async (tipo, origen, destino) => {
+  let client = null;
+  try {
+    client = await pool.connect();
+    
+    // Generar código base
+    const origenCode = origen.substring(0, 3).toUpperCase();
+    const destinoCode = destino.substring(0, 3).toUpperCase();
+    const tipoPrefix = tipo === 'nacional' ? 'VN' : 'VI'; // VN = Vuelo Nacional, VI = Vuelo Internacional
+    
+    let attempt = 1;
+    let codigoVuelo = '';
+    
+    while (attempt <= 100) { // Máximo 100 intentos
+      // Generar número aleatorio de 3 dígitos
+      const randomNum = Math.floor(100 + Math.random() * 900);
+      codigoVuelo = `${tipoPrefix}${origenCode}${destinoCode}${randomNum}`;
+      
+      // Verificar si ya existe
+      const existingResult = await client.query(
+        "SELECT idvuelo FROM Vuelo WHERE codigovuelo = $1",
+        [codigoVuelo]
+      );
+      
+      if (existingResult.rows.length === 0) {
+        console.log(`✅ Código único generado: ${codigoVuelo} (intento ${attempt})`);
+        return codigoVuelo;
+      }
+      
+      attempt++;
+    }
+    
+    throw new Error('No se pudo generar un código de vuelo único después de 100 intentos');
+  } catch (error) {
+    console.error('❌ Error generando código único:', error);
+    throw error;
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+};
+
+/**
  * Versión optimizada de searchVuelos que puede ejecutar múltiples búsquedas
  * usando una sola conexión
  */
@@ -60,6 +106,29 @@ export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, hor
     console.log('🔗 Obteniendo conexión para createVuelo...');
     client = await pool.connect();
     
+    let finalCodigoVuelo = codigoVuelo;
+    
+    // VERIFICAR SI EL CÓDIGO DE VUELO YA EXISTE
+    const existingFlightResult = await client.query(
+      "SELECT idvuelo, codigovuelo FROM Vuelo WHERE codigovuelo = $1",
+      [codigoVuelo]
+    );
+    
+    if (existingFlightResult.rows.length > 0) {
+      console.log(`⚠️ El código '${codigoVuelo}' ya existe, generando uno nuevo...`);
+      
+      // Liberar la conexión actual para usar la función generateUniqueFlightCode
+      client.release();
+      client = null;
+      
+      // Generar un código único
+      finalCodigoVuelo = await generateUniqueFlightCode(tipo, origen, destino);
+      
+      // Obtener nueva conexión
+      client = await pool.connect();
+      console.log(`✅ Nuevo código generado: ${finalCodigoVuelo}`);
+    }
+    
     // Generar asientos automáticamente según el tipo de vuelo
     const asientosGenerados = generateAsientos(tipo);
     const asientosJSON = JSON.stringify(asientosGenerados);
@@ -69,6 +138,7 @@ export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, hor
     const asientosDisponibles = countAsientosDisponibles(asientosGenerados);
     
     console.log(`🎯 Creando vuelo ${tipo}:`);
+    console.log(`   - Código: ${finalCodigoVuelo} ${finalCodigoVuelo !== codigoVuelo ? '(auto-generado)' : '(original)'}`);
     console.log(`   - Capacidad total: ${capacidadTotal}`);
     console.log(`   - Asientos disponibles: ${asientosDisponibles}`);
     console.log(`   - Asientos generados: ${asientosGenerados.length}`);
@@ -76,11 +146,16 @@ export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, hor
     const result = await client.query(
       `INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientos, estado) 
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosJSON, 'disponible']
+      [finalCodigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosJSON, 'disponible']
     );
     
     console.log(`✅ Vuelo creado exitosamente con ID: ${result.rows[0].idvuelo}`);
-    return result.rows[0];
+    return {
+      ...result.rows[0],
+      originalCode: codigoVuelo,
+      finalCode: finalCodigoVuelo,
+      codeGenerated: finalCodigoVuelo !== codigoVuelo
+    };
   } catch (error) {
     console.error('❌ Error creando vuelo:', error);
     throw error;
@@ -394,22 +469,32 @@ export const getAsientosStats = async (vueloId) => {
     console.log(`🔗 Obteniendo conexión para getAsientosStats: ${vueloId}...`);
     client = await pool.connect();
     
+    // CORRECCIÓN: Usar una consulta más simple sin CASE anidado problemático
     const result = await client.query(
       `SELECT 
-         CASE 
-           WHEN asientos IS NOT NULL THEN (
-             SELECT json_agg(
-               json_build_object(
-                 'total', COUNT(*),
-                 'disponibles', COUNT(*) FILTER (WHERE asiento->>'estado' = 'disponible'),
-                 'reservados', COUNT(*) FILTER (WHERE asiento->>'estado' = 'reservado'),
-                 'ocupados', COUNT(*) FILTER (WHERE asiento->>'estado' = 'ocupado')
-               )
-             )
-             FROM json_array_elements(asientos) AS asiento
-           )
-           ELSE '[{"total": 0, "disponibles": 0, "reservados": 0, "ocupados": 0}]'::json
-         END as stats
+         COALESCE(
+           (SELECT COUNT(*)::integer 
+            FROM json_array_elements(asientos) AS asiento),
+           0
+         ) as total,
+         COALESCE(
+           (SELECT COUNT(*)::integer 
+            FROM json_array_elements(asientos) AS asiento 
+            WHERE asiento->>'estado' = 'disponible'),
+           0
+         ) as disponibles,
+         COALESCE(
+           (SELECT COUNT(*)::integer 
+            FROM json_array_elements(asientos) AS asiento 
+            WHERE asiento->>'estado' = 'reservado'),
+           0
+         ) as reservados,
+         COALESCE(
+           (SELECT COUNT(*)::integer 
+            FROM json_array_elements(asientos) AS asiento 
+            WHERE asiento->>'estado' = 'ocupado'),
+           0
+         ) as ocupados
        FROM Vuelo WHERE idVuelo=$1`,
       [vueloId]
     );
@@ -418,11 +503,11 @@ export const getAsientosStats = async (vueloId) => {
       throw new Error('Vuelo no encontrado');
     }
     
-    const stats = result.rows[0].stats[0] || {
-      total: 0,
-      disponibles: 0,
-      reservados: 0,
-      ocupados: 0
+    const stats = {
+      total: result.rows[0].total || 0,
+      disponibles: result.rows[0].disponibles || 0,
+      reservados: result.rows[0].reservados || 0,
+      ocupados: result.rows[0].ocupados || 0
     };
     
     console.log(`✅ Estadísticas obtenidas para vuelo ${vueloId}:`, stats);
