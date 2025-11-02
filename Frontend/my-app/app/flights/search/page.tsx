@@ -18,6 +18,7 @@ import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon } from "../../../src/co
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useAuth } from "../../../src/contexts/AuthContext";
+import { getCalculatedArrivalTime } from "../../../src/services/timezoneService";
 import Avatar from "@mui/material/Avatar";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -641,7 +642,17 @@ function SearchResultsContent() {
 
                           <Box sx={{ textAlign: "right" }}>
                             <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937" }}>
-                              {flight.horallegada || flight.arrivalTime}
+                              {(() => {
+                                const calculatedTime = getCalculatedArrivalTime(
+                                  flight.origen || flight.origin || '',
+                                  flight.destino || flight.destination || '',
+                                  flight.fechasalida || '',
+                                  flight.horasalida || flight.departureTime || '',
+                                  typeof flight.duracion === 'string' ? parseInt(flight.duracion) || 0 : flight.duracion || 0
+                                );
+                                return calculatedTime.includes('Error') || calculatedTime.includes('Datos') ? 
+                                  (flight.horallegada || flight.arrivalTime) : calculatedTime;
+                              })()}
                             </Typography>
                             <Typography variant="body2" sx={{ color: "#64748b" }}>
                               {flight.destino || flight.destination}
@@ -734,8 +745,20 @@ function SearchResultsContent() {
                                 <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.fechallegada || "N/A"}</Typography>
                               </Box>
                               <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                                <Typography variant="body2" sx={{ color: "#64748b" }}>Hora de llegada:</Typography>
-                                <Typography variant="body2" sx={{ fontWeight: "500" }}>{flight.horallegada || flight.arrivalTime}</Typography>
+                                <Typography variant="body2" sx={{ color: "#64748b" }}>Hora de llegada (local {flight.destino || flight.destination}):</Typography>
+                                <Typography variant="body2" sx={{ fontWeight: "500", color: "#10b981" }}>
+                                  {(() => {
+                                    const calculatedTime = getCalculatedArrivalTime(
+                                      flight.origen || flight.origin || '',
+                                      flight.destino || flight.destination || '',
+                                      flight.fechasalida || '',
+                                      flight.horasalida || flight.departureTime || '',
+                                      typeof flight.duracion === 'string' ? parseInt(flight.duracion) || 0 : flight.duracion || 0
+                                    );
+                                    return calculatedTime.includes('Error') || calculatedTime.includes('Datos') ? 
+                                      (flight.horallegada || flight.arrivalTime) : calculatedTime;
+                                  })()}
+                                </Typography>
                               </Box>
                             </Box>
                           </Box>
@@ -825,7 +848,17 @@ function SearchResultsContent() {
 
                         <Box sx={{ textAlign: "right" }}>
                           <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937" }}>
-                            {flight.arrivalTime}
+                            {(() => {
+                              const calculatedTime = getCalculatedArrivalTime(
+                                flight.origin || '',
+                                flight.destination || '',
+                                flight.fechasalida || '',
+                                flight.departureTime || '',
+                                typeof flight.duration === 'string' ? parseInt(flight.duration) || 0 : flight.duration || 0
+                              );
+                              return calculatedTime.includes('Error') || calculatedTime.includes('Datos') ? 
+                                flight.arrivalTime : calculatedTime;
+                            })()}
                           </Typography>
                           <Typography variant="body2" sx={{ color: "#64748b" }}>
                             {flight.destination}

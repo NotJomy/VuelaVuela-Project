@@ -28,17 +28,26 @@ import Snackbar from "@mui/material/Snackbar";
 import Collapse from "@mui/material/Collapse";
 import { AuthModal, CartAnimation } from "../../src/components";
 import dayjs from "dayjs";
+import { getCalculatedArrivalTime, getLocalArrivalString, getTimezoneForCity } from "../../src/services/timezoneService";
 
-// Datos para los formularios
-const cities = [
+// Las funciones de cálculo de hora local ahora se importan desde timezoneService
+
+// Datos para los formularios - Listas separadas para lógica de restricción
+const CIUDADES_COLOMBIANAS = [
   "Bogotá", "Medellín", "Cali", "Cartagena", "Barranquilla", "Bucaramanga",
   "Pereira", "Santa Marta", "Cúcuta", "Manizales", "Pasto", "Armenia",
   "Ibagué", "Villavicencio", "Neiva", "Valledupar", "Montería", "Sincelejo",
   "Popayán", "Tunja", "Florencia", "Riohacha", "Quibdó", "Leticia",
-  "San Andrés", "Providencia", "Madrid", "Barcelona", "París", "Londres", 
-  "Nueva York", "Los Ángeles", "Miami", "Cancún", "Lima", "Buenos Aires", 
-  "São Paulo", "Río de Janeiro"
+  "San Andrés", "Providencia"
 ];
+
+const CIUDADES_EXTRANJERAS = [
+  "Madrid", "Barcelona", "París", "Londres", "Nueva York", "Los Ángeles", 
+  "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
+];
+
+// Lista completa de ciudades
+const cities = [...CIUDADES_COLOMBIANAS, ...CIUDADES_EXTRANJERAS];
 
 const passengers = ["1", "2", "3", "4", "5"];
 
@@ -162,6 +171,24 @@ interface SearchErrors {
   returnDate?: string;
 }
 
+// Funciones de utilidad para restricciones de ciudades
+const getCiudadesDestinoDisponibles = (origen: string): string[] => {
+  if (!origen) {
+    return cities;
+  }
+  
+  const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(origen);
+  
+  if (esOrigenColombiano) {
+    // Si el origen es colombiano, puede ir a ciudades colombianas (nacionales) o extranjeras (internacionales)
+    // Excluir solo la misma ciudad de origen
+    return cities.filter(ciudad => ciudad !== origen);
+  } else {
+    // Si el origen es extranjero, el destino debe ser colombiano (solo vuelos internacionales)
+    return CIUDADES_COLOMBIANAS;
+  }
+};
+
 function BusquedaContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -263,6 +290,18 @@ function BusquedaContent() {
       isValid = false;
     }
 
+    // Validar restricciones de vuelos
+    if (searchData.origin && searchData.destination) {
+      const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(searchData.origin);
+      const esDestinoColombiano = CIUDADES_COLOMBIANAS.includes(searchData.destination);
+      
+      // Solo es inválido si ambos son extranjeros (no permitimos vuelos entre países extranjeros)
+      if (!esOrigenColombiano && !esDestinoColombiano) {
+        errors.destination = "No se permiten vuelos directos entre ciudades extranjeras. Debe incluir al menos una ciudad colombiana.";
+        isValid = false;
+      }
+    }
+
     if (!searchData.departureDate) {
       errors.departureDate = "Por favor selecciona la fecha de salida";
       isValid = false;
@@ -300,7 +339,8 @@ function BusquedaContent() {
     setHasSearched(true);
 
     try {
-      console.log('🔍 Buscando vuelos con parámetros:', params);
+      console.log('🔍 DEBUG: Buscando vuelos con parámetros completos:', params);
+      console.log('🔍 DEBUG: Price range especialmente:', params.priceRange);
       
       const searchRequest: any = {
         origin: params.origin,
@@ -322,19 +362,37 @@ function BusquedaContent() {
       let filteredOutbound = response.outboundFlights;
       let filteredReturn = !params.isRoundTrip ? [] : response.returnFlights;
 
+      // Debug: Mostrar estructura de vuelos para verificar campos de precio
+      console.log('🔍 DEBUG: Primer vuelo outbound structure:', filteredOutbound[0]);
+      
       // Aplicar filtro de precio si está seleccionado
       if (params.priceRange && params.priceRange.length === 2) {
         const [minPrice, maxPrice] = params.priceRange;
+        console.log('💰 DEBUG: Price range filter:', { minPrice, maxPrice });
+        
         const filterByPrice = (flights: any[]) => {
           return flights.filter(flight => {
-            const price = flight.costo;
+            // Verificar múltiples posibles campos de precio
+            const price = flight.costo || flight.price || 0;
+            console.log('💰 DEBUG: Flight price check:', { 
+              flightId: flight.id, 
+              costo: flight.costo, 
+              price: flight.price, 
+              finalPrice: price,
+              inRange: price >= minPrice && price <= maxPrice 
+            });
             return price >= minPrice && price <= maxPrice;
           });
         };
 
+        const beforeFilter = filteredOutbound.length;
         filteredOutbound = filterByPrice(filteredOutbound);
+        console.log('🔍 DEBUG: Outbound flights before/after price filter:', beforeFilter, '→', filteredOutbound.length);
+        
         if (params.isRoundTrip) {
+          const beforeReturnFilter = filteredReturn.length;
           filteredReturn = filterByPrice(filteredReturn);
+          console.log('🔍 DEBUG: Return flights before/after price filter:', beforeReturnFilter, '→', filteredReturn.length);
         }
       }
 
@@ -352,6 +410,13 @@ function BusquedaContent() {
           setError(`No se encontraron vuelos de regreso disponibles de ${params.destination} a ${params.origin} para la fecha ${params.returnDate}.`);
         }
       }
+
+      console.log('📊 DEBUG: Vuelos finales que se van a mostrar:', {
+        outbound: filteredOutbound.length,
+        return: filteredReturn.length,
+        outboundFlights: filteredOutbound,
+        returnFlights: filteredReturn
+      });
 
       setFlights(filteredOutbound);
       setReturnFlights(filteredReturn);
@@ -567,10 +632,7 @@ function BusquedaContent() {
   };
 
   const formatDate = (dateString: string) => {
-    console.log('🔍 formatDate recibió:', dateString, 'tipo:', typeof dateString);
-    
     if (!dateString) {
-      console.log('❌ dateString está vacío o es null/undefined');
       return 'Fecha no disponible';
     }
     
@@ -586,42 +648,32 @@ function BusquedaContent() {
       
       // Si el dateString incluye 'T' es probable que sea formato ISO
       if (dateString.includes('T')) {
-        console.log('📅 Detectado formato ISO:', dateString);
         date = new Date(dateString);
       } else if (dateString.includes('-')) {
-        console.log('📅 Detectado formato con guiones:', dateString);
         // Formato YYYY-MM-DD o DD-MM-YYYY
         const parts = dateString.split('-');
         if (parts.length === 3) {
           const [first, second, third] = parts.map(Number);
-          console.log('📅 Partes de la fecha:', { first, second, third });
           // Si el primer número es mayor que 31, probablemente es año
           if (first > 31) {
             date = new Date(first, second - 1, third); // YYYY-MM-DD
-            console.log('📅 Interpretado como YYYY-MM-DD');
           } else {
             date = new Date(third, second - 1, first); // DD-MM-YYYY
-            console.log('📅 Interpretado como DD-MM-YYYY');
           }
         } else {
           throw new Error('Formato de fecha inválido');
         }
       } else {
-        console.log('📅 Intentando parseado directo:', dateString);
         // Intentar parseado directo
         date = new Date(dateString);
       }
-      
-      console.log('📅 Fecha parseada:', date);
       
       // Verificar si la fecha es válida
       if (isNaN(date.getTime())) {
         throw new Error('Fecha inválida después del parseo');
       }
       
-      const formatted = date.toLocaleDateString('es-ES', options);
-      console.log('✅ Fecha formateada exitosamente:', formatted);
-      return formatted;
+      return date.toLocaleDateString('es-ES', options);
     } catch (error) {
       console.error('❌ Error formateando fecha:', dateString, error);
       return `Error: ${dateString}`;
@@ -668,6 +720,73 @@ function BusquedaContent() {
         return `${hours}h ${remainingMinutes}m`;
       }
     }
+  };
+
+  // Función auxiliar para obtener la hora de llegada local garantizada
+  const getArrivalTimeLocal = (flight: any) => {
+    // Obtener los datos del vuelo de manera consistente
+    const origen = flight.origen;
+    const destino = flight.destino;
+    const fechaSalida = flight.departureDate || flight.fechasalida;
+    const horaSalida = flight.departureTime || flight.horasalida;
+    let duracion = 0;
+    const durationValue = flight.duration || flight.duracion;
+    
+    if (typeof durationValue === 'string') {
+      // Si es una cadena, intentar parsearlo como número
+      const parsed = parseInt(durationValue);
+      duracion = isNaN(parsed) ? 0 : parsed;
+    } else if (typeof durationValue === 'number') {
+      duracion = durationValue;
+    }
+    
+    // Validar que la duración sea razonable (entre 30 minutos y 24 horas)
+    if (duracion < 30 || duracion > 1440) {
+      console.warn('⚠️ Duración inválida, usando duración estimada:', duracion);
+      // Para vuelos internacionales, estimar duración basada en ciudades
+      const esInternacional = !CIUDADES_COLOMBIANAS.includes(origen) || !CIUDADES_COLOMBIANAS.includes(destino);
+      duracion = esInternacional ? 600 : 120; // 10 horas para internacionales, 2 horas para nacionales
+    }
+
+    console.log('🕐 Calculando hora local:', { origen, destino, fechaSalida, horaSalida, duracion });
+    
+    const calculatedTime = getCalculatedArrivalTime(
+      origen, destino, fechaSalida, horaSalida, duracion
+    );
+    
+    console.log('🕐 Resultado del cálculo inicial:', calculatedTime);
+    
+    // Si el cálculo fue exitoso, usar ese resultado
+    if (calculatedTime && !calculatedTime.includes('Error') && !calculatedTime.includes('Datos') && !calculatedTime.includes('insuficientes')) {
+      console.log('✅ Usando hora calculada exitosamente:', calculatedTime);
+      return calculatedTime;
+    }
+    
+    // Si falló el cálculo, usar la función getLocalArrivalString para obtener más información
+    console.log('⚠️ Cálculo primario falló, intentando método alternativo...');
+    
+    const localArrivalString = getLocalArrivalString(
+      origen, destino, fechaSalida, horaSalida, duracion
+    );
+    
+    console.log('🕐 Resultado de getLocalArrivalString:', localArrivalString);
+    
+    // Si getLocalArrivalString funciona, extraer solo la hora
+    if (localArrivalString && !localArrivalString.includes('Error') && localArrivalString.length > 0) {
+      const timeMatch = localArrivalString.match(/(\d{2}:\d{2})/);
+      if (timeMatch) {
+        console.log('✅ Hora extraída de getLocalArrivalString:', timeMatch[1]);
+        return timeMatch[1];
+      }
+    }
+    
+    // Como último recurso, usar la hora de la base de datos sin advertencia (pero con log)
+    const fallbackTime = flight.arrivalTime || flight.horallegada || 'N/A';
+    console.warn('⚠️ Usando hora de fallback de la base de datos:', fallbackTime);
+    console.warn('📊 Datos completos del vuelo para debugging:', flight);
+    
+    // Remover el ícono de advertencia para mejor UX
+    return fallbackTime;
   };
 
   return (
@@ -918,7 +1037,7 @@ function BusquedaContent() {
                           />
                           <Box>
                             <Typography variant="body2" sx={{ fontWeight: "600", color: "#334155" }}>
-                              {outboundFlight.departureTime || outboundFlight.horasalida} - {outboundFlight.arrivalTime || outboundFlight.horallegada}
+                              {outboundFlight.departureTime || outboundFlight.horasalida} - {getArrivalTimeLocal(outboundFlight)}
                             </Typography>
                             <Typography variant="caption" color="textSecondary">
                               {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
@@ -957,26 +1076,13 @@ function BusquedaContent() {
                             <Box>
                               <Typography variant="caption" color="textSecondary">Fecha de Salida</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {(() => {
-                                  console.log('🛫 Datos de vuelo de salida:', {
-                                    departureDate: outboundFlight.departureDate,
-                                    fechasalida: outboundFlight.fechasalida,
-                                    flightObject: outboundFlight
-                                  });
-                                  return formatDate(outboundFlight.departureDate || outboundFlight.fechasalida);
-                                })()}
+                                {formatDate(outboundFlight.departureDate || outboundFlight.fechasalida)}
                               </Typography>
                             </Box>
                             <Box>
                               <Typography variant="caption" color="textSecondary">Fecha de Llegada</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {(() => {
-                                  console.log('🛬 Datos de vuelo de llegada:', {
-                                    arrivalDate: outboundFlight.arrivalDate,
-                                    fechallegada: outboundFlight.fechallegada
-                                  });
-                                  return formatDate(outboundFlight.arrivalDate || outboundFlight.fechallegada);
-                                })()}
+                                {formatDate(outboundFlight.arrivalDate || outboundFlight.fechallegada)}
                               </Typography>
                             </Box>
                             <Box>
@@ -986,9 +1092,9 @@ function BusquedaContent() {
                               </Typography>
                             </Box>
                             <Box>
-                              <Typography variant="caption" color="textSecondary">Hora de Llegada</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.arrivalTime || outboundFlight.horallegada}
+                              <Typography variant="caption" color="textSecondary">Hora de Llegada (Tiempo Local {outboundFlight.destino})</Typography>
+                              <Typography variant="body2" sx={{ fontWeight: "600", color: "#10b981" }}>
+                                {getArrivalTimeLocal(outboundFlight)}
                               </Typography>
                             </Box>
                             <Box>
@@ -1088,7 +1194,7 @@ function BusquedaContent() {
                               </Box>
                               
                               <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>
-                                {formatDate(returnFlight.departureDate || returnFlight.fechasalida)} • {returnFlight.departureTime || returnFlight.horasalida} - {returnFlight.arrivalTime || returnFlight.horallegada}
+                                {formatDate(returnFlight.departureDate || returnFlight.fechasalida)} • {returnFlight.departureTime || returnFlight.horasalida} - {getArrivalTimeLocal(returnFlight)}
                               </Typography>
                               
                               <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>

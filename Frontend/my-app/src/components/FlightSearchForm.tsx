@@ -180,13 +180,22 @@ const SearchSection = styled(Box)({
   }
 });
 
-// Lista de ciudades
-const cities = [
-  "Bogotá", "Medellín", "Cali", "Barranquilla", "Cartagena", "Bucaramanga",
-  "Pereira", "Santa Marta", "Manizales", "Pasto", "Cúcuta", "Ibagué",
+// Listas de ciudades separadas por tipo
+const CIUDADES_COLOMBIANAS = [
+  "Bogotá", "Medellín", "Cali", "Cartagena", "Barranquilla", "Bucaramanga",
+  "Pereira", "Santa Marta", "Cúcuta", "Manizales", "Pasto", "Armenia",
+  "Ibagué", "Villavicencio", "Neiva", "Valledupar", "Montería", "Sincelejo",
+  "Popayán", "Tunja", "Florencia", "Riohacha", "Quibdó", "Leticia",
+  "San Andrés", "Providencia"
+];
+
+const CIUDADES_EXTRANJERAS = [
   "Madrid", "Barcelona", "París", "Londres", "Nueva York", "Los Ángeles",
   "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
 ];
+
+// Lista completa de ciudades para origen
+const cities = [...CIUDADES_COLOMBIANAS, ...CIUDADES_EXTRANJERAS];
 
 // Lista de pasajeros
 const passengers = ["1", "2", "3", "4", "5"];
@@ -231,6 +240,42 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
     severity: "error" as "error" | "success" | "info" | "warning"
   });
 
+  // Función para obtener ciudades de destino válidas según el origen
+  const getCiudadesDestinoDisponibles = (): string[] => {
+    if (!searchData.origin) {
+      // Si no hay origen seleccionado, mostrar todas las ciudades
+      return cities;
+    }
+    
+    const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(searchData.origin);
+    
+    if (esOrigenColombiano) {
+      // Si el origen es colombiano, puede ir a ciudades colombianas (nacionales) o extranjeras (internacionales)
+      // Excluir solo la misma ciudad de origen
+      return cities.filter(ciudad => ciudad !== searchData.origin);
+    } else {
+      // Si el origen es extranjero, el destino debe ser colombiano (solo vuelos internacionales)
+      return CIUDADES_COLOMBIANAS;
+    }
+  };
+
+  // Efecto para limpiar destino cuando cambia origen y ya no es válido
+  useEffect(() => {
+    if (searchData.origin && searchData.destination) {
+      const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(searchData.origin);
+      const esDestinoColombiano = CIUDADES_COLOMBIANAS.includes(searchData.destination);
+      
+      // Limpiar si son la misma ciudad o si ambos son extranjeros (no permitido)
+      if (searchData.origin === searchData.destination || (!esOrigenColombiano && !esDestinoColombiano)) {
+        setSearchData(prev => ({ ...prev, destination: "" }));
+        // Limpiar error de destino si existe
+        if (searchErrors.destination) {
+          setSearchErrors(prev => ({ ...prev, destination: undefined }));
+        }
+      }
+    }
+  }, [searchData.origin, searchErrors.destination]);
+
   // Efecto para actualizar los datos cuando cambien los initialData
   useEffect(() => {
     if (initialData) {
@@ -265,6 +310,18 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
     if (searchData.origin && searchData.destination && searchData.origin === searchData.destination) {
       errors.destination = "El destino debe ser diferente al origen";
       isValid = false;
+    }
+
+    // Validar restricciones de vuelos
+    if (searchData.origin && searchData.destination) {
+      const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(searchData.origin);
+      const esDestinoColombiano = CIUDADES_COLOMBIANAS.includes(searchData.destination);
+      
+      // Solo es inválido si ambos son extranjeros (no permitimos vuelos entre países extranjeros)
+      if (!esOrigenColombiano && !esDestinoColombiano) {
+        errors.destination = "No se permiten vuelos directos entre ciudades extranjeras. Debe incluir al menos una ciudad colombiana.";
+        isValid = false;
+      }
     }
 
     // Validar fecha de ida
@@ -471,7 +528,13 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                 options={cities}
                 value={searchData.origin}
                 onChange={(_, value) => {
-                  setSearchData({...searchData, origin: value || ""});
+                  const newOrigin = value || "";
+                  setSearchData(prev => ({
+                    ...prev, 
+                    origin: newOrigin,
+                    // Limpiar destino si es igual al nuevo origen
+                    destination: prev.destination === newOrigin ? "" : prev.destination
+                  }));
                   if (searchErrors.origin) {
                     setSearchErrors({...searchErrors, origin: undefined});
                   }
@@ -508,7 +571,7 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
 
             <Grid size={{ xs: 12, sm: 6, md: 2.5 }}>
               <Autocomplete
-                options={cities}
+                options={getCiudadesDestinoDisponibles()}
                 value={searchData.destination}
                 onChange={(_, value) => {
                   setSearchData({...searchData, destination: value || ""});
@@ -528,7 +591,13 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                   <TextField
                     {...params}
                     label="Destino"
-                    placeholder="¿A dónde vas?"
+                    placeholder={searchData.origin ? 
+                      (CIUDADES_COLOMBIANAS.includes(searchData.origin) ? 
+                        "Destino nacional o internacional" : 
+                        "Destino en Colombia"
+                      ) : 
+                      "¿A dónde vas?"
+                    }
                     error={!!searchErrors.destination}
                     helperText={searchErrors.destination}
                     sx={customSearchFieldStyles}

@@ -14,8 +14,16 @@ import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+import advancedFormat from "dayjs/plugin/advancedFormat";
 import { Icon } from "../../../src/components";
 import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
+
+// Extensiones de Day.js para manejo de zonas horarias
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.extend(advancedFormat);
 
 interface FlightForm {
   tipo: "nacional" | "internacional";
@@ -52,6 +60,55 @@ const CIUDADES_NACIONALES = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartage
 const CIUDADES_COLOMBIANAS = ["Pereira", "Bogotá", "Medellín", "Cali", "Cartagena"];
 const CIUDADES_EXTRANJERAS = ["Madrid", "Londres", "New York", "Buenos Aires", "Miami"];
 const CIUDADES_INTERNACIONALES_TODAS = [...CIUDADES_COLOMBIANAS, ...CIUDADES_EXTRANJERAS];
+
+// Mapeo de ciudades a zonas horarias IANA
+const CITY_TIMEZONES: Record<string, string> = {
+  // Colombia (todas comparten la misma zona horaria)
+  Pereira: "America/Bogota",
+  "Bogotá": "America/Bogota",
+  "Medellín": "America/Bogota",
+  Cali: "America/Bogota",
+  Cartagena: "America/Bogota",
+  // Extranjeras
+  Madrid: "Europe/Madrid",
+  Londres: "Europe/London",
+  "New York": "America/New_York",
+  Miami: "America/New_York",
+  "Buenos Aires": "America/Argentina/Buenos_Aires",
+};
+
+const getTimezoneForCity = (city: string | undefined): string | null => {
+  if (!city) return null;
+  return CITY_TIMEZONES[city] ?? null;
+};
+
+// Calcula la hora local de llegada en la zona horaria del destino
+const getLocalArrivalString = (
+  origen: string,
+  destino: string,
+  fechaSalida: string,
+  horaSalida: string,
+  duracionMin: number
+): string => {
+  const originTz = getTimezoneForCity(origen);
+  const destTz = getTimezoneForCity(destino);
+  if (!originTz || !destTz) return "";
+  if (!fechaSalida || !horaSalida || !duracionMin || duracionMin <= 0) return "";
+
+  // Fecha y hora de salida interpretadas en la zona horaria del origen
+  const salidaOrigin = dayjs.tz(`${fechaSalida} ${horaSalida}`, "YYYY-MM-DD HH:mm", originTz);
+  if (!salidaOrigin.isValid()) return "";
+
+  // Sumar duración y convertir a la zona del destino
+  const llegadaOrigin = salidaOrigin.add(duracionMin, "minute");
+  const llegadaDestino = llegadaOrigin.tz(destTz);
+
+  const fecha = llegadaDestino.format("YYYY-MM-DD");
+  const hora = llegadaDestino.format("HH:mm");
+  const offset = llegadaDestino.format("Z"); // p.ej. +01:00
+
+  return `${fecha} ${hora} (${destino} UTC${offset})`;
+};
 
 export default function CreateFlightPage() {
   const router = useRouter();
@@ -723,6 +780,7 @@ export default function CreateFlightPage() {
                           setFormData({ ...formData, horaSalida: "" });
                         }
                       }}
+                      ampm={true}
                       enableAccessibleFieldDOMStructure={false}
                       slots={{
                         textField: DatePickerTextField
@@ -783,15 +841,29 @@ export default function CreateFlightPage() {
                           setFormData({ ...formData, horaLlegada: "" });
                         }
                       }}
-                      minTime={
-                        // Solo aplicar restricción si es el mismo día y hay hora de salida
-                        (formData.fechaSalida && 
-                         formData.fechaLlegada && 
-                         formData.horaSalida && 
-                         formData.fechaSalida === formData.fechaLlegada)
-                          ? dayjs(`2000-01-01T${formData.horaSalida}`).add(1, 'minute')
-                          : undefined
-                      }
+                      ampm={true}
+                      shouldDisableTime={(value, view) => {
+                        // Restringir solo cuando es el mismo día y existe hora de salida
+                        if (!value) return false;
+                        if (!(formData.fechaSalida && formData.fechaLlegada && formData.horaSalida)) return false;
+                        if (formData.fechaSalida !== formData.fechaLlegada) return false;
+
+                        const salida = dayjs(`2000-01-01T${formData.horaSalida}`);
+                        const cand = dayjs(value);
+
+                        if (view === 'hours') {
+                          // Deshabilitar horas menores a la hora de salida
+                          return cand.hour() < salida.hour();
+                        }
+                        if (view === 'minutes') {
+                          // Si es la misma hora, deshabilitar minutos menores o iguales a la salida
+                          if (cand.hour() === salida.hour()) {
+                            return cand.minute() <= salida.minute();
+                          }
+                          return false;
+                        }
+                        return false;
+                      }}
                       enableAccessibleFieldDOMStructure={false}
                       slots={{
                         textField: DatePickerTextField
@@ -866,6 +938,35 @@ export default function CreateFlightPage() {
                     }}
                     helperText="Calculado automáticamente basado en fechas y horas de salida/llegada"
                   />
+                  {/* Hora local de llegada en el destino */}
+                  <div className="md:col-span-3">
+                    <TextField
+                      fullWidth
+                      label="Hora local de llegada (zona del destino)"
+                      value={(() => {
+                        const v = getLocalArrivalString(
+                          formData.origen,
+                          formData.destino,
+                          formData.fechaSalida,
+                          formData.horaSalida,
+                          formData.duracion
+                        );
+                        return v || '';
+                      })()}
+                      placeholder="Seleccione origen, destino y horarios para calcular"
+                      InputProps={{ readOnly: true }}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: '12px',
+                          '& fieldset': {
+                            borderRadius: '12px',
+                          },
+                          backgroundColor: '#f8fafc',
+                        },
+                      }}
+                      helperText="Se calcula con la zona horaria del destino y la duración del vuelo"
+                    />
+                  </div>
                 </div>
               </div>
 
