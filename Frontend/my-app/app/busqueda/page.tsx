@@ -749,14 +749,14 @@ function BusquedaContent() {
     // Priorizar campos en inglés que están en la interfaz Flight, luego español de la BD
     const origen = flight.origin || flight.origen || flight.departureCity || flight.ciudadOrigen;
     const destino = flight.destination || flight.destino || flight.arrivalCity || flight.ciudadDestino;
-    const fechaLlegada = flight.arrivalDate || flight.fechallegada || flight.fechaLlegada;
-    const horaLlegada = flight.arrivalTime || flight.horallegada || flight.horaLlegada;
+    const fechaLlegadaUTC = flight.arrivalDate || flight.fechallegada || flight.fechaLlegada;
+    const horaLlegadaUTC = flight.arrivalTime || flight.horallegada || flight.horaLlegada;
     
     console.log('🔍 DEBUG: Valores extraídos DETALLADO:', { 
       origen, 
       destino, 
-      fechaLlegada, 
-      horaLlegada,
+      fechaLlegadaUTC, 
+      horaLlegadaUTC,
       'flight.arrivalTime': flight.arrivalTime,
       'flight.horallegada': flight.horallegada, 
       'flight.horaLlegada': flight.horaLlegada,
@@ -766,12 +766,12 @@ function BusquedaContent() {
     });
     
     // Validar que tengamos los campos críticos
-    if (!origen || !destino || !fechaLlegada || !horaLlegada) {
+    if (!origen || !destino || !fechaLlegadaUTC || !horaLlegadaUTC) {
       console.error('❌ ERROR: Faltan campos críticos para conversión de zona horaria:', {
         origen: origen || 'FALTA',
         destino: destino || 'FALTA',
-        fechaLlegada: fechaLlegada || 'FALTA',
-        horaLlegada: horaLlegada || 'FALTA'
+        fechaLlegadaUTC: fechaLlegadaUTC || 'FALTA',
+        horaLlegadaUTC: horaLlegadaUTC || 'FALTA'
       });
       // Usar hora de fallback directamente si no tenemos los datos necesarios
       const fallbackTime = flight.arrivalTime || flight.horallegada || 'N/A';
@@ -779,105 +779,113 @@ function BusquedaContent() {
       return fallbackTime;
     }
 
-    // Nueva función: convertir hora de llegada de zona origen a zona destino
-    const convertedTime = convertOriginTimeToDestination(
-      origen, destino, fechaLlegada, horaLlegada
-    );
-    
-    console.log('🕐 Hora convertida:', convertedTime);
-    
-    if (convertedTime && !convertedTime.includes('Error')) {
+    try {
+      const destTz = getTimezoneForCity(destino);
+      if (!destTz) return horaLlegadaUTC;
+
+      const horaUTCLimpia = horaLlegadaUTC.split(':').slice(0, 2).join(':');
+      const fechaLimpia = fechaLlegadaUTC.includes('T') ? fechaLlegadaUTC.split('T')[0] : fechaLlegadaUTC;
+      
+      const momentoUTC = dayjs.utc(`${fechaLimpia} ${horaUTCLimpia}`, "YYYY-MM-DD HH:mm");
+      if (!momentoUTC.isValid()) return horaLlegadaUTC;
+      
+      const momentoLocal = momentoUTC.tz(destTz);
+      const convertedTime = momentoLocal.format("HH:mm");
+      
+      console.log('🕐 Hora convertida de UTC a destino:', convertedTime);
       console.log('✅ Usando hora convertida exitosamente:', convertedTime);
       return convertedTime;
-    }
-    
-    // Como último recurso, usar la hora de la base de datos (hora colombiana)
-    const fallbackTime = flight.arrivalTime || flight.horallegada || 'N/A';
-    console.warn('⚠️ Usando hora de fallback (Colombia):', fallbackTime);
-    
-    return fallbackTime;
-  };
-
-  // Nueva función para convertir hora de zona origen a zona destino
-  const convertOriginTimeToDestination = (
-    origen: string,
-    destino: string,
-    fechaLlegada: string,
-    horaLlegada: string
-  ): string => {
-    try {
-      console.log('🕐 === INICIO CONVERSIÓN ORIGEN → DESTINO ===');
-      console.log('📥 ENTRADA:', { origen, destino, fechaLlegada, horaLlegada });
-      console.log('📥 TIPOS:', { 
-        origenType: typeof origen,
-        destinoType: typeof destino, 
-        fechaType: typeof fechaLlegada, 
-        horaType: typeof horaLlegada 
-      });
-      
-      // Obtener zona horaria del origen
-      const originTz = getTimezoneForCity(origen);
-      if (!originTz) {
-        console.error('❌ No se encontró zona horaria para origen:', origen);
-        return 'Error zona horaria origen';
-      }
-      console.log('🌍 Zona horaria origen:', originTz);
-      
-      // Obtener zona horaria del destino
-      const destTz = getTimezoneForCity(destino);
-      if (!destTz) {
-        console.error('❌ No se encontró zona horaria para destino:', destino);
-        return 'Error zona horaria destino';
-      }
-      console.log('🌍 Zona horaria destino:', destTz);
-      
-      // Limpiar la hora de llegada (remover segundos si existen)
-      const horaLlegadaLimpia = horaLlegada.split(':').slice(0, 2).join(':');
-      console.log('🧹 Hora limpiada:', { original: horaLlegada, limpia: horaLlegadaLimpia });
-      
-      // Extraer solo la fecha del string ISO (puede venir como '2025-11-03T05:00:00.000Z')
-      let fechaLimpia;
-      if (fechaLlegada.includes('T')) {
-        // Es un ISO string, extraer solo la parte de fecha
-        fechaLimpia = fechaLlegada.split('T')[0];
-      } else {
-        // Ya es una fecha simple YYYY-MM-DD
-        fechaLimpia = fechaLlegada;
-      }
-      console.log('📅 Fecha limpiada:', { original: fechaLlegada, limpia: fechaLimpia });
-      
-      // Crear objeto de fecha/hora interpretado como hora del origen
-      const fechaHoraString = `${fechaLimpia} ${horaLlegadaLimpia}`;
-      console.log('🔗 String fecha+hora:', fechaHoraString);
-      
-      const llegadaOrigen = dayjs.tz(
-        fechaHoraString, 
-        "YYYY-MM-DD HH:mm", 
-        originTz
-      );
-      
-      if (!llegadaOrigen.isValid()) {
-        console.error('❌ Fecha/hora de llegada inválida:', fechaHoraString);
-        return 'Fecha inválida';
-      }
-      
-      console.log('✅ Llegada en hora del origen:', llegadaOrigen.format('YYYY-MM-DD HH:mm Z'));
-      console.log('🔍 UTC equivalente:', llegadaOrigen.utc().format('YYYY-MM-DD HH:mm Z'));
-      
-      // Convertir a la zona horaria del destino
-      const llegadaDestino = llegadaOrigen.tz(destTz);
-      console.log('✅ Llegada en zona destino:', llegadaDestino.format('YYYY-MM-DD HH:mm Z'));
-      
-      // Retornar solo la hora en formato HH:mm
-      const resultado = llegadaDestino.format("HH:mm");
-      console.log('✅ === RESULTADO FINAL ===:', resultado);
-      console.log('🕐 === FIN CONVERSIÓN ORIGEN → DESTINO ===');
-      
-      return resultado;
       
     } catch (error) {
-      console.error('❌ Error convirtiendo hora origen a destino:', error);
-      return 'Error conversión';
+      console.error('❌ Error convirtiendo hora de llegada UTC a local:', error);
+      const fallbackTime = flight.arrivalTime || flight.horallegada || 'N/A';
+      console.warn('⚠️ Usando hora de fallback (UTC sin convertir):', fallbackTime);
+      return fallbackTime;
+    }
+  };
+
+  // Nueva función para obtener hora de salida local
+  const getDepartureTimeLocal = (flight: any) => {
+    const origen = flight.origin || flight.origen || flight.departureCity || flight.ciudadOrigen;
+    const fechaSalidaUTC = flight.departureDate || flight.fechasalida || flight.fechaSalida;
+    const horaSalidaUTC = flight.departureTime || flight.horasalida || flight.horaSalida;
+    
+    console.log('🔍 DEBUG: Obteniendo hora de salida local:', { origen, fechaSalidaUTC, horaSalidaUTC });
+    
+    if (!origen || !fechaSalidaUTC || !horaSalidaUTC) {
+      console.warn('⚠️ Faltan datos para hora de salida, usando UTC:', horaSalidaUTC);
+      return horaSalidaUTC || 'N/A';
+    }
+
+    try {
+      const originTz = getTimezoneForCity(origen);
+      if (!originTz) return horaSalidaUTC;
+
+      const horaUTCLimpia = horaSalidaUTC.split(':').slice(0, 2).join(':');
+      const fechaLimpia = fechaSalidaUTC.includes('T') ? fechaSalidaUTC.split('T')[0] : fechaSalidaUTC;
+      
+      const momentoUTC = dayjs.utc(`${fechaLimpia} ${horaUTCLimpia}`, "YYYY-MM-DD HH:mm");
+      if (!momentoUTC.isValid()) return horaSalidaUTC;
+      
+      const momentoLocal = momentoUTC.tz(originTz);
+      return momentoLocal.format("HH:mm");
+    } catch (error) {
+      console.error('❌ Error convirtiendo hora de salida UTC a local:', error);
+      return horaSalidaUTC || 'N/A';
+    }
+  };
+
+  // Nueva función para obtener fecha de salida local
+  const getDepartureDateLocal = (flight: any) => {
+    const origen = flight.origin || flight.origen || flight.departureCity || flight.ciudadOrigen;
+    const fechaSalidaUTC = flight.departureDate || flight.fechasalida || flight.fechaSalida;
+    const horaSalidaUTC = flight.departureTime || flight.horasalida || flight.horaSalida;
+    
+    if (!origen || !fechaSalidaUTC || !horaSalidaUTC) {
+      return fechaSalidaUTC || 'N/A';
+    }
+
+    try {
+      const originTz = getTimezoneForCity(origen);
+      if (!originTz) return fechaSalidaUTC;
+
+      const horaUTCLimpia = horaSalidaUTC.split(':').slice(0, 2).join(':');
+      const fechaLimpia = fechaSalidaUTC.includes('T') ? fechaSalidaUTC.split('T')[0] : fechaSalidaUTC;
+      
+      const momentoUTC = dayjs.utc(`${fechaLimpia} ${horaUTCLimpia}`, "YYYY-MM-DD HH:mm");
+      if (!momentoUTC.isValid()) return fechaSalidaUTC;
+      
+      const momentoLocal = momentoUTC.tz(originTz);
+      return momentoLocal.format("YYYY-MM-DD");
+    } catch (error) {
+      return fechaSalidaUTC || 'N/A';
+    }
+  };
+
+  // Nueva función para obtener fecha de llegada local
+  const getArrivalDateLocal = (flight: any) => {
+    const destino = flight.destination || flight.destino || flight.arrivalCity || flight.ciudadDestino;
+    const fechaLlegadaUTC = flight.arrivalDate || flight.fechallegada || flight.fechaLlegada;
+    const horaLlegadaUTC = flight.arrivalTime || flight.horallegada || flight.horaLlegada;
+    
+    if (!destino || !fechaLlegadaUTC || !horaLlegadaUTC) {
+      return fechaLlegadaUTC || 'N/A';
+    }
+
+    try {
+      const destTz = getTimezoneForCity(destino);
+      if (!destTz) return fechaLlegadaUTC;
+
+      const horaUTCLimpia = horaLlegadaUTC.split(':').slice(0, 2).join(':');
+      const fechaLimpia = fechaLlegadaUTC.includes('T') ? fechaLlegadaUTC.split('T')[0] : fechaLlegadaUTC;
+      
+      const momentoUTC = dayjs.utc(`${fechaLimpia} ${horaUTCLimpia}`, "YYYY-MM-DD HH:mm");
+      if (!momentoUTC.isValid()) return fechaLlegadaUTC;
+      
+      const momentoLocal = momentoUTC.tz(destTz);
+      return momentoLocal.format("YYYY-MM-DD");
+    } catch (error) {
+      return fechaLlegadaUTC || 'N/A';
     }
   };
 
@@ -1129,7 +1137,7 @@ function BusquedaContent() {
                           />
                           <Box>
                             <Typography variant="body2" sx={{ fontWeight: "600", color: "#334155" }}>
-                              {outboundFlight.departureTime || outboundFlight.horasalida} - {getArrivalTimeLocal(outboundFlight)}
+                              {getDepartureTimeLocal(outboundFlight)} - {getArrivalTimeLocal(outboundFlight)}
                             </Typography>
                             <Typography variant="caption" color="textSecondary">
                               {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
@@ -1166,25 +1174,25 @@ function BusquedaContent() {
                               </Typography>
                             </Box>
                             <Box>
-                              <Typography variant="caption" color="textSecondary">Fecha de Salida</Typography>
+                              <Typography variant="caption" color="textSecondary">Fecha de Salida (Local)</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {formatDate(outboundFlight.departureDate || outboundFlight.fechasalida)}
+                                {getDepartureDateLocal(outboundFlight)}
                               </Typography>
                             </Box>
                             <Box>
-                              <Typography variant="caption" color="textSecondary">Fecha de Llegada</Typography>
+                              <Typography variant="caption" color="textSecondary">Fecha de Llegada (Local)</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {formatDate(outboundFlight.arrivalDate || outboundFlight.fechallegada)}
+                                {getArrivalDateLocal(outboundFlight)}
                               </Typography>
                             </Box>
                             <Box>
-                              <Typography variant="caption" color="textSecondary">Hora de Salida</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.departureTime || outboundFlight.horasalida}
+                              <Typography variant="caption" color="textSecondary">Hora de Salida (Local)</Typography>
+                              <Typography variant="body2" sx={{ fontWeight: "600", color: "#10b981" }}>
+                                {getDepartureTimeLocal(outboundFlight)}
                               </Typography>
                             </Box>
                             <Box>
-                              <Typography variant="caption" color="textSecondary">Hora de Llegada (Tiempo Local {outboundFlight.destino})</Typography>
+                              <Typography variant="caption" color="textSecondary">Hora de Llegada (Local {outboundFlight.destino || outboundFlight.destination})</Typography>
                               <Typography variant="body2" sx={{ fontWeight: "600", color: "#10b981" }}>
                                 {getArrivalTimeLocal(outboundFlight)}
                               </Typography>
@@ -1286,7 +1294,7 @@ function BusquedaContent() {
                               </Box>
                               
                               <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>
-                                {formatDate(returnFlight.departureDate || returnFlight.fechasalida)} • {returnFlight.departureTime || returnFlight.horasalida} - {getArrivalTimeLocal(returnFlight)}
+                                {getDepartureDateLocal(returnFlight)} • {getDepartureTimeLocal(returnFlight)} - {getArrivalTimeLocal(returnFlight)}
                               </Typography>
                               
                               <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
