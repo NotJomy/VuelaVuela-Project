@@ -868,7 +868,7 @@ export default function CreateFlightPage() {
                       readOnly: true,
                       startAdornment: (
                         <InputAdornment position="start">
-                          <Icon name="Timer" sx={{ color: "#64748b" }} />
+                          <Icon name="Clock" sx={{ color: "#64748b" }} />
                         </InputAdornment>
                       ),
                     }}
@@ -966,8 +966,6 @@ export default function CreateFlightPage() {
                       },
                     }}
                   />
-
-
 
                   {/* Capacidad de Asientos (Solo lectura) */}
                   <TextField

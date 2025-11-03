@@ -1,4 +1,5 @@
 import pool from '../database.js';
+import { executeQuery, executeMultipleQueries } from '../utils/dbUtils.js';
 
 // Obtener conversaciones activas para administradores
 const getActiveConversations = async (req, res) => {
@@ -48,7 +49,7 @@ const getActiveConversations = async (req, res) => {
 
     query += ' ORDER BY cc.priority DESC, cc.updated_at DESC';
 
-    const result = await pool.query(query, queryParams);
+    const result = await executeQuery(query, queryParams, 'getActiveConversations');
 
     res.json(result.rows);
   } catch (error) {
@@ -63,27 +64,39 @@ const getActiveConversations = async (req, res) => {
 // Obtener estadísticas del chat para administradores
 const getChatStatistics = async (req, res) => {
   try {
-    // Usar una sola consulta combinada para reducir conexiones
-    const result = await pool.query(`
-      SELECT 
-        COUNT(CASE WHEN status = 'waiting' THEN 1 END) as conversations_waiting,
-        COUNT(CASE WHEN status = 'active' THEN 1 END) as conversations_active,
-        COUNT(CASE WHEN status = 'closed' AND DATE(updated_at) = CURRENT_DATE THEN 1 END) as conversations_closed_today,
-        COUNT(CASE WHEN DATE(created_at) = CURRENT_DATE THEN client_id END) as total_clients_today,
-        AVG(CASE WHEN client_satisfaction_rating IS NOT NULL AND DATE(updated_at) >= CURRENT_DATE - INTERVAL '30 days' THEN client_satisfaction_rating END) as avg_satisfaction_rating,
-        COUNT(*) as total_conversations
-      FROM chat_conversations
-    `);
+    // Preparar consultas para ejecutar en batch
+    const queries = [
+      {
+        text: `
+          SELECT 
+            COUNT(CASE WHEN status = 'waiting' THEN 1 END) as conversations_waiting,
+            COUNT(CASE WHEN status = 'active' THEN 1 END) as conversations_active,
+            COUNT(CASE WHEN status = 'closed' AND DATE(updated_at) = CURRENT_DATE THEN 1 END) as conversations_closed_today,
+            COUNT(CASE WHEN DATE(created_at) = CURRENT_DATE THEN client_id END) as total_clients_today,
+            AVG(CASE WHEN client_satisfaction_rating IS NOT NULL AND DATE(updated_at) >= CURRENT_DATE - INTERVAL '30 days' THEN client_satisfaction_rating END) as avg_satisfaction_rating,
+            COUNT(*) as total_conversations
+          FROM chat_conversations
+        `,
+        params: [],
+        name: 'getChatStatistics-main'
+      },
+      {
+        text: `
+          SELECT COUNT(DISTINCT sender_id) as count 
+          FROM chat_messages 
+          WHERE sender_type = 'admin' 
+          AND DATE(created_at) = CURRENT_DATE
+        `,
+        params: [],
+        name: 'getChatStatistics-admins'
+      }
+    ];
 
-    // Consulta separada para administradores activos (más compleja)
-    const adminActiveResult = await pool.query(`
-      SELECT COUNT(DISTINCT sender_id) as count 
-      FROM chat_messages 
-      WHERE sender_type = 'admin' 
-      AND DATE(created_at) = CURRENT_DATE
-    `);
-
-    const row = result.rows[0];
+    const results = await executeMultipleQueries(queries);
+    
+    const row = results[0].rows[0];
+    const adminActiveResult = results[1];
+    
     const stats = {
       conversations_waiting: parseInt(row.conversations_waiting || 0),
       conversations_active: parseInt(row.conversations_active || 0),
@@ -110,48 +123,54 @@ const getConversationHistory = async (req, res) => {
   try {
     const { conversationId } = req.params;
 
-    // Verificar que la conversación existe
-    const conversationQuery = `
-      SELECT 
-        cc.*,
-        c.nombre as client_name,
-        c.apellido as client_lastname,
-        c.correo as client_email,
-        a.nombre as admin_name,
-        a.apellido as admin_lastname
-      FROM chat_conversations cc
-      LEFT JOIN cliente c ON cc.client_id = c.id
-      LEFT JOIN admin a ON cc.admin_id = a.id
-      WHERE cc.id = $1
-    `;
+    // Preparar consultas para ejecutar en batch
+    const queries = [
+      {
+        text: `
+          SELECT 
+            cc.*,
+            c.nombre as client_name,
+            c.apellido as client_lastname,
+            c.correo as client_email,
+            a.nombre as admin_name,
+            a.apellido as admin_lastname
+          FROM chat_conversations cc
+          LEFT JOIN cliente c ON cc.client_id = c.idcliente
+          LEFT JOIN administrador a ON cc.admin_id = a.idadmin
+          WHERE cc.id = $1
+        `,
+        params: [conversationId],
+        name: 'getConversationHistory-conversation'
+      },
+      {
+        text: `
+          SELECT 
+            cm.*,
+            CASE 
+              WHEN cm.sender_type = 'client' THEN CONCAT(c.nombre, ' ', c.apellido)
+              WHEN cm.sender_type = 'admin' THEN CONCAT(a.nombre, ' ', a.apellido)
+              ELSE 'Sistema'
+            END as sender_name
+          FROM chat_messages cm
+          LEFT JOIN cliente c ON cm.sender_type = 'client' AND cm.sender_id = c.idcliente
+          LEFT JOIN administrador a ON cm.sender_type = 'admin' AND cm.sender_id = a.idadmin
+          WHERE cm.conversation_id = $1
+          ORDER BY cm.created_at ASC
+        `,
+        params: [conversationId],
+        name: 'getConversationHistory-messages'
+      }
+    ];
 
-    const conversationResult = await pool.query(conversationQuery, [conversationId]);
-
-    if (conversationResult.rows.length === 0) {
+    const results = await executeMultipleQueries(queries);
+    
+    if (results[0].rows.length === 0) {
       return res.status(404).json({ error: 'Conversación no encontrada' });
     }
 
-    // Obtener todos los mensajes de la conversación
-    const messagesQuery = `
-      SELECT 
-        cm.*,
-        CASE 
-          WHEN cm.sender_type = 'client' THEN CONCAT(c.nombre, ' ', c.apellido)
-          WHEN cm.sender_type = 'admin' THEN CONCAT(a.nombre, ' ', a.apellido)
-          ELSE 'Sistema'
-        END as sender_name
-      FROM chat_messages cm
-      LEFT JOIN cliente c ON cm.sender_type = 'client' AND cm.sender_id = c.id
-      LEFT JOIN admin a ON cm.sender_type = 'admin' AND cm.sender_id = a.id
-      WHERE cm.conversation_id = $1
-      ORDER BY cm.created_at ASC
-    `;
-
-    const messagesResult = await pool.query(messagesQuery, [conversationId]);
-
     res.json({
-      conversation: conversationResult.rows[0],
-      messages: messagesResult.rows
+      conversation: results[0].rows[0],
+      messages: results[1].rows
     });
   } catch (error) {
     console.error('❌ Error obteniendo historial de conversación:', error);
@@ -168,44 +187,47 @@ const assignConversation = async (req, res) => {
     const { conversationId } = req.params;
     const adminId = req.user.idadmin; // Del token JWT
 
-    // Verificar que la conversación existe y está disponible
-    const checkQuery = `
-      SELECT * FROM chat_conversations 
-      WHERE id = $1 AND (status = 'waiting' OR admin_id IS NULL)
-    `;
-    
-    const checkResult = await pool.query(checkQuery, [conversationId]);
+    // Preparar consultas para ejecutar en batch usando transacción
+    const queries = [
+      {
+        text: `
+          SELECT * FROM chat_conversations 
+          WHERE id = $1 AND (status = 'waiting' OR admin_id IS NULL)
+        `,
+        params: [conversationId],
+        name: 'assignConversation-check'
+      },
+      {
+        text: `
+          UPDATE chat_conversations 
+          SET admin_id = $1, status = 'active', updated_at = NOW()
+          WHERE id = $2
+          RETURNING *
+        `,
+        params: [adminId, conversationId],
+        name: 'assignConversation-update'
+      },
+      {
+        text: `
+          INSERT INTO chat_messages (conversation_id, sender_type, sender_id, message, message_type)
+          VALUES ($1, 'system', NULL, $2, 'system')
+        `,
+        params: [conversationId, `Administrador asignado a la conversación`],
+        name: 'assignConversation-message'
+      }
+    ];
 
-    if (checkResult.rows.length === 0) {
+    const results = await executeMultipleQueries(queries);
+    
+    if (results[0].rows.length === 0) {
       return res.status(400).json({ 
         error: 'Conversación no disponible o ya asignada' 
       });
     }
 
-    // Asignar conversación al administrador
-    const updateQuery = `
-      UPDATE chat_conversations 
-      SET admin_id = $1, status = 'active', updated_at = NOW()
-      WHERE id = $2
-      RETURNING *
-    `;
-
-    const result = await pool.query(updateQuery, [adminId, conversationId]);
-
-    // Registrar mensaje del sistema
-    const systemMessageQuery = `
-      INSERT INTO chat_messages (conversation_id, sender_type, sender_id, message, message_type)
-      VALUES ($1, 'system', NULL, $2, 'system')
-    `;
-
-    await pool.query(systemMessageQuery, [
-      conversationId,
-      `Administrador asignado a la conversación`
-    ]);
-
     res.json({
       success: true,
-      conversation: result.rows[0],
+      conversation: results[1].rows[0],
       message: 'Conversación asignada correctamente'
     });
   } catch (error) {
@@ -224,55 +246,56 @@ const closeConversation = async (req, res) => {
     const { adminNotes, satisfactionRating } = req.body;
     const adminId = req.user.idadmin;
 
-    // Verificar que la conversación existe y el admin tiene permisos
-    const checkQuery = `
-      SELECT * FROM chat_conversations 
-      WHERE id = $1 AND (admin_id = $2 OR admin_id IS NULL)
-    `;
-    
-    const checkResult = await pool.query(checkQuery, [conversationId, adminId]);
+    const closeMessage = adminNotes 
+      ? `Conversación cerrada por el administrador. Notas: ${adminNotes}`
+      : 'Conversación cerrada por el administrador';
 
-    if (checkResult.rows.length === 0) {
+    // Preparar consultas para ejecutar en batch usando transacción
+    const queries = [
+      {
+        text: `
+          SELECT * FROM chat_conversations 
+          WHERE id = $1 AND (admin_id = $2 OR admin_id IS NULL)
+        `,
+        params: [conversationId, adminId],
+        name: 'closeConversation-check'
+      },
+      {
+        text: `
+          UPDATE chat_conversations 
+          SET 
+            status = 'closed',
+            admin_notes = $1,
+            client_satisfaction_rating = $2,
+            updated_at = NOW(),
+            admin_id = COALESCE(admin_id, $3)
+          WHERE id = $4
+          RETURNING *
+        `,
+        params: [adminNotes, satisfactionRating, adminId, conversationId],
+        name: 'closeConversation-update'
+      },
+      {
+        text: `
+          INSERT INTO chat_messages (conversation_id, sender_type, sender_id, message, message_type)
+          VALUES ($1, 'system', NULL, $2, 'system')
+        `,
+        params: [conversationId, closeMessage],
+        name: 'closeConversation-message'
+      }
+    ];
+
+    const results = await executeMultipleQueries(queries);
+
+    if (results[0].rows.length === 0) {
       return res.status(403).json({ 
         error: 'No tienes permisos para cerrar esta conversación' 
       });
     }
 
-    // Cerrar conversación
-    const updateQuery = `
-      UPDATE chat_conversations 
-      SET 
-        status = 'closed',
-        admin_notes = $1,
-        client_satisfaction_rating = $2,
-        updated_at = NOW(),
-        admin_id = COALESCE(admin_id, $3)
-      WHERE id = $4
-      RETURNING *
-    `;
-
-    const result = await pool.query(updateQuery, [
-      adminNotes, 
-      satisfactionRating, 
-      adminId, 
-      conversationId
-    ]);
-
-    // Registrar mensaje del sistema
-    const systemMessageQuery = `
-      INSERT INTO chat_messages (conversation_id, sender_type, sender_id, message, message_type)
-      VALUES ($1, 'system', NULL, $2, 'system')
-    `;
-
-    const closeMessage = adminNotes 
-      ? `Conversación cerrada por el administrador. Notas: ${adminNotes}`
-      : 'Conversación cerrada por el administrador';
-
-    await pool.query(systemMessageQuery, [conversationId, closeMessage]);
-
     res.json({
       success: true,
-      conversation: result.rows[0],
+      conversation: results[1].rows[0],
       message: 'Conversación cerrada correctamente'
     });
   } catch (error) {
@@ -304,67 +327,84 @@ const getAdvancedMetrics = async (req, res) => {
         dateFilter = "created_at >= CURRENT_DATE - INTERVAL '7 days'";
     }
 
-    const metricsQueries = [
+    // Preparar todas las consultas para ejecutar en batch
+    const queries = [
       // Tiempo promedio de respuesta
-      pool.query(`
-        SELECT 
-          AVG(EXTRACT(EPOCH FROM (first_admin_response - cc_created_at))) as avg_response_time_seconds
-        FROM (
+      {
+        text: `
           SELECT 
-            cc.id,
-            cc.created_at as cc_created_at,
-            MIN(cm.created_at) as first_admin_response
-          FROM chat_conversations cc
-          LEFT JOIN chat_messages cm ON cc.id = cm.conversation_id 
-            AND cm.sender_type = 'admin'
-          WHERE ${dateFilter.replace('created_at', 'cc.created_at')}
-          GROUP BY cc.id, cc.created_at
-          HAVING MIN(cm.created_at) IS NOT NULL
-        ) response_times
-      `),
+            AVG(EXTRACT(EPOCH FROM (first_admin_response - cc_created_at))) as avg_response_time_seconds
+          FROM (
+            SELECT 
+              cc.id,
+              cc.created_at as cc_created_at,
+              MIN(cm.created_at) as first_admin_response
+            FROM chat_conversations cc
+            LEFT JOIN chat_messages cm ON cc.id = cm.conversation_id 
+              AND cm.sender_type = 'admin'
+            WHERE ${dateFilter.replace('created_at', 'cc.created_at')}
+            GROUP BY cc.id, cc.created_at
+            HAVING MIN(cm.created_at) IS NOT NULL
+          ) response_times
+        `,
+        params: [],
+        name: 'getAdvancedMetrics-response-time'
+      },
       
       // Distribución por categorías
-      pool.query(`
-        SELECT 
-          category,
-          COUNT(*) as count,
-          ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 2) as percentage
-        FROM chat_conversations cc
-        WHERE ${dateFilter.replace('created_at', 'cc.created_at')}
-        GROUP BY category
-        ORDER BY count DESC
-      `),
+      {
+        text: `
+          SELECT 
+            category,
+            COUNT(*) as count,
+            ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 2) as percentage
+          FROM chat_conversations cc
+          WHERE ${dateFilter.replace('created_at', 'cc.created_at')}
+          GROUP BY category
+          ORDER BY count DESC
+        `,
+        params: [],
+        name: 'getAdvancedMetrics-categories'
+      },
       
       // Horarios más activos
-      pool.query(`
-        SELECT 
-          EXTRACT(HOUR FROM cc.created_at) as hour,
-          COUNT(*) as conversations_count
-        FROM chat_conversations cc
-        WHERE ${dateFilter.replace('created_at', 'cc.created_at')}
-        GROUP BY EXTRACT(HOUR FROM cc.created_at)
-        ORDER BY hour
-      `),
+      {
+        text: `
+          SELECT 
+            EXTRACT(HOUR FROM cc.created_at) as hour,
+            COUNT(*) as conversations_count
+          FROM chat_conversations cc
+          WHERE ${dateFilter.replace('created_at', 'cc.created_at')}
+          GROUP BY EXTRACT(HOUR FROM cc.created_at)
+          ORDER BY hour
+        `,
+        params: [],
+        name: 'getAdvancedMetrics-hourly'
+      },
       
       // Eficiencia de administradores
-      pool.query(`
-        SELECT 
-          a.nombre,
-          a.apellido,
-          COUNT(cc.id) as conversations_handled,
-          AVG(cc.client_satisfaction_rating) as avg_rating,
-          COUNT(cm.id) as messages_sent
-        FROM administrador a
-        LEFT JOIN chat_conversations cc ON a.idadmin = cc.admin_id AND ${dateFilter.replace('created_at', 'cc.created_at')}
-        LEFT JOIN chat_messages cm ON a.idadmin = cm.sender_id AND cm.sender_type = 'admin' 
-          AND ${dateFilter.replace('created_at', 'cm.created_at')}
-        GROUP BY a.idadmin, a.nombre, a.apellido
-        HAVING COUNT(cc.id) > 0
-        ORDER BY conversations_handled DESC
-      `)
+      {
+        text: `
+          SELECT 
+            a.nombre,
+            a.apellido,
+            COUNT(cc.id) as conversations_handled,
+            AVG(cc.client_satisfaction_rating) as avg_rating,
+            COUNT(cm.id) as messages_sent
+          FROM administrador a
+          LEFT JOIN chat_conversations cc ON a.idadmin = cc.admin_id AND ${dateFilter.replace('created_at', 'cc.created_at')}
+          LEFT JOIN chat_messages cm ON a.idadmin = cm.sender_id AND cm.sender_type = 'admin' 
+            AND ${dateFilter.replace('created_at', 'cm.created_at')}
+          GROUP BY a.idadmin, a.nombre, a.apellido
+          HAVING COUNT(cc.id) > 0
+          ORDER BY conversations_handled DESC
+        `,
+        params: [],
+        name: 'getAdvancedMetrics-admin-performance'
+      }
     ];
 
-    const results = await Promise.all(metricsQueries);
+    const results = await executeMultipleQueries(queries);
 
     const metrics = {
       avg_response_time_minutes: results[0].rows[0]?.avg_response_time_seconds 

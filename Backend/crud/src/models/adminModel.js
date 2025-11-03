@@ -85,11 +85,11 @@ export const getAllAdmins = async () => {
 // Verificar si un admin requiere completar su perfil
 export const requiresProfileCompletion = async (idadmin) => {
   try {
-    const result = await pool.query(
+    const result = await executeQuery(
       "SELECT requiere_completar_perfil FROM Administrador WHERE idadmin = $1",
-      [idadmin]
+      [idadmin],
+      `requiresProfileCompletion(${idadmin})`
     );
-    
     
     if (result.rows.length === 0) {
       return false;
@@ -99,6 +99,7 @@ export const requiresProfileCompletion = async (idadmin) => {
     return requiresCompletion;
   } catch (error) {
     // Si la columna no existe, asumir que no requiere completar perfil
+    console.warn('⚠️ Error verificando completitud del perfil:', error.message);
     return false;
   }
 };
@@ -139,20 +140,20 @@ export const completeAdminProfile = async (idadmin, profileData) => {
     query += ` WHERE idadmin = $1 RETURNING *`;
   }
 
-  const result = await pool.query(query, values);
+  const result = await executeQuery(query, values, `completeAdminProfile(${idadmin})`);
   return result.rows[0];
 };
 
 // Obtener por ID
 export const getAdminById = async (id) => {
-  const result = await pool.query("SELECT * FROM Administrador WHERE idadmin = $1", [id]);
+  const result = await executeQuery("SELECT * FROM Administrador WHERE idadmin = $1", [id], `getAdminById(${id})`);
   return result.rows[0];
 };
 
 // Obtener admin por usuario (para autenticación)
 export const getAdminByUsuario = async (usuario) => {
   try {
-    const result = await pool.query("SELECT * FROM Administrador WHERE usuario = $1", [usuario]);
+    const result = await executeQuery("SELECT * FROM Administrador WHERE usuario = $1", [usuario], `getAdminByUsuario(${usuario})`);
     return result.rows.length > 0 ? result.rows[0] : null;
   } catch (error) {
     console.error("Error en consulta getAdminByUsuario:", error);
@@ -200,7 +201,7 @@ export const updateAdmin = async (id, admin) => {
   values.push(id);
   
   const query = `UPDATE Administrador SET ${fields.join(', ')} WHERE idadmin=$${paramIndex} RETURNING *`;
-  const result = await pool.query(query, values);
+  const result = await executeQuery(query, values, `updateAdmin(${id})`);
 
   if (result.rows.length === 0) {
     return null;
@@ -211,15 +212,16 @@ export const updateAdmin = async (id, admin) => {
 
 // Eliminar
 export const deleteAdmin = async (id) => {
-  const result = await pool.query("DELETE FROM Administrador WHERE idadmin=$1 RETURNING *", [id]);
+  const result = await executeQuery("DELETE FROM Administrador WHERE idadmin=$1 RETURNING *", [id], `deleteAdmin(${id})`);
   return result.rows[0];
 };
 
 // Actualizar solo la contraseña del admin
 export const updateAdminPassword = async (id, hashedPassword) => {
-  const result = await pool.query(
+  const result = await executeQuery(
     "UPDATE Administrador SET contrasena=$1 WHERE idadmin=$2 RETURNING *",
-    [hashedPassword, id]
+    [hashedPassword, id],
+    `updateAdminPassword(${id})`
   );
   return result.rows[0];
 };

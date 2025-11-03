@@ -1,13 +1,14 @@
 // Controladores REST para el sistema de chat
 import pool from '../database.js';
+import { executeQuery, executeMultipleQueries } from '../utils/dbUtils.js';
 
 // Obtener conversaciones activas (para admins)
 export const getActiveConversations = async (req, res) => {
   try {
-    const result = await pool.query(`
+    const result = await executeQuery(`
       SELECT * FROM chat_active_conversations_view
       ORDER BY priority DESC, updated_at DESC
-    `);
+    `, [], 'getActiveConversations');
     
     res.json(result.rows);
   } catch (error) {
@@ -21,7 +22,7 @@ export const getConversationMessages = async (req, res) => {
   try {
     const { conversationId } = req.params;
     
-    const result = await pool.query(`
+    const result = await executeQuery(`
       SELECT 
         cm.*,
         CASE 
@@ -34,7 +35,7 @@ export const getConversationMessages = async (req, res) => {
       LEFT JOIN administrador a ON cm.sender_type = 'admin' AND cm.sender_id = a.idadmin
       WHERE cm.conversation_id = $1
       ORDER BY cm.created_at ASC
-    `, [conversationId]);
+    `, [conversationId], `getConversationMessages(${conversationId})`);
     
     res.json(result.rows);
   } catch (error) {
@@ -46,12 +47,12 @@ export const getConversationMessages = async (req, res) => {
 // Obtener respuestas automáticas
 export const getAutomatedResponses = async (req, res) => {
   try {
-    const result = await pool.query(`
+    const result = await executeQuery(`
       SELECT id, category, question, response, menu_order
       FROM chat_automated_responses 
       WHERE is_active = true AND show_in_menu = true
       ORDER BY menu_order ASC
-    `);
+    `, [], 'getAutomatedResponses');
     
     res.json(result.rows);
   } catch (error) {
@@ -63,7 +64,7 @@ export const getAutomatedResponses = async (req, res) => {
 // Obtener estadísticas del chat (para admins)
 export const getChatStatistics = async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM chat_statistics_view');
+    const result = await executeQuery('SELECT * FROM chat_statistics_view', [], 'getChatStatistics');
     
     res.json(result.rows[0] || {
       conversations_waiting: 0,

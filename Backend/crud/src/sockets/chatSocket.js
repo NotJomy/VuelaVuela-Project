@@ -1,6 +1,7 @@
 // Socket.io handlers para el sistema de chat
 import jwt from 'jsonwebtoken';
 import pool from '../database.js';
+import { executeQuery, executeMultipleQueries } from '../utils/dbUtils.js';
 import { v4 as uuidv4 } from 'uuid';
 
 // Almacenar usuarios conectados en memoria (en producción usar Redis)
