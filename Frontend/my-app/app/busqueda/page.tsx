@@ -28,7 +28,13 @@ import Snackbar from "@mui/material/Snackbar";
 import Collapse from "@mui/material/Collapse";
 import { AuthModal, CartAnimation } from "../../src/components";
 import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
 import { getCalculatedArrivalTime, getLocalArrivalString, getTimezoneForCity } from "../../src/services/timezoneService";
+
+// Configurar plugins de dayjs
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 // Las funciones de cálculo de hora local ahora se importan desde timezoneService
 
@@ -51,9 +57,9 @@ const cities = [...CIUDADES_COLOMBIANAS, ...CIUDADES_EXTRANJERAS];
 
 const passengers = ["1", "2", "3", "4", "5"];
 
-// Constantes para el slider de precios
-const MIN_PRICE = 100000;
-const MAX_PRICE = 5000000;
+// Constantes para el slider de precios - Rango más amplio para incluir todos los vuelos
+const MIN_PRICE = 50000;    // Reducido de 100,000 a 50,000 COP
+const MAX_PRICE = 10000000; // Aumentado de 5,000,000 a 10,000,000 COP
 const MIN_DISTANCE = 100000;
 
 // Styled components
@@ -364,11 +370,20 @@ function BusquedaContent() {
 
       // Debug: Mostrar estructura de vuelos para verificar campos de precio
       console.log('🔍 DEBUG: Primer vuelo outbound structure:', filteredOutbound[0]);
+      console.log('🔍 DEBUG: Total vuelos recibidos del backend:', {
+        outbound: filteredOutbound.length,
+        return: filteredReturn.length
+      });
       
-      // Aplicar filtro de precio si está seleccionado
-      if (params.priceRange && params.priceRange.length === 2) {
+      // Solo aplicar filtro de precio si el usuario ha modificado el rango
+      // No aplicar filtro si es el rango por defecto completo
+      const isDefaultPriceRange = params.priceRange && 
+        params.priceRange[0] === MIN_PRICE && 
+        params.priceRange[1] === MAX_PRICE;
+      
+      if (params.priceRange && params.priceRange.length === 2 && !isDefaultPriceRange) {
         const [minPrice, maxPrice] = params.priceRange;
-        console.log('💰 DEBUG: Price range filter:', { minPrice, maxPrice });
+        console.log('💰 DEBUG: Aplicando filtro de precio personalizado:', { minPrice, maxPrice });
         
         const filterByPrice = (flights: any[]) => {
           return flights.filter(flight => {
@@ -394,6 +409,8 @@ function BusquedaContent() {
           filteredReturn = filterByPrice(filteredReturn);
           console.log('🔍 DEBUG: Return flights before/after price filter:', beforeReturnFilter, '→', filteredReturn.length);
         }
+      } else {
+        console.log('💰 DEBUG: Saltando filtro de precio (rango por defecto o no especificado)');
       }
 
       // Mensajes de error específicos por tipo de vuelo
@@ -724,69 +741,144 @@ function BusquedaContent() {
 
   // Función auxiliar para obtener la hora de llegada local garantizada
   const getArrivalTimeLocal = (flight: any) => {
-    // Obtener los datos del vuelo de manera consistente
-    const origen = flight.origen;
-    const destino = flight.destino;
-    const fechaSalida = flight.departureDate || flight.fechasalida;
-    const horaSalida = flight.departureTime || flight.horasalida;
-    let duracion = 0;
-    const durationValue = flight.duration || flight.duracion;
+    // Debug: Mostrar TODOS los campos del vuelo para identificar los nombres correctos
+    console.log('🔍 DEBUG: ESTRUCTURA COMPLETA DEL VUELO:', flight);
+    console.log('🔍 DEBUG: Campos disponibles:', Object.keys(flight));
     
-    if (typeof durationValue === 'string') {
-      // Si es una cadena, intentar parsearlo como número
-      const parsed = parseInt(durationValue);
-      duracion = isNaN(parsed) ? 0 : parsed;
-    } else if (typeof durationValue === 'number') {
-      duracion = durationValue;
-    }
+    // Obtener los datos del vuelo de manera consistente - intentar múltiples campos posibles
+    // Priorizar campos en inglés que están en la interfaz Flight, luego español de la BD
+    const origen = flight.origin || flight.origen || flight.departureCity || flight.ciudadOrigen;
+    const destino = flight.destination || flight.destino || flight.arrivalCity || flight.ciudadDestino;
+    const fechaLlegada = flight.arrivalDate || flight.fechallegada || flight.fechaLlegada;
+    const horaLlegada = flight.arrivalTime || flight.horallegada || flight.horaLlegada;
     
-    // Validar que la duración sea razonable (entre 30 minutos y 24 horas)
-    if (duracion < 30 || duracion > 1440) {
-      console.warn('⚠️ Duración inválida, usando duración estimada:', duracion);
-      // Para vuelos internacionales, estimar duración basada en ciudades
-      const esInternacional = !CIUDADES_COLOMBIANAS.includes(origen) || !CIUDADES_COLOMBIANAS.includes(destino);
-      duracion = esInternacional ? 600 : 120; // 10 horas para internacionales, 2 horas para nacionales
+    console.log('🔍 DEBUG: Valores extraídos DETALLADO:', { 
+      origen, 
+      destino, 
+      fechaLlegada, 
+      horaLlegada,
+      'flight.arrivalTime': flight.arrivalTime,
+      'flight.horallegada': flight.horallegada, 
+      'flight.horaLlegada': flight.horaLlegada,
+      'flight.arrivalDate': flight.arrivalDate,
+      'flight.fechallegada': flight.fechallegada,
+      'flight.fechaLlegada': flight.fechaLlegada
+    });
+    
+    // Validar que tengamos los campos críticos
+    if (!origen || !destino || !fechaLlegada || !horaLlegada) {
+      console.error('❌ ERROR: Faltan campos críticos para conversión de zona horaria:', {
+        origen: origen || 'FALTA',
+        destino: destino || 'FALTA',
+        fechaLlegada: fechaLlegada || 'FALTA',
+        horaLlegada: horaLlegada || 'FALTA'
+      });
+      // Usar hora de fallback directamente si no tenemos los datos necesarios
+      const fallbackTime = flight.arrivalTime || flight.horallegada || 'N/A';
+      console.warn('⚠️ Usando hora de fallback por datos faltantes:', fallbackTime);
+      return fallbackTime;
     }
 
-    console.log('🕐 Calculando hora local:', { origen, destino, fechaSalida, horaSalida, duracion });
-    
-    const calculatedTime = getCalculatedArrivalTime(
-      origen, destino, fechaSalida, horaSalida, duracion
+    // Nueva función: convertir hora de llegada de zona origen a zona destino
+    const convertedTime = convertOriginTimeToDestination(
+      origen, destino, fechaLlegada, horaLlegada
     );
     
-    console.log('🕐 Resultado del cálculo inicial:', calculatedTime);
+    console.log('🕐 Hora convertida:', convertedTime);
     
-    // Si el cálculo fue exitoso, usar ese resultado
-    if (calculatedTime && !calculatedTime.includes('Error') && !calculatedTime.includes('Datos') && !calculatedTime.includes('insuficientes')) {
-      console.log('✅ Usando hora calculada exitosamente:', calculatedTime);
-      return calculatedTime;
+    if (convertedTime && !convertedTime.includes('Error')) {
+      console.log('✅ Usando hora convertida exitosamente:', convertedTime);
+      return convertedTime;
     }
     
-    // Si falló el cálculo, usar la función getLocalArrivalString para obtener más información
-    console.log('⚠️ Cálculo primario falló, intentando método alternativo...');
-    
-    const localArrivalString = getLocalArrivalString(
-      origen, destino, fechaSalida, horaSalida, duracion
-    );
-    
-    console.log('🕐 Resultado de getLocalArrivalString:', localArrivalString);
-    
-    // Si getLocalArrivalString funciona, extraer solo la hora
-    if (localArrivalString && !localArrivalString.includes('Error') && localArrivalString.length > 0) {
-      const timeMatch = localArrivalString.match(/(\d{2}:\d{2})/);
-      if (timeMatch) {
-        console.log('✅ Hora extraída de getLocalArrivalString:', timeMatch[1]);
-        return timeMatch[1];
-      }
-    }
-    
-    // Como último recurso, usar la hora de la base de datos sin advertencia (pero con log)
+    // Como último recurso, usar la hora de la base de datos (hora colombiana)
     const fallbackTime = flight.arrivalTime || flight.horallegada || 'N/A';
-    console.warn('⚠️ Usando hora de fallback de la base de datos:', fallbackTime);
-    console.warn('📊 Datos completos del vuelo para debugging:', flight);
+    console.warn('⚠️ Usando hora de fallback (Colombia):', fallbackTime);
     
-    // Remover el ícono de advertencia para mejor UX
     return fallbackTime;
+  };
+
+  // Nueva función para convertir hora de zona origen a zona destino
+  const convertOriginTimeToDestination = (
+    origen: string,
+    destino: string,
+    fechaLlegada: string,
+    horaLlegada: string
+  ): string => {
+    try {
+      console.log('🕐 === INICIO CONVERSIÓN ORIGEN → DESTINO ===');
+      console.log('📥 ENTRADA:', { origen, destino, fechaLlegada, horaLlegada });
+      console.log('📥 TIPOS:', { 
+        origenType: typeof origen,
+        destinoType: typeof destino, 
+        fechaType: typeof fechaLlegada, 
+        horaType: typeof horaLlegada 
+      });
+      
+      // Obtener zona horaria del origen
+      const originTz = getTimezoneForCity(origen);
+      if (!originTz) {
+        console.error('❌ No se encontró zona horaria para origen:', origen);
+        return 'Error zona horaria origen';
+      }
+      console.log('🌍 Zona horaria origen:', originTz);
+      
+      // Obtener zona horaria del destino
+      const destTz = getTimezoneForCity(destino);
+      if (!destTz) {
+        console.error('❌ No se encontró zona horaria para destino:', destino);
+        return 'Error zona horaria destino';
+      }
+      console.log('🌍 Zona horaria destino:', destTz);
+      
+      // Limpiar la hora de llegada (remover segundos si existen)
+      const horaLlegadaLimpia = horaLlegada.split(':').slice(0, 2).join(':');
+      console.log('🧹 Hora limpiada:', { original: horaLlegada, limpia: horaLlegadaLimpia });
+      
+      // Extraer solo la fecha del string ISO (puede venir como '2025-11-03T05:00:00.000Z')
+      let fechaLimpia;
+      if (fechaLlegada.includes('T')) {
+        // Es un ISO string, extraer solo la parte de fecha
+        fechaLimpia = fechaLlegada.split('T')[0];
+      } else {
+        // Ya es una fecha simple YYYY-MM-DD
+        fechaLimpia = fechaLlegada;
+      }
+      console.log('📅 Fecha limpiada:', { original: fechaLlegada, limpia: fechaLimpia });
+      
+      // Crear objeto de fecha/hora interpretado como hora del origen
+      const fechaHoraString = `${fechaLimpia} ${horaLlegadaLimpia}`;
+      console.log('🔗 String fecha+hora:', fechaHoraString);
+      
+      const llegadaOrigen = dayjs.tz(
+        fechaHoraString, 
+        "YYYY-MM-DD HH:mm", 
+        originTz
+      );
+      
+      if (!llegadaOrigen.isValid()) {
+        console.error('❌ Fecha/hora de llegada inválida:', fechaHoraString);
+        return 'Fecha inválida';
+      }
+      
+      console.log('✅ Llegada en hora del origen:', llegadaOrigen.format('YYYY-MM-DD HH:mm Z'));
+      console.log('🔍 UTC equivalente:', llegadaOrigen.utc().format('YYYY-MM-DD HH:mm Z'));
+      
+      // Convertir a la zona horaria del destino
+      const llegadaDestino = llegadaOrigen.tz(destTz);
+      console.log('✅ Llegada en zona destino:', llegadaDestino.format('YYYY-MM-DD HH:mm Z'));
+      
+      // Retornar solo la hora en formato HH:mm
+      const resultado = llegadaDestino.format("HH:mm");
+      console.log('✅ === RESULTADO FINAL ===:', resultado);
+      console.log('🕐 === FIN CONVERSIÓN ORIGEN → DESTINO ===');
+      
+      return resultado;
+      
+    } catch (error) {
+      console.error('❌ Error convirtiendo hora origen a destino:', error);
+      return 'Error conversión';
+    }
   };
 
   return (
