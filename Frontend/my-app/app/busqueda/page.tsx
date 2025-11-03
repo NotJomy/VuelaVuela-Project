@@ -1131,7 +1131,7 @@ function BusquedaContent() {
                         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                           <Chip 
                             icon={<Icon name="FlightTakeoff" />}
-                            label={`${outboundFlight.flightNumber || outboundFlight.codigovuelo} - ${(outboundFlight.clase || outboundFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}`}
+                            label={`${outboundFlight.flightNumber || outboundFlight.codigovuelo}`}
                             variant="outlined"
                             size="small"
                           />
@@ -1280,7 +1280,7 @@ function BusquedaContent() {
                                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                                   <Chip 
                                     icon={<Icon name="FlightLand" />}
-                                    label={`${returnFlight.flightNumber || returnFlight.codigovuelo} - ${(returnFlight.clase || returnFlight.flightClass || 'estandar') === 'estandar' ? 'Estándar' : 'Business'}`}
+                                    label={`${returnFlight.flightNumber || returnFlight.codigovuelo}`}
                                     size="small"
                                     variant="outlined"
                                   />

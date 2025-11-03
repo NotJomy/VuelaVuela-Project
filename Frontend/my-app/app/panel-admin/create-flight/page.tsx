@@ -421,10 +421,10 @@ export default function CreateFlightPage() {
     setLoading(true);
 
     try {
-      // Validar duración mínima
+      // Validar duración mínima - debe tener al menos 1 minuto total
       const duracionTotal = getDuracionTotalMinutos();
       if (duracionTotal <= 0) {
-        throw new Error('La duración del vuelo debe ser mayor a 0 minutos');
+        throw new Error('La duración del vuelo debe ser mayor a 0 minutos. Puede usar 0h 30m, por ejemplo.');
       }
 
       // Calcular fechas y horas UTC
@@ -794,7 +794,7 @@ export default function CreateFlightPage() {
                     fullWidth
                     label="Duración - Horas"
                     type="number"
-                    value={formData.duracionHoras || ""}
+                    value={formData.duracionHoras !== undefined ? formData.duracionHoras : ""}
                     onChange={handleInputChange('duracionHoras')}
                     inputProps={{ 
                       min: 0, 
@@ -825,7 +825,7 @@ export default function CreateFlightPage() {
                     fullWidth
                     label="Duración - Minutos"
                     type="number"
-                    value={formData.duracionMinutos || ""}
+                    value={formData.duracionMinutos !== undefined ? formData.duracionMinutos : ""}
                     onChange={handleInputChange('duracionMinutos')}
                     inputProps={{ 
                       min: 0, 

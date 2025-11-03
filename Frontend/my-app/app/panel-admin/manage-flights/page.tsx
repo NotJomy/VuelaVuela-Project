@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../../src/contexts/AuthContext";
 import { apiService } from "../../../src/services/api";
+import { getTimezoneForCity } from "../../../src/services/timezoneService";
 import {
   TextField,
   InputAdornment,
@@ -11,6 +12,15 @@ import {
 } from "@mui/material";
 import { Icon } from "../../../src/components";
 import { TailwindStyles, cn } from "../../../src/styles/tailwind-components";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+import advancedFormat from "dayjs/plugin/advancedFormat";
+
+// Extensiones de Day.js para manejo de zonas horarias
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.extend(advancedFormat);
 
 // Interface para vuelos de gestión (estructura real de la BD)
 interface AdminFlight {
@@ -26,6 +36,8 @@ interface AdminFlight {
   costo: number;
   tipo: string;
   estado: string;
+  asientostotales?: number;
+  asientosdisponibles?: number;
 }
 
 export default function ManageFlightsPage() {
@@ -41,6 +53,124 @@ export default function ManageFlightsPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  // Funciones auxiliares para convertir horarios UTC a locales
+  const getDepartureTimeLocal = (flight: AdminFlight): string => {
+    try {
+      const originTz = getTimezoneForCity(flight.origen);
+      if (!originTz) return flight.horasalida;
+
+      // Los datos en la BD están en UTC, convertir a hora local del origen
+      const utcDateTime = dayjs.utc(`${flight.fechasalida} ${flight.horasalida}`);
+      const localDateTime = utcDateTime.tz(originTz);
+      
+      return localDateTime.format("HH:mm");
+    } catch (error) {
+      console.error("Error convirtiendo hora de salida:", error);
+      return flight.horasalida;
+    }
+  };
+
+  const getArrivalTimeLocal = (flight: AdminFlight): string => {
+    try {
+      const destTz = getTimezoneForCity(flight.destino);
+      if (!destTz) return flight.horallegada;
+
+      // Los datos en la BD están en UTC, convertir a hora local del destino
+      const utcDateTime = dayjs.utc(`${flight.fechallegada} ${flight.horallegada}`);
+      const localDateTime = utcDateTime.tz(destTz);
+      
+      return localDateTime.format("HH:mm");
+    } catch (error) {
+      console.error("Error convirtiendo hora de llegada:", error);
+      return flight.horallegada;
+    }
+  };
+
+  const getDepartureDateLocal = (flight: AdminFlight): string => {
+    try {
+      if (!flight.fechasalida) return "Invalid Date";
+      
+      // Formatear la fecha que ya está en la BD
+      const date = dayjs(flight.fechasalida);
+      if (!date.isValid()) return flight.fechasalida;
+      
+      return date.format("DD/MM/YYYY");
+    } catch (error) {
+      console.error("Error formateando fecha de salida:", error);
+      return flight.fechasalida || "Invalid Date";
+    }
+  };
+
+  const getArrivalDateLocal = (flight: AdminFlight): string => {
+    try {
+      if (!flight.fechallegada) return "Invalid Date";
+      
+      // Formatear la fecha que ya está en la BD
+      const date = dayjs(flight.fechallegada);
+      if (!date.isValid()) return flight.fechallegada;
+      
+      return date.format("DD/MM/YYYY");
+    } catch (error) {
+      console.error("Error formateando fecha de llegada:", error);
+      return flight.fechallegada || "Invalid Date";
+    }
+  };
+
+  const getTimezoneInfo = (city: string): string => {
+    try {
+      const tz = getTimezoneForCity(city);
+      if (!tz) return "";
+      
+      const now = dayjs().tz(tz);
+      const offset = now.format("Z");
+      return `UTC${offset}`;
+    } catch (error) {
+      return "";
+    }
+  };
+
+  const formatDuration = (durationMinutes: string | number): string => {
+    const minutes = typeof durationMinutes === 'string' ? parseInt(durationMinutes) : durationMinutes;
+    if (isNaN(minutes)) return durationMinutes.toString();
+    
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    
+    if (hours === 0) return `${mins}m`;
+    if (mins === 0) return `${hours}h`;
+    return `${hours}h ${mins}m`;
+  };
+
+  // Funciones para formatear fechas bonitas en el panel de detalles
+  const formatDateForDetails = (dateString: string): string => {
+    try {
+      if (!dateString) return "Fecha no disponible";
+      
+      const date = dayjs(dateString);
+      if (!date.isValid()) return dateString;
+      
+      return date.format("DD/MM/YYYY");
+    } catch (error) {
+      return dateString || "Fecha no disponible";
+    }
+  };
+
+  const formatTimeForDetails = (timeString: string): string => {
+    try {
+      if (!timeString) return "Hora no disponible";
+      
+      // Si ya es un formato HH:mm, devolverlo
+      if (timeString.includes(':')) {
+        const timeParts = timeString.split(':');
+        return `${timeParts[0]}:${timeParts[1]}`;
+      }
+      
+      return timeString;
+    } catch (error) {
+      return timeString || "Hora no disponible";
+    }
+  };
 
   // Función para formatear precio con separadores de miles
   const formatPrice = (value: string | number) => {
@@ -136,20 +266,29 @@ export default function ManageFlightsPage() {
       }
       
       // Asumir que los datos vienen directamente con la estructura de la BD
-      const mappedFlights: AdminFlight[] = flightsData.map((flight: any) => ({
-        id: flight.idvuelo || flight.id || '',
-        codigovuelo: flight.codigovuelo || flight.flightNumber || '',
-        origen: flight.origen || flight.origin || '',
-        destino: flight.destino || flight.destination || '',
-        fechasalida: flight.fechasalida || flight.departureDate || '',
-        horasalida: flight.horasalida || flight.departureTime || '',
-        fechallegada: flight.fechallegada || flight.arrivalDate || '',
-        horallegada: flight.horallegada || flight.arrivalTime || '',
-        duracion: flight.duracion || flight.duration || '',
-        costo: flight.costo || flight.price || 0,
-        tipo: flight.tipo || (flight.class === 'business' ? 'internacional' : 'nacional') || 'nacional',
-        estado: flight.estado || 'disponible'
-      }));
+      const mappedFlights: AdminFlight[] = flightsData.map((flight: any) => {
+        // Calcular asientos por defecto basado en el tipo de vuelo
+        const defaultTotalSeats = flight.tipo === 'internacional' || flight.class === 'business' ? 180 : 120;
+        const totalSeats = flight.asientostotales || flight.totalSeats || flight.asientos_totales || defaultTotalSeats;
+        const availableSeats = flight.asientosdisponibles || flight.availableSeats || flight.asientos_disponibles || totalSeats;
+        
+        return {
+          id: flight.idvuelo || flight.id || '',
+          codigovuelo: flight.codigovuelo || flight.flightNumber || '',
+          origen: flight.origen || flight.origin || '',
+          destino: flight.destino || flight.destination || '',
+          fechasalida: flight.fechasalida || flight.departureDate || '',
+          horasalida: flight.horasalida || flight.departureTime || '',
+          fechallegada: flight.fechallegada || flight.arrivalDate || '',
+          horallegada: flight.horallegada || flight.arrivalTime || '',
+          duracion: flight.duracion || flight.duration || '',
+          costo: flight.costo || flight.price || 0,
+          tipo: flight.tipo || (flight.class === 'business' ? 'internacional' : 'nacional') || 'nacional',
+          estado: flight.estado || 'disponible',
+          asientostotales: totalSeats,
+          asientosdisponibles: availableSeats
+        };
+      });
       
       setFlights(mappedFlights);
     } catch (error) {
@@ -385,11 +524,11 @@ export default function ManageFlightsPage() {
                 <Icon name="ArrowBack" sx={{ color: "#059669" }} />
               </button>
               <div className="flex-1">
-                <h1 className={TailwindStyles.mainTitle}>
-                  Administrar Vuelos
+                <h1 className={cn(TailwindStyles.mainTitle, "text-2xl md:text-4xl")}>
+                  Administrar Vuelos 
                 </h1>
-                <p className={TailwindStyles.subtitle}>
-                  Gestión completa de vuelos - Panel administrativo
+                <p className={cn(TailwindStyles.subtitle, "text-sm md:text-base")}>
+                  Gestión completa de vuelos con horarios locales - Panel administrativo
                 </p>
               </div>
             </div>
@@ -429,7 +568,7 @@ export default function ManageFlightsPage() {
                 />
 
                 {/* Lista de Vuelos */}
-                <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+                <div className="space-y-3 max-h-[600px] overflow-y-auto pr-2">
                   {loading ? (
                     <div className="text-center py-8">
                       <div className={cn(TailwindStyles.loadingSpinner, "h-8 w-8 mx-auto")}></div>
@@ -453,25 +592,51 @@ export default function ManageFlightsPage() {
                             : "border-gray-200 bg-white hover:border-green-300 hover:shadow-sm"
                         )}
                       >
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="font-bold text-green-700 text-lg">
+                        {/* Header del vuelo */}
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="font-bold text-green-700 text-base sm:text-lg">
                             {flight.codigovuelo}
                           </span>
                           <span className={cn("px-2 py-1 text-xs rounded-full border", getStatusColor(flight.estado || ""))}>
                             {getStatusText(flight.estado || "")}
                           </span>
                         </div>
-                        <div className="text-sm text-gray-600 space-y-1">
-                          <div className="flex items-center gap-1">
-                            <Icon name="FlightTakeoff" sx={{ fontSize: 16, color: "#64748b" }} />
-                            <span>{flight.origen}</span>
-                            <Icon name="ArrowRight" sx={{ fontSize: 14, color: "#cbd5e1", mx: 0.5 }} />
-                            <Icon name="FlightLand" sx={{ fontSize: 16, color: "#64748b" }} />
-                            <span>{flight.destino}</span>
+
+                        {/* Información de la ruta */}
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-1 mb-2">
+                            <Icon name="FlightTakeoff" sx={{ fontSize: 16, color: "#10b981" }} />
+                            <span className="font-medium">{flight.origen}</span>
+                            <Icon name="ArrowRight" sx={{ fontSize: 14, color: "#cbd5e1", mx: 1 }} />
+                            <Icon name="FlightLand" sx={{ fontSize: 16, color: "#f59e0b" }} />
+                            <span className="font-medium">{flight.destino}</span>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Icon name="Badge" sx={{ fontSize: 16, color: "#64748b" }} />
-                            <span className="font-semibold">${formatPrice(flight.costo || 0)}</span>
+
+                          {/* Fechas compactas */}
+                          <div className="bg-gray-50 p-2 rounded-lg">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              <div className="flex items-center gap-1">
+                                <Icon name="CalendarToday" sx={{ fontSize: 12, color: "#10b981" }} />
+                                <span className="text-gray-600">Salida:</span>
+                                <span className="font-semibold">{getDepartureDateLocal(flight)}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Icon name="CalendarToday" sx={{ fontSize: 12, color: "#f59e0b" }} />
+                                <span className="text-gray-600">Llegada:</span>
+                                <span className="font-semibold">{getArrivalDateLocal(flight)}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Precio */}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-1">
+                              <Icon name="AttachMoney" sx={{ fontSize: 16, color: "#059669" }} />
+                              <span className="font-bold text-green-700">${formatPrice(flight.costo || 0)}</span>
+                            </div>
+                            <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                              {formatDuration(flight.duracion)}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -514,7 +679,9 @@ export default function ManageFlightsPage() {
                             label={getStatusText(selectedFlight.estado || "")}
                             size="small"
                             sx={{ 
-                              backgroundColor: getStatusColor(selectedFlight.estado || "").replace('border-', '').replace('text-', ''),
+                              backgroundColor: selectedFlight.estado === "disponible" ? "#10b981" : 
+                                             selectedFlight.estado === "cancelado" ? "#ef4444" :
+                                             selectedFlight.estado === "realizado" ? "#3b82f6" : "#6b7280",
                               color: "#fff"
                             }}
                           />
@@ -551,22 +718,22 @@ export default function ManageFlightsPage() {
                           <p className="text-xs text-gray-500 mb-1">Salida</p>
                           <div className="flex items-center gap-1">
                             <Icon name="CalendarToday" sx={{ fontSize: 14, color: "#64748b" }} />
-                            <span className="text-sm">{selectedFlight.fechasalida}</span>
+                            <span className="text-sm font-semibold">{formatDateForDetails(selectedFlight.fechasalida)}</span>
                           </div>
                           <div className="flex items-center gap-1 mt-1">
                             <Icon name="Clock" sx={{ fontSize: 14, color: "#64748b" }} />
-                              <span className="text-sm">{selectedFlight.horasalida}</span>
+                              <span className="text-sm">{formatTimeForDetails(selectedFlight.horasalida)}</span>
                           </div>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Llegada</p>
                           <div className="flex items-center gap-1">
                             <Icon name="CalendarToday" sx={{ fontSize: 14, color: "#64748b" }} />
-                            <span className="text-sm">{selectedFlight.fechallegada}</span>
+                            <span className="text-sm font-semibold">{formatDateForDetails(selectedFlight.fechallegada)}</span>
                           </div>
                           <div className="flex items-center gap-1 mt-1">
                             <Icon name="Clock" sx={{ fontSize: 14, color: "#64748b" }} />
-                              <span className="text-sm">{selectedFlight.horallegada}</span>
+                              <span className="text-sm">{formatTimeForDetails(selectedFlight.horallegada)}</span>
                           </div>
                         </div>
                       </div>
@@ -574,14 +741,14 @@ export default function ManageFlightsPage() {
                         <div className="flex items-center gap-2">
                           <Icon name="Clock" sx={{ fontSize: 16, color: "#64748b" }} />
                           <span className="text-sm text-gray-600">Duración:</span>
-                          <span className="font-semibold">{selectedFlight.duracion} min</span>
+                          <span className="font-semibold">{formatDuration(selectedFlight.duracion)}</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Precio y Capacidad */}
+                    {/* Precio */}
                     <div className="bg-white p-4 rounded-xl border border-gray-200">
-                      <h5 className="font-semibold text-gray-700 mb-3">Precio y Capacidad</h5>
+                      <h5 className="font-semibold text-gray-700 mb-3">Precio</h5>
                       
                       {editingPrice ? (
                         <div className="space-y-3">
@@ -651,7 +818,7 @@ export default function ManageFlightsPage() {
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <Icon name="Badge" sx={{ fontSize: 20, color: "#059669" }} />
+                              <Icon name="AttachMoney" sx={{ fontSize: 20, color: "#059669" }} />
                               <span className="text-sm text-gray-600">Precio:</span>
                             </div>
                             <span className="text-2xl font-bold text-green-700">
