@@ -162,7 +162,7 @@ export default function CreateFlightPage() {
     return `${prefix}${timestamp}`;
   };
 
-  const handleGenerateCode = async () => {
+  const handleGenerateCode = async (showNotification: boolean = true) => {
     try {
       const uniqueCode = await generateUniqueFlightCode();
       setFormData(prev => ({
@@ -170,15 +170,20 @@ export default function CreateFlightPage() {
         codigoVuelo: uniqueCode
       }));
       
-      setShowSuccess(true);
-      setErrorMessage(`Código generado: ${uniqueCode}`);
+      if (showNotification) {
+        setShowSuccess(true);
+        setErrorMessage(`Código generado: ${uniqueCode}`);
+      }
     } catch (error) {
-      setShowError(true);
-      setErrorMessage("Error generando código único");
+      console.error('Error generando código único:', error);
+      if (showNotification) {
+        setShowError(true);
+        setErrorMessage("Error generando código único");
+      }
     }
   };
 
-  // Verificar acceso de admin
+  // Verificar acceso de admin y generar código inicial
   useEffect(() => {
     if (authLoading) return;
     
@@ -192,7 +197,12 @@ export default function CreateFlightPage() {
       router.push("/");
       return;
     }
-  }, [user, isAdmin, authLoading, router]);
+
+    // Generar código inicial al cargar la página
+    if (!formData.codigoVuelo && formData.tipo) {
+      handleGenerateCode(false);
+    }
+  }, [user, isAdmin, authLoading, router, formData.codigoVuelo, formData.tipo]);
 
   // Actualizar capacidad automáticamente cuando cambia el tipo de vuelo
   useEffect(() => {
@@ -202,6 +212,13 @@ export default function CreateFlightPage() {
       asientosTotales: capacity,
       asientosDisponibles: capacity
     }));
+  }, [formData.tipo]);
+
+  // Generar código automáticamente al cambiar el tipo de vuelo
+  useEffect(() => {
+    if (formData.tipo) {
+      handleGenerateCode(false); // false = no mostrar notificación
+    }
   }, [formData.tipo]);
 
   // Nueva función para calcular duración total en minutos
@@ -334,6 +351,12 @@ export default function CreateFlightPage() {
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | any
   ) => {
     const value = event.target.value;
+    
+    // Bloquear edición manual del código de vuelo
+    if (field === 'codigoVuelo') {
+      console.log('⚠️ El código de vuelo se genera automáticamente y no puede editarse manualmente');
+      return;
+    }
     
     if (field === 'tipo') {
       const capacity = value === "nacional" ? 150 : 250;
@@ -578,40 +601,43 @@ export default function CreateFlightPage() {
                     <MenuItem value="internacional">Internacional</MenuItem>
                   </TextField>
 
-                  {/* Código de Vuelo */}
+                  {/* Código de Vuelo - Solo Lectura */}
                   <div className="flex gap-2">
                     <TextField
                       fullWidth
                       label="Código de Vuelo"
-                      value={formData.codigoVuelo}
-                      onChange={handleInputChange('codigoVuelo')}
-                      placeholder="VV1234"
-                      required
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: '12px',
-                          '& fieldset': {
-                            borderRadius: '12px',
-                          },
-                        },
-                      }}
+                      value={formData.codigoVuelo || 'Generando...'}
                       InputProps={{
+                        readOnly: true,
                         startAdornment: (
                           <InputAdornment position="start">
                             <Icon name="Badge" sx={{ color: "#64748b" }} />
                           </InputAdornment>
                         ),
                       }}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: '12px',
+                          '& fieldset': {
+                            borderRadius: '12px',
+                          },
+                          backgroundColor: '#f8f9fa',
+                        },
+                      }}
+                      helperText="Código generado automáticamente según el tipo de vuelo"
                     />
                     <button
                       type="button"
-                      onClick={handleGenerateCode}
+                      onClick={() => handleGenerateCode(true)} // true = mostrar notificación
                       className={cn(
                         "px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl",
-                        "font-medium transition-all duration-200 whitespace-nowrap shadow-lg hover:shadow-xl"
+                        "font-medium transition-all duration-200 whitespace-nowrap shadow-lg hover:shadow-xl",
+                        "flex items-center gap-2"
                       )}
+                      title="Generar nuevo código único"
                     >
-                      Generar
+                      <Icon name="Settings" sx={{ fontSize: 18 }} />
+                      Generar Nuevo
                     </button>
                   </div>
                 </div>
