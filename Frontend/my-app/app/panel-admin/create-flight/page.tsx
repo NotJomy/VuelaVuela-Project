@@ -77,9 +77,124 @@ const CITY_TIMEZONES: Record<string, string> = {
   "Buenos Aires": "America/Argentina/Buenos_Aires",
 };
 
+// Mapeo de duraciones predeterminadas por ruta (en minutos)
+const DURACIONES_RUTAS: Record<string, number> = {
+  // Vuelos Nacionales (Colombia)
+  "Pereira-Bogotá": 60,
+  "Bogotá-Pereira": 60,
+  "Pereira-Medellín": 45,
+  "Medellín-Pereira": 45,
+  "Pereira-Cali": 30,
+  "Cali-Pereira": 30,
+  "Pereira-Cartagena": 90,
+  "Cartagena-Pereira": 90,
+  "Bogotá-Medellín": 75,
+  "Medellín-Bogotá": 75,
+  "Bogotá-Cali": 85,
+  "Cali-Bogotá": 85,
+  "Bogotá-Cartagena": 105,
+  "Cartagena-Bogotá": 105,
+  "Medellín-Cali": 60,
+  "Cali-Medellín": 60,
+  "Medellín-Cartagena": 75,
+  "Cartagena-Medellín": 75,
+  "Cali-Cartagena": 90,
+  "Cartagena-Cali": 90,
+
+  // Vuelos Internacionales - Desde Colombia al extranjero
+  "Pereira-Madrid": 680,
+  "Pereira-Londres": 720,
+  "Pereira-New York": 420,
+  "Pereira-Buenos Aires": 360,
+  "Pereira-Miami": 300,
+  "Bogotá-Madrid": 660,
+  "Bogotá-Londres": 700,
+  "Bogotá-New York": 390,
+  "Bogotá-Buenos Aires": 330,
+  "Bogotá-Miami": 270,
+  "Medellín-Madrid": 670,
+  "Medellín-Londres": 710,
+  "Medellín-New York": 400,
+  "Medellín-Buenos Aires": 340,
+  "Medellín-Miami": 280,
+  "Cali-Madrid": 675,
+  "Cali-Londres": 715,
+  "Cali-New York": 405,
+  "Cali-Buenos Aires": 345,
+  "Cali-Miami": 285,
+  "Cartagena-Madrid": 650,
+  "Cartagena-Londres": 690,
+  "Cartagena-New York": 380,
+  "Cartagena-Buenos Aires": 350,
+  "Cartagena-Miami": 260,
+
+  // Vuelos Internacionales - Del extranjero a Colombia
+  "Madrid-Pereira": 700,
+  "Madrid-Bogotá": 680,
+  "Madrid-Medellín": 690,
+  "Madrid-Cali": 695,
+  "Madrid-Cartagena": 670,
+  "Londres-Pereira": 740,
+  "Londres-Bogotá": 720,
+  "Londres-Medellín": 730,
+  "Londres-Cali": 735,
+  "Londres-Cartagena": 710,
+  "New York-Pereira": 440,
+  "New York-Bogotá": 410,
+  "New York-Medellín": 420,
+  "New York-Cali": 425,
+  "New York-Cartagena": 400,
+  "Buenos Aires-Pereira": 380,
+  "Buenos Aires-Bogotá": 350,
+  "Buenos Aires-Medellín": 360,
+  "Buenos Aires-Cali": 365,
+  "Buenos Aires-Cartagena": 370,
+  "Miami-Pereira": 320,
+  "Miami-Bogotá": 290,
+  "Miami-Medellín": 300,
+  "Miami-Cali": 305,
+  "Miami-Cartagena": 280,
+};
+
 const getTimezoneForCity = (city: string | undefined): string | null => {
   if (!city) return null;
   return CITY_TIMEZONES[city] ?? null;
+};
+
+// Función para obtener la duración predeterminada de una ruta
+const getDuracionPredeterminada = (origen: string, destino: string): number => {
+  if (!origen || !destino) return 0;
+  
+  const rutaKey = `${origen}-${destino}`;
+  return DURACIONES_RUTAS[rutaKey] || 0;
+};
+
+// Función para convertir minutos a horas y minutos
+const minutosAHorasYMinutos = (totalMinutos: number): { horas: number; minutos: number } => {
+  const horas = Math.floor(totalMinutos / 60);
+  const minutos = totalMinutos % 60;
+  return { horas, minutos };
+};
+
+// Función para obtener la hora mínima permitida según el tipo de vuelo
+const getHoraMinimaPermitida = (tipoVuelo: string, fechaSalida?: string): { fechaHora: dayjs.Dayjs; mensaje: string } => {
+  const ahora = dayjs();
+  const horasMinimas = tipoVuelo === 'nacional' ? 1 : 3;
+  const fechaHoraMinimaPermitida = ahora.add(horasMinimas, 'hour');
+  
+  // Si la fecha seleccionada es hoy, usar la hora mínima calculada
+  // Si es una fecha futura, permitir cualquier hora
+  const fechaSeleccionada = fechaSalida ? dayjs(fechaSalida) : null;
+  const esHoy = fechaSeleccionada && fechaSeleccionada.isSame(ahora, 'day');
+  
+  if (esHoy) {
+    const horasTexto = horasMinimas === 1 ? '1 hora' : `${horasMinimas} horas`;
+    const mensaje = `Mínimo ${horasTexto} desde ahora: ${fechaHoraMinimaPermitida.format('HH:mm')}`;
+    return { fechaHora: fechaHoraMinimaPermitida, mensaje };
+  } else {
+    const mensaje = `Vuelos ${tipoVuelo}s requieren mínimo ${horasMinimas === 1 ? '1 hora' : `${horasMinimas} horas`} de anticipación`;
+    return { fechaHora: ahora, mensaje };
+  }
 };
 
 // Calcula la hora local de llegada en la zona horaria del destino
@@ -117,6 +232,7 @@ export default function CreateFlightPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [horaError, setHoraError] = useState(false);
 
   const [formData, setFormData] = useState<FlightForm>({
     tipo: "nacional",
@@ -221,6 +337,21 @@ export default function CreateFlightPage() {
     }
   }, [formData.tipo]);
 
+  // Actualizar duración automáticamente cuando cambien origen y destino
+  useEffect(() => {
+    if (formData.origen && formData.destino) {
+      const duracionMinutos = getDuracionPredeterminada(formData.origen, formData.destino);
+      if (duracionMinutos > 0) {
+        const { horas, minutos } = minutosAHorasYMinutos(duracionMinutos);
+        setFormData(prev => ({
+          ...prev,
+          duracionHoras: horas,
+          duracionMinutos: minutos
+        }));
+      }
+    }
+  }, [formData.origen, formData.destino]);
+
   // Nueva función para calcular duración total en minutos
   const getDuracionTotalMinutos = () => {
     return (formData.duracionHoras * 60) + formData.duracionMinutos;
@@ -258,6 +389,31 @@ export default function CreateFlightPage() {
     } catch (error) {
       console.error('Error calculando llegada UTC:', error);
       return null;
+    }
+  };
+
+  // Función para validar hora y mostrar errores
+  const validarHora = (fecha: string, hora: string, tipo: string) => {
+    if (!fecha || !hora) {
+      setHoraError(false);
+      return true;
+    }
+
+    const fechaHoraSalida = dayjs(`${fecha} ${hora}`, 'YYYY-MM-DD HH:mm');
+    const ahora = dayjs();
+    const horasMinimas = tipo === 'nacional' ? 1 : 3;
+    const fechaHoraMinimaPermitida = ahora.add(horasMinimas, 'hour');
+    
+    if (fechaHoraSalida.isBefore(fechaHoraMinimaPermitida)) {
+      setHoraError(true);
+      setShowError(true);
+      const tipoVuelo = tipo === 'nacional' ? 'nacional' : 'internacional';
+      const horasTexto = horasMinimas === 1 ? '1 hora' : `${horasMinimas} horas`;
+      setErrorMessage(`Los vuelos ${tipoVuelo}s deben programarse con al menos ${horasTexto} de anticipación.`);
+      return false;
+    } else {
+      setHoraError(false);
+      return true;
     }
   };
 
@@ -360,15 +516,26 @@ export default function CreateFlightPage() {
     
     if (field === 'tipo') {
       const capacity = value === "nacional" ? 150 : 250;
-      setFormData(prev => ({
-        ...prev,
-        [field]: value,
-        asientosTotales: capacity,
-        asientosDisponibles: capacity,
-        // Limpiar origen y destino al cambiar tipo
-        origen: "",
-        destino: ""
-      }));
+      setFormData(prev => {
+        const newFormData = {
+          ...prev,
+          [field]: value,
+          asientosTotales: capacity,
+          asientosDisponibles: capacity,
+          // Limpiar origen y destino al cambiar tipo
+          origen: "",
+          destino: ""
+        };
+        
+        // Validar hora mínima con el nuevo tipo de vuelo
+        if (prev.fechaSalida && prev.horaSalida) {
+          validarHora(prev.fechaSalida, prev.horaSalida, value);
+        } else {
+          setHoraError(false);
+        }
+        
+        return newFormData;
+      });
       return;
     }
     
@@ -400,29 +567,6 @@ export default function CreateFlightPage() {
       return;
     }
     
-    if (field === 'duracionHoras' || field === 'duracionMinutos') {
-      const numValue = Math.max(0, Number(value));
-      
-      // Validar rangos apropiados
-      if (field === 'duracionHoras' && numValue > 24) {
-        setShowError(true);
-        setErrorMessage("Las horas de duración no pueden exceder 24");
-        return;
-      }
-      
-      if (field === 'duracionMinutos' && numValue > 59) {
-        setShowError(true);
-        setErrorMessage("Los minutos de duración no pueden exceder 59");
-        return;
-      }
-      
-      setFormData(prev => ({
-        ...prev,
-        [field]: numValue
-      }));
-      return;
-    }
-    
     setFormData(prev => ({
       ...prev,
       [field]: field === 'asientosTotales' || field === 'asientosDisponibles' 
@@ -444,10 +588,58 @@ export default function CreateFlightPage() {
     setLoading(true);
 
     try {
+      // Validar que no haya errores de hora antes de continuar
+      if (horaError) {
+        throw new Error('Por favor corrija los errores en el campo de hora antes de continuar.');
+      }
+
+      // Validar que la ruta tenga una duración predeterminada
+      const duracionPredeterminada = getDuracionPredeterminada(formData.origen, formData.destino);
+      if (duracionPredeterminada === 0) {
+        throw new Error(`La ruta ${formData.origen} → ${formData.destino} no tiene una duración predeterminada configurada.`);
+      }
+
       // Validar duración mínima - debe tener al menos 1 minuto total
       const duracionTotal = getDuracionTotalMinutos();
       if (duracionTotal <= 0) {
-        throw new Error('La duración del vuelo debe ser mayor a 0 minutos. Puede usar 0h 30m, por ejemplo.');
+        throw new Error('La duración del vuelo debe ser mayor a 0 minutos.');
+      }
+
+      // Validar fecha de salida dentro del rango permitido
+      const fechaSalida = dayjs(formData.fechaSalida);
+      const fechaActual = dayjs();
+      const fechaMaxima = fechaActual.add(2, 'year');
+      
+      if (!fechaSalida.isValid()) {
+        throw new Error('Debe seleccionar una fecha de salida válida.');
+      }
+      
+      if (fechaSalida.isBefore(fechaActual, 'day')) {
+        throw new Error('La fecha de salida no puede ser anterior a hoy.');
+      }
+      
+      if (fechaSalida.isAfter(fechaMaxima, 'day')) {
+        throw new Error('La fecha de salida no puede ser superior a 2 años desde la fecha actual.');
+      }
+
+      // Validar hora mínima según el tipo de vuelo
+      if (formData.fechaSalida && formData.horaSalida) {
+        const fechaHoraSalida = dayjs(`${formData.fechaSalida} ${formData.horaSalida}`, 'YYYY-MM-DD HH:mm');
+        const ahora = dayjs();
+        
+        if (!fechaHoraSalida.isValid()) {
+          throw new Error('La fecha y hora de salida no son válidas.');
+        }
+        
+        // Determinar las horas mínimas según el tipo de vuelo
+        const horasMinimas = formData.tipo === 'nacional' ? 1 : 3;
+        const fechaHoraMinimaPermitida = ahora.add(horasMinimas, 'hour');
+        
+        if (fechaHoraSalida.isBefore(fechaHoraMinimaPermitida)) {
+          const tipoVuelo = formData.tipo === 'nacional' ? 'nacional' : 'internacional';
+          const horasTexto = horasMinimas === 1 ? '1 hora' : `${horasMinimas} horas`;
+          throw new Error(`Los vuelos ${tipoVuelo}s deben programarse con al menos ${horasTexto} de anticipación. Hora mínima permitida: ${fechaHoraMinimaPermitida.format('DD/MM/YYYY HH:mm')}`);
+        }
       }
 
       // Calcular fechas y horas UTC
@@ -500,6 +692,11 @@ export default function CreateFlightPage() {
         asientosTotales: 150,
         asientosDisponibles: 150,
       });
+
+      // Generar nuevo código automáticamente
+      setTimeout(() => {
+        handleGenerateCode(false);
+      }, 100);
     } catch (error) {
       console.error("Error:", error);
       setShowError(true);
@@ -709,14 +906,27 @@ export default function CreateFlightPage() {
                         </InputAdornment>
                       ),
                     }}
-                    helperText={formData.origen ? 
-                      formData.tipo === 'internacional' 
-                        ? (CIUDADES_COLOMBIANAS.includes(formData.origen) 
-                          ? `Destinos internacionales desde ${formData.origen} (Colombia → Extranjero)`
-                          : `Destinos internacionales desde ${formData.origen} (Extranjero → Colombia)`)
-                        : `Destinos disponibles desde ${formData.origen}` 
-                      : "Primero seleccione la ciudad de salida"
-                    }
+                    helperText={(() => {
+                      if (!formData.origen) return "Primero seleccione la ciudad de salida";
+                      
+                      if (!formData.destino) {
+                        return formData.tipo === 'internacional' 
+                          ? (CIUDADES_COLOMBIANAS.includes(formData.origen) 
+                            ? `Destinos internacionales desde ${formData.origen} (Colombia → Extranjero)`
+                            : `Destinos internacionales desde ${formData.origen} (Extranjero → Colombia)`)
+                          : `Destinos disponibles desde ${formData.origen}`;
+                      }
+                      
+                      // Mostrar duración cuando hay ruta completa
+                      const duracion = getDuracionPredeterminada(formData.origen, formData.destino);
+                      if (duracion > 0) {
+                        const { horas, minutos } = minutosAHorasYMinutos(duracion);
+                        const duracionTexto = horas > 0 ? `${horas}h ${minutos}min` : `${minutos}min`;
+                        return `Ruta seleccionada: ${formData.origen} → ${formData.destino} (Duración: ${duracionTexto})`;
+                      }
+                      
+                      return `Ruta: ${formData.origen} → ${formData.destino} (Duración no disponible)`;
+                    })()}
                   >
                     {getCiudadesDestinoFiltradas().map((ciudad: string) => (
                       <MenuItem key={ciudad} value={ciudad}>
@@ -726,20 +936,28 @@ export default function CreateFlightPage() {
                   </TextField>
                 </div>
 
-                {/* Solo Fecha de Salida */}
-                <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
+                {/* Fecha y Hora de Salida */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
                     <DatePicker
                       label="Fecha de Salida"
                       value={formData.fechaSalida ? dayjs(formData.fechaSalida) : null}
                       onChange={(newValue: dayjs.Dayjs | null) => {
                         if (newValue) {
-                          setFormData({ ...formData, fechaSalida: newValue.format("YYYY-MM-DD") });
+                          const nuevaFecha = newValue.format("YYYY-MM-DD");
+                          setFormData({ ...formData, fechaSalida: nuevaFecha });
+                          
+                          // Validación en tiempo real cuando cambia la fecha y hay hora
+                          if (formData.horaSalida) {
+                            validarHora(nuevaFecha, formData.horaSalida, formData.tipo);
+                          }
                         } else {
-                          setFormData({ ...formData, fechaSalida: "" });
+                          setFormData({ ...formData, fechaSalida: "", horaSalida: "" });
+                          setHoraError(false);
                         }
                       }}
                       minDate={dayjs()}
+                      maxDate={dayjs().add(2, 'year')}
                       enableAccessibleFieldDOMStructure={false}
                       slots={{
                         textField: DatePickerTextField
@@ -750,6 +968,7 @@ export default function CreateFlightPage() {
                           variant: "outlined" as const,
                           required: true,
                           placeholder: "Seleccione fecha de salida",
+                          helperText: `Fecha entre ${dayjs().format('DD/MM/YYYY')} y ${dayjs().add(2, 'year').format('DD/MM/YYYY')} (máximo 2 años)`,
                           sx: {
                             '& .MuiOutlinedInput-root': {
                               borderRadius: '12px',
@@ -769,19 +988,22 @@ export default function CreateFlightPage() {
                       }}
                     />
                   </LocalizationProvider>
-                </div>
 
-                {/* Hora de Salida y Duración */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
                     <TimePicker
                       label="Hora de Salida (Local)"
                       value={formData.horaSalida ? dayjs(`2000-01-01T${formData.horaSalida}`) : null}
+                      disabled={!formData.fechaSalida}
                       onChange={(newValue: dayjs.Dayjs | null) => {
                         if (newValue) {
-                          setFormData({ ...formData, horaSalida: newValue.format("HH:mm") });
+                          const nuevaHora = newValue.format("HH:mm");
+                          setFormData({ ...formData, horaSalida: nuevaHora });
+                          
+                          // Validación en tiempo real usando la nueva función
+                          validarHora(formData.fechaSalida, nuevaHora, formData.tipo);
                         } else {
                           setFormData({ ...formData, horaSalida: "" });
+                          setHoraError(false);
                         }
                       }}
                       ampm={true}
@@ -795,7 +1017,15 @@ export default function CreateFlightPage() {
                           variant: "outlined" as const,
                           required: true,
                           placeholder: "Seleccione hora de salida",
-                          helperText: `Hora local de ${formData.origen || 'la ciudad de origen'}`,
+                          error: horaError,
+                          helperText: (() => {
+                            if (!formData.fechaSalida) {
+                              return "Primero seleccione una fecha de salida";
+                            }
+                            const ciudadTexto = formData.origen || 'la ciudad de origen';
+                            const { mensaje } = getHoraMinimaPermitida(formData.tipo, formData.fechaSalida);
+                            return `Hora local de ${ciudadTexto} - ${mensaje}`;
+                          })(),
                           sx: {
                             '& .MuiOutlinedInput-root': {
                               borderRadius: '12px',
@@ -815,80 +1045,25 @@ export default function CreateFlightPage() {
                       }}
                     />
                   </LocalizationProvider>
-
-                  <TextField
-                    fullWidth
-                    label="Duración - Horas"
-                    type="number"
-                    value={formData.duracionHoras !== undefined ? formData.duracionHoras : ""}
-                    onChange={handleInputChange('duracionHoras')}
-                    inputProps={{ 
-                      min: 0, 
-                      max: 24,
-                      step: 1
-                    }}
-                    placeholder="0"
-                    required
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
-                        '& fieldset': {
-                          borderRadius: '12px',
-                        },
-                      },
-                    }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="Clock" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                    helperText="Horas de duración del vuelo (0-24)"
-                  />
-
-                  <TextField
-                    fullWidth
-                    label="Duración - Minutos"
-                    type="number"
-                    value={formData.duracionMinutos !== undefined ? formData.duracionMinutos : ""}
-                    onChange={handleInputChange('duracionMinutos')}
-                    inputProps={{ 
-                      min: 0, 
-                      max: 59,
-                      step: 1
-                    }}
-                    placeholder="0"
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: '12px',
-                        '& fieldset': {
-                          borderRadius: '12px',
-                        },
-                      },
-                    }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Icon name="Clock" sx={{ color: "#64748b" }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                    helperText="Minutos adicionales (0-59)"
-                  />
                 </div>
 
-                {/* Información calculada automáticamente */}
+                {/* Duración y Hora de Llegada */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <TextField
                     fullWidth
                     label="Duración Total"
                     value={(() => {
                       const total = getDuracionTotalMinutos();
-                      if (total === 0) return 'No calculada';
+                      if (total === 0) {
+                        if (!formData.origen || !formData.destino) {
+                          return 'Seleccione origen y destino';
+                        }
+                        return 'Ruta no disponible';
+                      }
                       const hours = Math.floor(total / 60);
                       const minutes = total % 60;
-                      return hours > 0 ? `${hours}h ${minutes}min` : `${minutes}min`;
+                      const duracionStr = hours > 0 ? `${hours}h ${minutes}min` : `${minutes}min`;
+                      return `${duracionStr} (${formData.origen} → ${formData.destino})`;
                     })()}
                     InputProps={{
                       readOnly: true,
@@ -907,7 +1082,7 @@ export default function CreateFlightPage() {
                         backgroundColor: '#f8fafc',
                       },
                     }}
-                    helperText="Calculado automáticamente"
+                    helperText="Duración predeterminada según la ruta seleccionada"
                   />
 
                   <TextField

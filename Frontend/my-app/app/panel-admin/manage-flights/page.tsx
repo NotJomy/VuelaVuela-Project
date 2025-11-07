@@ -34,6 +34,7 @@ interface AdminFlight {
   horallegada: string;
   duracion: string;
   costo: number;
+  precio_original?: number; // Nuevo campo desde la BD
   tipo: string;
   estado: string;
   asientostotales?: number;
@@ -49,6 +50,7 @@ export default function ManageFlightsPage() {
   const [loading, setLoading] = useState(false);
   const [editingPrice, setEditingPrice] = useState(false);
   const [newPrice, setNewPrice] = useState("");
+  const [originalPrice, setOriginalPrice] = useState(0);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -199,6 +201,22 @@ export default function ManageFlightsPage() {
     return cleanValue === '' ? 0 : Number(cleanValue);
   };
 
+  // Función para calcular el porcentaje de descuento
+  const calculateDiscountPercentage = (originalPrice: number, currentPrice: number): number => {
+    if (originalPrice === 0) return 0;
+    const discount = ((originalPrice - currentPrice) / originalPrice) * 100;
+    return Math.round(discount * 100) / 100; // Redondear a 2 decimales
+  };
+
+  // Función para formatear el porcentaje de descuento
+  const formatDiscountPercentage = (originalPrice: number, currentPrice: number): string => {
+    const percentage = calculateDiscountPercentage(originalPrice, currentPrice);
+    if (percentage === 0) return "Sin descuento";
+    if (percentage === 100) return "100% de descuento";
+    if (percentage > 0) return `${percentage}% de descuento`;
+    return `${Math.abs(percentage)}% de incremento`;
+  };
+
   // Verificar acceso de admin
   useEffect(() => {
     if (authLoading) {
@@ -283,6 +301,7 @@ export default function ManageFlightsPage() {
           horallegada: flight.horallegada || flight.arrivalTime || '',
           duracion: flight.duracion || flight.duration || '',
           costo: flight.costo || flight.price || 0,
+          precio_original: flight.precio_original || flight.original_price || flight.costo || flight.price || 0,
           tipo: flight.tipo || (flight.class === 'business' ? 'internacional' : 'nacional') || 'nacional',
           estado: flight.estado || 'disponible',
           asientostotales: totalSeats,
@@ -307,6 +326,8 @@ export default function ManageFlightsPage() {
 
   const handleFlightSelect = (flight: AdminFlight) => {
     setSelectedFlight(flight);
+    // Usar precio_original desde la BD, o costo actual como fallback
+    setOriginalPrice(flight.precio_original || flight.costo || 0);
     setNewPrice(formatPrice(flight.costo || 0));
     setEditingPrice(false);
   };
@@ -324,16 +345,16 @@ export default function ManageFlightsPage() {
       // Limpiar el precio formateado y convertir a número
       const cleanedPrice = cleanPrice(newPrice);
       
-      if (cleanedPrice > 99999999.99) {
+      if (cleanedPrice > 99999999) {
         setShowError(true);
-        setErrorMessage("El precio no puede exceder $99.999.999,99");
+        setErrorMessage("El precio no puede exceder $99.999.999");
         setLoading(false);
         return;
       }
       
-      if (cleanedPrice <= 0) {
+      if (cleanedPrice < 0) {
         setShowError(true);
-        setErrorMessage("El precio debe ser mayor a 0");
+        setErrorMessage("El precio no puede ser negativo");
         setLoading(false);
         return;
       }
@@ -349,7 +370,8 @@ export default function ManageFlightsPage() {
         fechaLlegada: selectedFlight.fechallegada,
         horaLlegada: selectedFlight.horallegada,
         duracion: selectedFlight.duracion,
-        costo: cleanedPrice,  // Solo este campo cambia
+        costo: cleanedPrice,  // Este campo cambia (precio actual)
+        precio_original: selectedFlight.precio_original || originalPrice, // Mantener precio original
         tipo: selectedFlight.tipo,
         estado: selectedFlight.estado || 'disponible'
         // No incluir asientos para evitar problemas JSON
@@ -379,7 +401,8 @@ export default function ManageFlightsPage() {
       // Crear el vuelo actualizado localmente con el nuevo precio
       const updatedFlight: AdminFlight = {
         ...selectedFlight,
-        costo: cleanedPrice
+        costo: cleanedPrice,
+        precio_original: selectedFlight.precio_original || originalPrice // Mantener precio original
       };
       
       // Actualizar el vuelo en la lista
@@ -751,7 +774,15 @@ export default function ManageFlightsPage() {
                       <h5 className="font-semibold text-gray-700 mb-3">Precio</h5>
                       
                       {editingPrice ? (
-                        <div className="space-y-3">
+                        <div className="space-y-4">
+                          {/* Información del precio original */}
+                          <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-blue-700 font-medium">Precio original:</span>
+                              <span className="font-bold text-blue-800">${formatPrice(selectedFlight.precio_original || 0)}</span>
+                            </div>
+                          </div>
+
                           <TextField
                             fullWidth
                             label="Nuevo Precio (COP)"
@@ -760,22 +791,33 @@ export default function ManageFlightsPage() {
                             onChange={(e) => {
                               const value = e.target.value;
                               
+                              // Solo permitir números, no otros caracteres
+                              if (!/^\d*$/.test(value.replace(/[.,]/g, ''))) {
+                                return; // No actualizar si contiene caracteres no numéricos
+                              }
+                              
                               // Remover puntos y comas para obtener el valor numérico
                               const cleanValue = value.replace(/[.,]/g, '');
                               const numValue = cleanValue === '' ? 0 : Number(cleanValue);
                               
-                              if (numValue > 99999999.99) {
+                              if (numValue > 99999999) {
                                 setShowError(true);
-                                setErrorMessage("El precio no puede exceder $99.999.999,99");
+                                setErrorMessage("El precio no puede exceder $99.999.999");
                                 return;
                               }
                               
-                              // Formatear y actualizar el valor
-                              const formattedValue = numValue === 0 ? '' : formatPrice(numValue.toString());
+                              // Formatear y actualizar el valor (permitir 0)
+                              const formattedValue = numValue === 0 ? '0' : formatPrice(numValue.toString());
                               setNewPrice(formattedValue);
                             }}
+                            onKeyPress={(event) => {
+                              // Solo permitir números
+                              if (!/[0-9]/.test(event.key)) {
+                                event.preventDefault();
+                              }
+                            }}
                             placeholder="0"
-                            helperText="Máximo: $99.999.999,99"
+                            helperText={`Máximo: $99.999.999 - Ingrese 0 para descuento total`}
                             sx={{
                               '& .MuiOutlinedInput-root': {
                                 borderRadius: '12px',
@@ -792,6 +834,30 @@ export default function ManageFlightsPage() {
                               ),
                             }}
                           />
+
+                          {/* Mostrar porcentaje de descuento en tiempo real */}
+                          {(selectedFlight.precio_original || 0) > 0 && (
+                            <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-3 rounded-lg border border-green-200">
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="text-green-700 font-medium">Descuento aplicado:</span>
+                                <span className={cn(
+                                  "font-bold px-2 py-1 rounded-full text-xs",
+                                  calculateDiscountPercentage(selectedFlight.precio_original || 0, cleanPrice(newPrice)) === 100 
+                                    ? "bg-red-100 text-red-800" 
+                                    : calculateDiscountPercentage(selectedFlight.precio_original || 0, cleanPrice(newPrice)) > 0
+                                    ? "bg-green-100 text-green-800"
+                                    : "bg-gray-100 text-gray-800"
+                                )}>
+                                  {formatDiscountPercentage(selectedFlight.precio_original || 0, cleanPrice(newPrice))}
+                                </span>
+                              </div>
+                              {calculateDiscountPercentage(selectedFlight.precio_original || 0, cleanPrice(newPrice)) === 100 && (
+                                <div className="mt-1 text-xs text-red-600 font-medium">
+                                  ⚠️ Vuelo gratuito (100% descuento)
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div className="flex gap-2">
                             <button
                               onClick={handleSavePrice}
@@ -821,10 +887,42 @@ export default function ManageFlightsPage() {
                               <Icon name="AttachMoney" sx={{ fontSize: 20, color: "#059669" }} />
                               <span className="text-sm text-gray-600">Precio:</span>
                             </div>
-                            <span className="text-2xl font-bold text-green-700">
-                              ${formatPrice(selectedFlight.costo || 0)}
-                            </span>
+                            <div className="text-right">
+                              <span className={cn(
+                                "text-2xl font-bold",
+                                selectedFlight.costo === 0 ? "text-red-600" : "text-green-700"
+                              )}>
+                                {selectedFlight.costo === 0 ? "GRATUITO" : `$${formatPrice(selectedFlight.costo || 0)}`}
+                              </span>
+                              {selectedFlight.costo === 0 && (
+                                <div className="text-xs text-red-500 font-medium mt-1">
+                                  100% de descuento
+                                </div>
+                              )}
+                            </div>
                           </div>
+
+                          {/* Información adicional del precio */}
+                          {(selectedFlight.precio_original || 0) !== (selectedFlight.costo || 0) && (selectedFlight.precio_original || 0) > 0 && (
+                            <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-blue-700">Precio original:</span>
+                                <span className="font-medium text-blue-800">${formatPrice(selectedFlight.precio_original || 0)}</span>
+                              </div>
+                              <div className="flex items-center justify-between text-xs mt-1">
+                                <span className="text-blue-700">Descuento aplicado:</span>
+                                <span className={cn(
+                                  "font-bold px-2 py-0.5 rounded-full",
+                                  calculateDiscountPercentage(selectedFlight.precio_original || 0, selectedFlight.costo || 0) === 100 
+                                    ? "bg-red-100 text-red-800" 
+                                    : "bg-green-100 text-green-800"
+                                )}>
+                                  {formatDiscountPercentage(selectedFlight.precio_original || 0, selectedFlight.costo || 0)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
                           <button
                             onClick={handleEditPrice}
                             className={cn(
