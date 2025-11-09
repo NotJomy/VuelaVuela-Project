@@ -211,6 +211,116 @@ class TarjetasController {
             client.release();
         }
     }
+    
+    // Obtener saldo de una tarjeta específica
+    static async obtenerSaldoTarjeta(req, res) {
+        const { idmetodo } = req.params;
+        
+        const client = await pool.connect();
+        
+        try {
+            const query = `SELECT get_tarjeta_saldo($1) as saldo`;
+            const result = await client.query(query, [idmetodo]);
+            
+            res.json({
+                success: true,
+                saldo: parseFloat(result.rows[0].saldo) || 0
+            });
+            
+        } catch (error) {
+            console.error('Error obteniendo saldo de tarjeta:', error);
+            res.status(500).json({ 
+                success: false,
+                error: 'Error interno del servidor' 
+            });
+        } finally {
+            client.release();
+        }
+    }
+    
+    // Actualizar saldo de una tarjeta
+    static async actualizarSaldoTarjeta(req, res) {
+        const { idmetodo } = req.params;
+        const { saldo } = req.body;
+        
+        const client = await pool.connect();
+        
+        try {
+            // Validar que el saldo sea un número válido
+            const nuevoSaldo = parseFloat(saldo);
+            if (isNaN(nuevoSaldo) || nuevoSaldo < 0) {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'El saldo debe ser un número positivo' 
+                });
+            }
+            
+            const query = `SELECT update_tarjeta_saldo($1, $2) as updated`;
+            const result = await client.query(query, [idmetodo, nuevoSaldo]);
+            
+            if (result.rows[0].updated) {
+                res.json({
+                    success: true,
+                    message: 'Saldo actualizado exitosamente',
+                    saldo: nuevoSaldo
+                });
+            } else {
+                res.status(404).json({ 
+                    success: false,
+                    error: 'Tarjeta no encontrada' 
+                });
+            }
+            
+        } catch (error) {
+            console.error('Error actualizando saldo de tarjeta:', error);
+            res.status(500).json({ 
+                success: false,
+                error: 'Error interno del servidor' 
+            });
+        } finally {
+            client.release();
+        }
+    }
+    
+    // Agregar saldo a una tarjeta
+    static async agregarSaldoTarjeta(req, res) {
+        const { idmetodo } = req.params;
+        const { monto } = req.body;
+        
+        const client = await pool.connect();
+        
+        try {
+            // Validar que el monto sea un número válido
+            const montoAgregar = parseFloat(monto);
+            if (isNaN(montoAgregar) || montoAgregar <= 0) {
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'El monto debe ser un número positivo' 
+                });
+            }
+            
+            const query = `SELECT add_saldo_to_tarjeta($1, $2) as nuevo_saldo`;
+            const result = await client.query(query, [idmetodo, montoAgregar]);
+            
+            const nuevoSaldo = parseFloat(result.rows[0].nuevo_saldo);
+            
+            res.json({
+                success: true,
+                message: 'Saldo agregado exitosamente',
+                saldo_agregado: montoAgregar,
+                saldo_actual: nuevoSaldo
+            });
+            
+        } catch (error) {
+            console.error('Error agregando saldo a tarjeta:', error);
+            res.status(500).json({ 
+                success: false,
+                error: 'Error interno del servidor' 
+            });
+        } finally {
+            client.release();
+        }
+    }
 }
 
 export default TarjetasController;

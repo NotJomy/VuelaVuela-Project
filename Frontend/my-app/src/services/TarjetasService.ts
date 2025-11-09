@@ -35,7 +35,7 @@ class TarjetasService {
     }
   }
 
-  // Obtener tarjetas de un cliente
+  // Obtener tarjetas de un cliente con saldo
   static async obtenerTarjetas(idcliente: number) {
     try {
       const response = await fetch(`${this.baseURL}/tarjetas/cliente/${idcliente}`, {
@@ -49,6 +49,19 @@ class TarjetasService {
 
       if (!response.ok) {
         throw new Error(data.error || 'Error al obtener las tarjetas');
+      }
+
+      // El backend ya devuelve las tarjetas con saldo real de la base de datos
+      if (data.success && data.data && Array.isArray(data.data)) {
+        const tarjetasConSaldo = data.data.map((tarjeta: any) => ({
+          ...tarjeta,
+          saldo: parseFloat(tarjeta.saldo) || 0 // Convertir el saldo de la BD a número
+        }));
+        
+        return {
+          ...data,
+          data: tarjetasConSaldo
+        };
       }
 
       return data;

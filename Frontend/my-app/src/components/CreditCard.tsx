@@ -139,7 +139,7 @@ const CreditCard: React.FC<CreditCardProps> = ({
           <div className="w-full h-12 bg-black mt-6 mb-6"></div>
           
           {/* CVV */}
-          <div className="flex justify-end mb-4 px-4">
+          <div className="flex justify-end mb-2 px-4">
             <div className="bg-white px-4 py-2 rounded min-w-[80px]">
               <div className="text-xs text-gray-600 mb-1">CVV</div>
               <div className="text-black font-mono font-bold text-center">
@@ -149,9 +149,11 @@ const CreditCard: React.FC<CreditCardProps> = ({
           </div>
 
           {/* Información adicional */}
-          <div className={`text-xs ${textColor} opacity-70 mt-8 px-6`}>
-            <p>Esta tarjeta es propiedad de VuelaVuela</p>
-            <p>Para uso exclusivo del titular autorizado</p>
+          <div className={`text-xs ${textColor} opacity-70 mt-2 px-4`}>
+            <div className="text-center leading-tight">
+              <p className="mb-1">Esta tarjeta es propiedad de VuelaVuela</p>
+              <p>Para uso exclusivo del titular autorizado</p>
+            </div>
           </div>
         </div>
       </div>

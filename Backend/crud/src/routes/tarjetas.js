@@ -16,6 +16,15 @@ router.post('/', authenticateToken, TarjetasController.crearTarjeta);
 // Obtener tarjetas de un cliente
 router.get('/cliente/:idcliente', authenticateToken, TarjetasController.obtenerTarjetas);
 
+// Obtener saldo de una tarjeta específica
+router.get('/:idmetodo/saldo', authenticateToken, TarjetasController.obtenerSaldoTarjeta);
+
+// Actualizar saldo de una tarjeta
+router.put('/:idmetodo/saldo', authenticateToken, TarjetasController.actualizarSaldoTarjeta);
+
+// Agregar saldo a una tarjeta
+router.post('/:idmetodo/agregar-saldo', authenticateToken, TarjetasController.agregarSaldoTarjeta);
+
 // Eliminar tarjeta
 router.delete('/:idmetodo', authenticateToken, TarjetasController.eliminarTarjeta);
 
