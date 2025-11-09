@@ -59,6 +59,12 @@ export default function TarjetasPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  
+  // Estados para funcionalidad de agregar saldo
+  const [showAddBalance, setShowAddBalance] = useState(false);
+  const [balanceAmount, setBalanceAmount] = useState<string>('');
+  const [balanceErrors, setBalanceErrors] = useState<string>('');
+  const [isAddingBalance, setIsAddingBalance] = useState(false);
 
   // Auto-detectar tipo de tarjeta basado en el número
   useEffect(() => {
@@ -237,6 +243,32 @@ export default function TarjetasPage() {
     }
   };
 
+  // Función para validar y agregar saldo
+  const validateBalance = () => {
+    const amount = parseFloat(balanceAmount);
+    if (!balanceAmount || isNaN(amount)) {
+      setBalanceErrors('Ingrese un monto válido');
+      return false;
+    }
+    if (amount <= 0) {
+      setBalanceErrors('El monto debe ser mayor a cero');
+      return false;
+    }
+    if (amount > 10000) {
+      setBalanceErrors('El monto máximo es $10,000');
+      return false;
+    }
+    setBalanceErrors('');
+    return true;
+  };
+
+  const handleAddBalance = async () => {
+    if (!validateBalance()) return;
+
+    // Redirigir a la página de gestión de tarjetas para agregar saldo
+    setBalanceErrors('Primero debe crear la tarjeta. Después podrá gestionar el saldo desde "Mis Tarjetas"');
+  };
+
   return (
     <Box className={cn(
       "min-h-screen w-full relative overflow-auto",
@@ -274,6 +306,25 @@ export default function TarjetasPage() {
                 </Typography>
               </Box>
             </Box>
+            
+            <Button
+              variant="outlined"
+              onClick={() => router.push('/mis-tarjetas')}
+              sx={{
+                py: 1.5,
+                px: 3,
+                borderRadius: '12px',
+                borderColor: '#1976d2',
+                color: '#1976d2',
+                fontWeight: 600,
+                '&:hover': {
+                  bgcolor: 'rgba(25, 118, 210, 0.05)',
+                  borderColor: '#1976d2'
+                }
+              }}
+            >
+              Ver Mis Tarjetas
+            </Button>
           </Box>
         </Box>
 
@@ -319,7 +370,7 @@ export default function TarjetasPage() {
                   <Typography variant="subtitle1" className="font-medium text-gray-800 mb-4">
                     Estilo de tarjeta
                   </Typography>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-3 mb-6">
                     {(['clasico', 'neon', 'minimalista', 'degradado'] as CardStyle[]).map((style) => (
                       <div key={style}>
                         <Button
@@ -349,6 +400,95 @@ export default function TarjetasPage() {
                       </div>
                     ))}
                   </div>
+                  
+                  {/* Sección para agregar saldo */}
+                  <Box>
+                    <Typography variant="subtitle1" className="font-medium text-gray-800 mb-4">
+                      Agregar Saldo
+                    </Typography>
+                    {!showAddBalance ? (
+                      <Button
+                        fullWidth
+                        variant="outlined"
+                        onClick={() => setShowAddBalance(true)}
+                        sx={{
+                          py: 2,
+                          borderRadius: '12px',
+                          borderColor: 'rgb(34, 197, 94)',
+                          color: 'rgb(34, 197, 94)',
+                          fontWeight: 600,
+                          '&:hover': {
+                            bgcolor: 'rgba(34, 197, 94, 0.05)',
+                            borderColor: 'rgb(34, 197, 94)'
+                          }
+                        }}
+                      >
+                        + Añadir Saldo a la Tarjeta
+                      </Button>
+                    ) : (
+                      <Box className="space-y-3">
+                        <TextField
+                          label="Monto a agregar"
+                          value={balanceAmount}
+                          onChange={(e) => {
+                            setBalanceAmount(e.target.value);
+                            setBalanceErrors('');
+                          }}
+                          placeholder="100.00"
+                          error={!!balanceErrors}
+                          helperText={balanceErrors}
+                          fullWidth
+                          variant="outlined"
+                          InputProps={{
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Typography variant="body2" className="text-gray-600 font-medium">
+                                  $
+                                </Typography>
+                              </InputAdornment>
+                            ),
+                          }}
+                          sx={getTextFieldStyles('base', !!balanceErrors)}
+                        />
+                        <Box className="grid grid-cols-2 gap-3">
+                          <Button
+                            variant="outlined"
+                            onClick={() => {
+                              setShowAddBalance(false);
+                              setBalanceAmount('');
+                              setBalanceErrors('');
+                            }}
+                            sx={{
+                              py: 1.5,
+                              borderRadius: '12px',
+                              borderColor: 'rgb(107, 114, 128)',
+                              color: 'rgb(107, 114, 128)',
+                              '&:hover': {
+                                borderColor: 'rgb(75, 85, 99)',
+                                color: 'rgb(75, 85, 99)'
+                              }
+                            }}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button
+                            variant="contained"
+                            onClick={handleAddBalance}
+                            disabled={isAddingBalance}
+                            sx={{
+                              py: 1.5,
+                              borderRadius: '12px',
+                              bgcolor: 'rgb(34, 197, 94)',
+                              '&:hover': { bgcolor: 'rgb(22, 163, 74)' },
+                              '&:disabled': { bgcolor: 'rgb(156, 163, 175)' }
+                            }}
+                          >
+                            {isAddingBalance ? 'Agregando...' : 'Confirmar'}
+                          </Button>
+                        </Box>
+                      </Box>
+                    )}
+                  </Box>
                 </Box>
               </Paper>
             </div>

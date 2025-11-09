@@ -151,17 +151,34 @@ class TarjetasController {
         }
     }
     
-    // Obtener tarjetas de un cliente (enmascaradas)
+    // Obtener tarjetas de un cliente (con números completos)
     static async obtenerTarjetas(req, res) {
         const { idcliente } = req.params;
         
         const client = await pool.connect();
         
         try {
+            // Consulta directa para obtener números completos (no enmascarados)
             const query = `
-                SELECT * FROM get_masked_payment_methods($1)
+                SELECT 
+                    idmetodo,
+                    nombre_tarjeta,
+                    numerotarjeta,
+                    titular,
+                    banco,
+                    estilo_tarjeta,
+                    fechavencimiento,
+                    saldo
+                FROM metodopago 
+                WHERE idcliente = $1
+                ORDER BY idmetodo DESC
             `;
             const result = await client.query(query, [idcliente]);
+            
+            // LOG DETALLADO PARA DEBUG
+            console.log('🔍 CONTROLLER DEBUG - Cliente ID:', idcliente);
+            console.log('🔍 CONTROLLER DEBUG - Resultado SQL:', result.rows);
+            console.log('🔍 CONTROLLER DEBUG - Primer registro:', result.rows[0]);
             
             res.json({
                 success: true,
@@ -287,27 +304,59 @@ class TarjetasController {
         const { idmetodo } = req.params;
         const { monto } = req.body;
         
+        console.log('=== AGREGAR SALDO DEBUG ===');
+        console.log('URL params idmetodo:', idmetodo);
+        console.log('Request body:', req.body);
+        console.log('Monto original:', monto);
+        console.log('Tipo de monto:', typeof monto);
+        
         const client = await pool.connect();
         
         try {
             // Validar que el monto sea un número válido
             const montoAgregar = parseFloat(monto);
+            console.log('Monto parseado:', montoAgregar);
+            console.log('isNaN check:', isNaN(montoAgregar));
+            console.log('Is positive check:', montoAgregar > 0);
+            
             if (isNaN(montoAgregar) || montoAgregar <= 0) {
+                console.log('ERROR: Validación falló - monto negativo o inválido');
                 return res.status(400).json({ 
                     success: false,
                     error: 'El monto debe ser un número positivo' 
                 });
             }
             
-            const query = `SELECT add_saldo_to_tarjeta($1, $2) as nuevo_saldo`;
-            const result = await client.query(query, [idmetodo, montoAgregar]);
+            // Verificar que la tarjeta existe y obtener el saldo actual
+            console.log('Verificando tarjeta con ID:', idmetodo);
+            const checkQuery = 'SELECT saldo FROM metodopago WHERE idmetodo = $1';
+            const checkResult = await client.query(checkQuery, [idmetodo]);
             
-            const nuevoSaldo = parseFloat(result.rows[0].nuevo_saldo);
+            if (checkResult.rowCount === 0) {
+                return res.status(404).json({ 
+                    success: false,
+                    error: 'Tarjeta no encontrada' 
+                });
+            }
+            
+            const saldoActual = parseFloat(checkResult.rows[0].saldo) || 0;
+            console.log('Saldo actual:', saldoActual);
+            
+            // Calcular el nuevo saldo
+            const nuevoSaldo = saldoActual + montoAgregar;
+            console.log('Nuevo saldo calculado:', nuevoSaldo);
+            
+            // Actualizar el saldo en la base de datos
+            const updateQuery = 'UPDATE metodopago SET saldo = $1 WHERE idmetodo = $2 RETURNING saldo';
+            const updateResult = await client.query(updateQuery, [nuevoSaldo, idmetodo]);
+            
+            console.log('Resultado de actualización:', updateResult.rows);
             
             res.json({
                 success: true,
                 message: 'Saldo agregado exitosamente',
                 saldo_agregado: montoAgregar,
+                saldo_anterior: saldoActual,
                 saldo_actual: nuevoSaldo
             });
             

@@ -16,16 +16,25 @@ interface CreditCardProps {
 }
 
 const CreditCard: React.FC<CreditCardProps> = ({
-  cardNumber,
-  cardHolder,
-  expiryDate,
-  cvv,
-  cardType,
-  cardStyle,
-  flipped
+  cardNumber = '1234123412341234',
+  cardHolder = 'NOMBRE TITULAR',
+  expiryDate = '12/34',
+  cvv = '123',
+  cardType = 'visa',
+  cardStyle = 'clasico',
+  flipped = false
 }) => {
   // Formatear número de tarjeta
   const formatCardNumber = (number: string) => {
+    if (!number || typeof number !== 'string') {
+      return '1234 1234 1234 1234';
+    }
+    
+    // Si el número ya tiene espacios (ya formateado), devolverlo tal como está
+    if (number.includes(' ')) {
+      return number;
+    }
+    
     const cleaned = number.replace(/\s/g, '');
     const formatted = cleaned.replace(/(.{4})/g, '$1 ').trim();
     return formatted || '1234 1234 1234 1234';
@@ -33,10 +42,10 @@ const CreditCard: React.FC<CreditCardProps> = ({
 
   // Formatear fecha de expiración
   const formatExpiryDate = (date: string) => {
-    if (!date) return '12/34';
+    if (!date || typeof date !== 'string') return '12/34';
     const cleaned = date.replace(/\D/g, '');
     const formatted = cleaned.replace(/(\d{2})(\d{2})/, '$1/$2');
-    return formatted;
+    return formatted || '12/34';
   };
 
   // Obtener estilos según el tipo de tarjeta

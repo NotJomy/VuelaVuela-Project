@@ -38,6 +38,8 @@ class TarjetasService {
   // Obtener tarjetas de un cliente con saldo
   static async obtenerTarjetas(idcliente: number) {
     try {
+      console.log('TarjetasService: Obteniendo tarjetas para cliente ID:', idcliente);
+      
       const response = await fetch(`${this.baseURL}/tarjetas/cliente/${idcliente}`, {
         method: 'GET',
         headers: {
@@ -46,9 +48,10 @@ class TarjetasService {
       });
 
       const data = await response.json();
+      console.log('TarjetasService: Respuesta del servidor:', data);
 
       if (!response.ok) {
-        throw new Error(data.error || 'Error al obtener las tarjetas');
+        throw new Error(data.error || `Error ${response.status}: Error al obtener las tarjetas`);
       }
 
       // El backend ya devuelve las tarjetas con saldo real de la base de datos
@@ -58,6 +61,8 @@ class TarjetasService {
           saldo: parseFloat(tarjeta.saldo) || 0 // Convertir el saldo de la BD a número
         }));
         
+        console.log('TarjetasService: Tarjetas procesadas:', tarjetasConSaldo);
+        
         return {
           ...data,
           data: tarjetasConSaldo
@@ -66,7 +71,7 @@ class TarjetasService {
 
       return data;
     } catch (error) {
-      console.error('Error en obtenerTarjetas:', error);
+      console.error('TarjetasService: Error en obtenerTarjetas:', error);
       throw error;
     }
   }
@@ -90,6 +95,33 @@ class TarjetasService {
       return data;
     } catch (error) {
       console.error('Error en eliminarTarjeta:', error);
+      throw error;
+    }
+  }
+
+  // Agregar saldo a una tarjeta específica
+  static async agregarSaldo(idmetodo: number, monto: number) {
+    try {
+      console.log('TarjetasService: Agregando saldo:', { idmetodo, monto });
+      
+      const response = await fetch(`${this.baseURL}/tarjetas/${idmetodo}/saldo`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ monto }),
+      });
+
+      const data = await response.json();
+      console.log('TarjetasService: Respuesta agregar saldo:', data);
+
+      if (!response.ok) {
+        throw new Error(data.error || `Error ${response.status}: Error al agregar saldo a la tarjeta`);
+      }
+
+      return data;
+    } catch (error) {
+      console.error('TarjetasService: Error en agregarSaldo:', error);
       throw error;
     }
   }

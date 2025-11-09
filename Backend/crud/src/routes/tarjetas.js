@@ -19,11 +19,11 @@ router.get('/cliente/:idcliente', authenticateToken, TarjetasController.obtenerT
 // Obtener saldo de una tarjeta específica
 router.get('/:idmetodo/saldo', authenticateToken, TarjetasController.obtenerSaldoTarjeta);
 
-// Actualizar saldo de una tarjeta
-router.put('/:idmetodo/saldo', authenticateToken, TarjetasController.actualizarSaldoTarjeta);
+// Agregar saldo a una tarjeta (usando POST para diferenciarlo del PUT)
+router.put('/:idmetodo/saldo', authenticateToken, TarjetasController.agregarSaldoTarjeta);
 
-// Agregar saldo a una tarjeta
-router.post('/:idmetodo/agregar-saldo', authenticateToken, TarjetasController.agregarSaldoTarjeta);
+// Actualizar saldo completo de una tarjeta (reemplazar saldo)
+router.patch('/:idmetodo/saldo', authenticateToken, TarjetasController.actualizarSaldoTarjeta);
 
 // Eliminar tarjeta
 router.delete('/:idmetodo', authenticateToken, TarjetasController.eliminarTarjeta);

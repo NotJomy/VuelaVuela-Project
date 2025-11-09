@@ -11,11 +11,36 @@ import {
   IconButton,
   LinearProgress,
 } from "@mui/material";
+import { styled } from '@mui/material/styles';
 import { Icon } from "../../src/components";
 import { TailwindStyles, MuiStyles, cn, getProfileTextFieldStyles, getPasswordProgressBarStyles } from "../../src/styles/tailwind-components";
 import { apiService } from "../../src/services/api";
 import jsPDF from "jspdf";
 import TarjetasSection from "./TarjetasSection";
+
+// Styled TextField with the same design as the "Prueba" field
+const StyledTextField = styled(TextField)(({ theme }) => ({
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "rgba(248, 250, 252, 0.8)",
+    borderRadius: "12px",
+    transition: "all 0.3s ease",
+    "&:hover": {
+      backgroundColor: "rgba(248, 250, 252, 1)",
+      transform: "translateY(-1px)",
+      boxShadow: "0 4px 12px rgba(5, 142, 208, 0.15)",
+    },
+    "&.Mui-focused": {
+      backgroundColor: "white",
+      boxShadow: "0 6px 20px rgba(5, 142, 208, 0.25)",
+    },
+  },
+  "& .MuiInputLabel-root": {
+    color: "#64748b",
+    "&.Mui-focused": {
+      color: "#058ED0",
+    },
+  },
+}));
 
 // Función para validar fortaleza de contraseña según NIST
 const validatePassword = (password: string) => {
@@ -807,7 +832,7 @@ export default function ProfilePage() {
             
             <div className={TailwindStyles.formGrid}>
               {/* Nombre */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Nombre"
                 value={editMode ? (editedData.nombre || "") : (userData.nombre || "")}
@@ -827,11 +852,10 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ) : undefined,
                 }}
-                sx={getProfileTextFieldStyles(editMode)}
               />
 
               {/* Apellido */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Apellido"
                 value={editMode ? (editedData.apellido || "") : (userData.apellido || "")}
@@ -851,11 +875,10 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ) : undefined,
                 }}
-                sx={getProfileTextFieldStyles(editMode)}
               />
 
               {/* Cédula */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Cédula"
                 value={userData.cedula || ""}
@@ -867,11 +890,10 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(false)}
               />
 
               {/* Usuario */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Usuario"
                 value={userData.usuario || ""}
@@ -883,13 +905,12 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(false)}
               />
             </div>
 
             {/* Correo - Full Width */}
             <div className="mt-4">
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Correo Electrónico"
                 value={userData.correo || ""}
@@ -901,13 +922,12 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(false)}
               />
             </div>
 
             <div className={cn(TailwindStyles.formGrid, "mt-4")}>
               {/* Fecha de Nacimiento */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Fecha de Nacimiento"
                 value={(() => {
@@ -950,11 +970,10 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(false)}
               />
 
               {/* Género */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Género"
                 value={userData.genero || ""}
@@ -966,7 +985,6 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(false)}
               />
             </div>
           </div>
@@ -980,7 +998,7 @@ export default function ProfilePage() {
 
             <div className={TailwindStyles.formGrid}>
               {/* Dirección de Facturación */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="Dirección de Facturación"
                 value={editMode ? (editedData.direccionFacturacion || "") : (userData.direccionFacturacion || (userData as any).direccionfacturacion || "No especificada")}
@@ -998,11 +1016,10 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ) : undefined,
                 }}
-                sx={getProfileTextFieldStyles(editMode)}
               />
 
               {/* País */}
-              <TextField
+              <StyledTextField
                 fullWidth
                 label="País"
                 value={userData.pais || ""}
@@ -1014,12 +1031,11 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(false)}
               />
 
               {/* Estado */}
               {userData.estado && (
-                <TextField
+                <StyledTextField
                   fullWidth
                   label="Estado"
                   value={userData.estado || ""}
@@ -1031,13 +1047,12 @@ export default function ProfilePage() {
                       </InputAdornment>
                     ),
                   }}
-                  sx={getProfileTextFieldStyles(false)}
                 />
               )}
 
               {/* Ciudad */}
               {userData.ciudad && (
-                <TextField
+                <StyledTextField
                   fullWidth
                   label="Ciudad"
                   value={userData.ciudad || ""}
@@ -1049,7 +1064,6 @@ export default function ProfilePage() {
                       </InputAdornment>
                     ),
                   }}
-                  sx={getProfileTextFieldStyles(false)}
                 />
               )}
             </div>
@@ -1074,7 +1088,7 @@ export default function ProfilePage() {
                 Cambiar Contraseña
               </button>
             </div>
-            <TextField
+            <StyledTextField
               fullWidth
               label="Contraseña"
               type="password"
@@ -1087,7 +1101,6 @@ export default function ProfilePage() {
                   </InputAdornment>
                 ),
               }}
-              sx={getProfileTextFieldStyles(false)}
             />
           </div>
 
@@ -1162,7 +1175,7 @@ export default function ProfilePage() {
 
             <div className="space-y-4">
               <div>
-                <TextField
+                <StyledTextField
                   fullWidth
                   type={showPassword ? "text" : "password"}
                   label="Nueva Contraseña"
@@ -1185,7 +1198,6 @@ export default function ProfilePage() {
                       </InputAdornment>
                     ),
                   }}
-                  sx={getProfileTextFieldStyles(true)}
                 />
                 {/* Indicador de fortaleza */}
                 {newPassword && (
@@ -1206,7 +1218,7 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              <TextField
+              <StyledTextField
                 fullWidth
                 type="password"
                 label="Confirmar Nueva Contraseña"
@@ -1230,7 +1242,6 @@ export default function ProfilePage() {
                     </InputAdornment>
                   ),
                 }}
-                sx={getProfileTextFieldStyles(true)}
               />
             </div>
 
