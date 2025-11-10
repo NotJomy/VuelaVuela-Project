@@ -1182,26 +1182,38 @@ class ApiService {
   // ==================== VUELOS ====================
   
   async searchFlights(searchParams: {
-    origin: string;
-    destination: string;
-    departureDate: string;
+    origin?: string;
+    destination?: string;
+    departureDate?: string;
     returnDate?: string;
     passengers: string;
     isOneWay: boolean;
   }): Promise<FlightSearchResponse> {
     try {
-      const queryParams = new URLSearchParams({
-        origin: searchParams.origin,
-        destination: searchParams.destination,
-        departureDate: searchParams.departureDate,
-        passengers: searchParams.passengers,
-        isOneWay: searchParams.isOneWay.toString()
-      });
+      const queryParams = new URLSearchParams();
+      
+      // Solo agregar parámetros que tienen valores
+      if (searchParams.origin && searchParams.origin.trim()) {
+        queryParams.set('origin', searchParams.origin.trim());
+      }
+      
+      if (searchParams.destination && searchParams.destination.trim()) {
+        queryParams.set('destination', searchParams.destination.trim());
+      }
+      
+      if (searchParams.departureDate) {
+        queryParams.set('departureDate', searchParams.departureDate);
+      }
+      
+      queryParams.set('passengers', searchParams.passengers);
+      queryParams.set('isOneWay', searchParams.isOneWay.toString());
 
       // Solo agregar returnDate si no es vuelo único y returnDate existe
       if (!searchParams.isOneWay && searchParams.returnDate) {
         queryParams.set('returnDate', searchParams.returnDate);
       }
+
+      console.log('🔍 Búsqueda flexible - Parámetros enviados:', queryParams.toString());
 
       const response = await fetch(`${API_BASE_URL}/vuelos/search?${queryParams.toString()}`, {
         method: 'GET',
@@ -1280,13 +1292,18 @@ class ApiService {
 
 // Función helper para crear errores que preserven la respuesta del backend
 const createEnhancedError = (responseText: string, status: number): Error => {
-  let errorData;
+  let errorData: any;
   try {
     errorData = JSON.parse(responseText);
     console.log('❌ Error parseado como JSON:', errorData);
   } catch (parseError) {
     console.log('❌ No se pudo parsear como JSON, usando texto plano');
     errorData = { message: responseText || `HTTP ${status}` };
+  }
+  
+  // Asegurar que errorData siempre tenga una estructura válida
+  if (!errorData || typeof errorData !== 'object') {
+    errorData = { message: responseText || `Error ${status}` };
   }
   
   // Crear error personalizado que preserve la estructura del backend

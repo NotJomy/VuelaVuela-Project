@@ -5,6 +5,48 @@ import { executeQuery, executeMultipleQueries, executeTransaction } from "../uti
 // Las funciones utilitarias de DB ahora están en dbUtils.js
 
 /**
+ * Obtiene la condición SQL para filtrar vuelos que salen en al menos 1 hora
+ */
+export const getTimeFilterSQL = () => {
+  return `AND (fechaSalida || ' ' || horaSalida)::timestamp >= NOW() + INTERVAL '1 hour'`;
+};
+
+/**
+ * Filtro centralizado para excluir vuelos que salen en menos de 1 hora
+ * @param {Array} flights - Array de vuelos a filtrar
+ * @returns {Array} - Array de vuelos filtrados
+ */
+export const filterFlightsByTimeMinimum = (flights) => {
+  const now = new Date();
+  const oneHourFromNow = new Date(now.getTime() + 60 * 60 * 1000); // 1 hora desde ahora
+  
+  return flights.filter(vuelo => {
+    try {
+      // Crear objeto Date completo del vuelo
+      const flightDateTime = new Date(`${vuelo.fechasalida}T${vuelo.horasalida}`);
+      
+      // Verificar si es válida
+      if (isNaN(flightDateTime.getTime())) {
+        console.warn(`⚠️ Fecha/hora de vuelo inválida: ${vuelo.codigovuelo}`);
+        return false;
+      }
+      
+      // El vuelo debe salir al menos 1 hora desde ahora
+      const isValidTime = flightDateTime >= oneHourFromNow;
+      
+      if (!isValidTime) {
+        console.log(`🕐 Filtrado vuelo ${vuelo.codigovuelo}: sale en ${Math.round((flightDateTime.getTime() - now.getTime()) / (1000 * 60))} minutos (menos de 60 min)`);
+      }
+      
+      return isValidTime;
+    } catch (error) {
+      console.error(`❌ Error procesando tiempo de vuelo ${vuelo.codigovuelo}:`, error);
+      return false; // Excluir vuelos con errores de procesamiento
+    }
+  });
+};
+
+/**
  * Genera un código de vuelo único
  */
 export const generateUniqueFlightCode = async (tipo, origen, destino) => {
@@ -52,7 +94,7 @@ export const generateUniqueFlightCode = async (tipo, origen, destino) => {
 
 /**
  * Versión optimizada de searchVuelos que puede ejecutar múltiples búsquedas
- * usando una sola conexión
+ * usando una sola conexión con filtro de tiempo en SQL
  */
 export const searchVuelosOptimized = async (searches) => {
   const searchQuery = `
@@ -70,6 +112,7 @@ export const searchVuelosOptimized = async (searches) => {
      AND LOWER(destino) = LOWER($2) 
      AND fechaSalida = $3 
      AND estado = 'disponible'
+     ${getTimeFilterSQL()}
      ORDER BY horaSalida ASC`;
   
   // Preparar consultas para el batch
@@ -82,16 +125,36 @@ export const searchVuelosOptimized = async (searches) => {
   const results = await executeMultipleQueries(queries);
   
   // Procesar resultados para filtrar solo vuelos con asientos disponibles
+  // El filtro de tiempo ya se aplicó en SQL
   return results.map(result => {
-    return result.rows.filter(vuelo => {
+    const vuelosConAsientos = result.rows.filter(vuelo => {
       const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
       return asientosDisponibles > 0;
     });
+    
+    console.log(`🕐 searchVuelosOptimized: ${result.rows.length} vuelos de DB → ${vuelosConAsientos.length} vuelos con asientos (filtro de tiempo aplicado en SQL)`);
+    
+    return vuelosConAsientos;
   });
 };
 
 export const getAllVuelos = async () => {
-  const result = await executeQuery("SELECT * FROM Vuelo", [], 'getAllVuelos');
+  const query = `SELECT *, 
+    CASE 
+      WHEN asientos IS NOT NULL THEN (
+        SELECT COUNT(*)::integer 
+        FROM json_array_elements(asientos) AS asiento 
+        WHERE asiento->>'estado' = 'disponible'
+      )
+      ELSE 0
+    END as asientos_disponibles_calculados
+    FROM Vuelo 
+    WHERE estado = 'disponible' 
+    ${getTimeFilterSQL()}
+    ORDER BY fechaSalida, horaSalida`;
+  
+  const result = await executeQuery(query, [], 'getAllVuelos');
+  console.log(`✅ getAllVuelos: ${result.rows.length} vuelos (filtro de tiempo aplicado en SQL)`);
   return result.rows;
 };
 
@@ -144,9 +207,9 @@ export const createVuelo = async (codigoVuelo, origen, destino, fechaSalida, hor
     console.log(`   - Asientos generados: ${asientosGenerados.length}`);
     
     const result = await client.query(
-      `INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientos, estado) 
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [finalCodigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, asientosJSON, 'disponible']
+      `INSERT INTO Vuelo (codigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, precio_original, tipo, asientos, estado) 
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [finalCodigoVuelo, origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, costo, tipo, asientosJSON, 'disponible']
     );
     
     console.log(`✅ Vuelo creado exitosamente con ID: ${result.rows[0].idvuelo}`);
@@ -194,9 +257,9 @@ export const updateVuelo = async (id, origen, destino, fechaSalida, horaSalida, 
     // Actualizar vuelo usando la misma conexión
     const result = await client.query(
       `UPDATE Vuelo 
-       SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, tipo=$9, estado=$10, asientos=$11
-       WHERE idVuelo=$12 RETURNING *`,
-      [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosJSON, id]
+       SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, precio_original=$9, tipo=$10, estado=$11, asientos=$12
+       WHERE idVuelo=$13 RETURNING *`,
+      [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, costo, tipo, estado, asientosJSON, id]
     );
     
     console.log(`✅ Vuelo ${id} actualizado exitosamente usando una sola conexión`);
@@ -306,9 +369,9 @@ export const updateVueloSafe = async (id, origen, destino, fechaSalida, horaSali
       // Actualizar TODO incluyendo asientos cuando el tipo cambia
       const result = await client.query(
         `UPDATE Vuelo 
-         SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, tipo=$9, estado=$10, asientos=$11
-         WHERE idVuelo=$12 RETURNING *`,
-        [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, asientosJSON, id]
+         SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, precio_original=$9, tipo=$10, estado=$11, asientos=$12
+         WHERE idVuelo=$13 RETURNING *`,
+        [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, costo, tipo, estado, asientosJSON, id]
       );
       
       console.log(`✅ Vuelo ${id} actualizado con nuevo tipo y asientos regenerados`);
@@ -319,9 +382,9 @@ export const updateVueloSafe = async (id, origen, destino, fechaSalida, horaSali
       // Actualizar TODO EXCEPTO asientos cuando el tipo no cambia
       const result = await client.query(
         `UPDATE Vuelo 
-         SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, tipo=$9, estado=$10
-         WHERE idVuelo=$11 RETURNING *`,
-        [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, tipo, estado, id]
+         SET origen=$1, destino=$2, fechaSalida=$3, horaSalida=$4, fechaLlegada=$5, horaLlegada=$6, duracion=$7, costo=$8, precio_original=$9, tipo=$10, estado=$11
+         WHERE idVuelo=$12 RETURNING *`,
+        [origen, destino, fechaSalida, horaSalida, fechaLlegada, horaLlegada, duracion, costo, costo, tipo, estado, id]
       );
       
       console.log(`✅ Vuelo ${id} actualizado preservando asientos completamente intactos`);
@@ -366,17 +429,19 @@ export const searchVuelos = async (origen, destino, fechaSalida) => {
        AND LOWER(destino) = LOWER($2) 
        AND fechaSalida = $3 
        AND estado = 'disponible'
+       ${getTimeFilterSQL()}
        ORDER BY horaSalida ASC`,
       [origen, destino, fechaSalida]
     );
     
     // Filtrar solo vuelos con asientos disponibles
+    // El filtro de tiempo ya se aplicó en SQL
     const vuelosConAsientos = result.rows.filter(vuelo => {
       const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
       return asientosDisponibles > 0;
     });
     
-    console.log(`✅ Búsqueda completada: ${vuelosConAsientos.length} vuelos encontrados con asientos disponibles`);
+    console.log(`✅ Búsqueda completada: ${result.rows.length} vuelos de DB → ${vuelosConAsientos.length} vuelos finales (filtro de tiempo aplicado en SQL)`);
     return vuelosConAsientos;
   } catch (error) {
     console.error(`❌ Error buscando vuelos ${origen} → ${destino} (${fechaSalida}):`, error);

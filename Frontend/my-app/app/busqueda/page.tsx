@@ -281,99 +281,184 @@ function BusquedaContent() {
     const errors: SearchErrors = {};
     let isValid = true;
 
-    if (!searchData.origin.trim()) {
-      errors.origin = "Por favor selecciona el origen";
-      isValid = false;
-    }
-
-    if (!searchData.destination.trim()) {
-      errors.destination = "Por favor selecciona el destino";
-      isValid = false;
-    }
-
-    if (searchData.origin === searchData.destination) {
-      errors.destination = "El destino debe ser diferente al origen";
-      isValid = false;
-    }
-
-    // Validar restricciones de vuelos
-    if (searchData.origin && searchData.destination) {
-      const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(searchData.origin);
-      const esDestinoColombiano = CIUDADES_COLOMBIANAS.includes(searchData.destination);
-      
-      // Solo es inválido si ambos son extranjeros (no permitimos vuelos entre países extranjeros)
-      if (!esOrigenColombiano && !esDestinoColombiano) {
-        errors.destination = "No se permiten vuelos directos entre ciudades extranjeras. Debe incluir al menos una ciudad colombiana.";
-        isValid = false;
-      }
-    }
-
-    if (!searchData.departureDate) {
-      errors.departureDate = "Por favor selecciona la fecha de salida";
-      isValid = false;
-    }
-
-    // Solo validar fecha de regreso si es ida y vuelta
-    if (searchData.isRoundTrip) {
-      if (!searchData.returnDate) {
-        errors.returnDate = "Por favor selecciona la fecha de regreso";
-        isValid = false;
-      }
-
-      if (searchData.departureDate && searchData.returnDate && 
-          new Date(searchData.departureDate) > new Date(searchData.returnDate)) {
-        errors.returnDate = "La fecha de regreso no puede ser anterior a la fecha de salida";
-        isValid = false;
-      }
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Verificar que al menos un campo esté lleno
+    const hasOrigin = searchData.origin && searchData.origin.trim();
+    const hasDestination = searchData.destination && searchData.destination.trim();
+    const hasDepartureDate = searchData.departureDate && searchData.departureDate.trim();
+    const hasReturnDate = searchData.returnDate && searchData.returnDate.trim();
     
-    if (searchData.departureDate && new Date(searchData.departureDate) < today) {
-      errors.departureDate = "La fecha de salida no puede ser anterior a hoy";
+    const hasAnyField = hasOrigin || hasDestination || hasDepartureDate || hasReturnDate;
+    
+    console.log('🔍 DEBUG: Validando búsqueda:', {
+      hasOrigin: !!hasOrigin,
+      hasDestination: !!hasDestination,
+      hasDepartureDate: !!hasDepartureDate,
+      hasReturnDate: !!hasReturnDate,
+      hasAnyField,
+      searchData: {
+        origin: searchData.origin,
+        destination: searchData.destination,
+        departureDate: searchData.departureDate,
+        returnDate: searchData.returnDate,
+        isRoundTrip: searchData.isRoundTrip
+      }
+    });
+    
+    // SIMPLIFICADO: Solo verificar que haya al menos un campo
+    if (!hasAnyField) {
+      errors.origin = "Por favor completa al menos un campo de búsqueda";
+      console.log('❌ Validación falló: no hay ningún campo completado');
       isValid = false;
+      setSearchErrors(errors);
+      return isValid;
     }
 
+    // Validar restricciones SOLO si ambos campos de ciudad están llenos
+    if (hasOrigin && hasDestination) {
+      if (searchData.origin === searchData.destination) {
+        errors.destination = "El destino debe ser diferente al origen";
+        console.log('❌ Validación falló: origen y destino iguales');
+        isValid = false;
+      }
+    }
+
+    // Validar fechas solo si están presentes - más flexible
+    if (hasDepartureDate) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const departureDate = new Date(searchData.departureDate);
+      
+      if (departureDate < today) {
+        errors.departureDate = "La fecha de salida no puede ser anterior a hoy";
+        console.log('❌ Validación falló: fecha de salida en el pasado');
+        isValid = false;
+      }
+    }
+
+    // Solo validar fecha de regreso si es ida y vuelta Y ambas fechas están presentes
+    if (searchData.isRoundTrip && hasDepartureDate && hasReturnDate) {
+      const departureDate = new Date(searchData.departureDate);
+      const returnDate = new Date(searchData.returnDate);
+      
+      if (departureDate >= returnDate) {
+        errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de salida";
+        console.log('❌ Validación falló: fecha de regreso anterior o igual a salida');
+        isValid = false;
+      }
+    }
+
+    console.log('🔍 DEBUG: Resultado de validación final:', {
+      isValid,
+      errorsCount: Object.keys(errors).length,
+      errors
+    });
+    
     setSearchErrors(errors);
     return isValid;
   };
 
   const searchFlights = async (params: SearchData) => {
+    console.log('🚀 INICIANDO BÚSQUEDA DE VUELOS');
+    console.log('📋 Parámetros recibidos:', params);
+    
     setLoading(true);
     setError(null);
     setHasSearched(true);
+    setFlights([]);
+    setReturnFlights([]);
 
     try {
-      console.log('🔍 DEBUG: Buscando vuelos con parámetros completos:', params);
+      console.log('🔍 DEBUG: Buscando vuelos con parámetros:', params);
       console.log('🔍 DEBUG: Price range especialmente:', params.priceRange);
       
+      // Crear objeto de búsqueda con solo los campos que tienen valores válidos
       const searchRequest: any = {
-        origin: params.origin,
-        destination: params.destination,
-        departureDate: params.departureDate,
-        passengers: params.passengers,
+        passengers: params.passengers || "1",
         isOneWay: !params.isRoundTrip
       };
 
-      // Solo agregar returnDate si es ida y vuelta
-      if (params.isRoundTrip && params.returnDate) {
-        searchRequest.returnDate = params.returnDate;
+      // Solo agregar campos si tienen valores válidos y no están vacíos
+      if (params.origin && params.origin.trim()) {
+        searchRequest.origin = params.origin.trim();
+        console.log('✅ Agregando origen:', searchRequest.origin);
       }
+
+      if (params.destination && params.destination.trim()) {
+        searchRequest.destination = params.destination.trim();
+        console.log('✅ Agregando destino:', searchRequest.destination);
+      }
+
+      if (params.departureDate && params.departureDate.trim()) {
+        searchRequest.departureDate = params.departureDate.trim();
+        console.log('✅ Agregando fecha de salida:', searchRequest.departureDate);
+      }
+
+      // Solo agregar returnDate si es ida y vuelta Y tiene valor válido
+      if (!searchRequest.isOneWay && params.returnDate && params.returnDate.trim()) {
+        searchRequest.returnDate = params.returnDate.trim();
+        console.log('✅ Agregando fecha de regreso:', searchRequest.returnDate);
+      }
+
+      console.log('� Request final que se enviará al backend:', searchRequest);
       
       const response = await apiService.searchFlights(searchRequest);
 
-      console.log('✅ Respuesta de la API:', response);
+      console.log('📥 Respuesta COMPLETA del backend:', response);
 
-      let filteredOutbound = response.outboundFlights;
-      let filteredReturn = !params.isRoundTrip ? [] : response.returnFlights;
+      // Verificar que la respuesta tenga la estructura esperada
+      if (!response || typeof response !== 'object') {
+        console.error('❌ Respuesta inválida del servidor:', response);
+        throw new Error('Respuesta inválida del servidor');
+      }
 
-      // Debug: Mostrar estructura de vuelos para verificar campos de precio
-      console.log('🔍 DEBUG: Primer vuelo outbound structure:', filteredOutbound[0]);
-      console.log('🔍 DEBUG: Total vuelos recibidos del backend:', {
-        outbound: filteredOutbound.length,
-        return: filteredReturn.length
+      // Extraer vuelos con valores por defecto seguros
+      let filteredOutbound = response.outboundFlights || [];
+      let filteredReturn = !params.isRoundTrip ? [] : (response.returnFlights || []);
+
+      // 🧪 DEBUGGING: Verificar qué vuelos están llegando del backend
+      console.log('🧪 DEBUGGING - Vuelos de ida desde backend:', filteredOutbound.map(f => ({ 
+        codigoVuelo: f.flightNumber, 
+        origen: f.origin, 
+        destino: f.destination,
+        fecha: f.departureDate 
+      })));
+      
+      // 🧪 DEBUGGING: Verificar parámetros de búsqueda
+      console.log('🧪 DEBUGGING - Parámetros de búsqueda usados:', {
+        origin: params.origin,
+        destination: params.destination,
+        departureDate: params.departureDate,
+        searchRequest
       });
+
+      console.log('📊 Vuelos extraídos del response:', {
+        outbound: filteredOutbound.length,
+        return: filteredReturn.length,
+        outboundSample: filteredOutbound.slice(0, 2),
+        returnSample: filteredReturn.slice(0, 2)
+      });
+      
+      // NOTA: El filtro de tiempo ya se aplica en el backend, no necesitamos duplicarlo aquí
+      console.log('ℹ️ Backend ya aplicó filtro de tiempo (vuelos deben salir en +1 hora)');
+      
+      // Verificar si hay vuelos después del filtro del backend
+      if (filteredOutbound.length === 0 && filteredReturn.length === 0) {
+        console.log('⚠️ No hay vuelos después del filtro de tiempo del backend');
+      }
+      
+      // Debug: Mostrar algunos vuelos de ejemplo si los hay
+      if (filteredOutbound.length > 0) {
+        console.log('✅ Ejemplo de vuelos outbound recibidos:', filteredOutbound.slice(0, 3).map(f => ({
+          id: f.id,
+          flightNumber: f.flightNumber || (f as any).codigovuelo,
+          origin: f.origin,
+          destination: f.destination,
+          departureDate: f.departureDate,
+          departureTime: f.departureTime,
+          price: f.price,
+          costo: (f as any).costo
+        })));
+      }
       
       // Solo aplicar filtro de precio si el usuario ha modificado el rango
       // No aplicar filtro si es el rango por defecto completo
@@ -387,12 +472,13 @@ function BusquedaContent() {
         
         const filterByPrice = (flights: any[]) => {
           return flights.filter(flight => {
-            // Verificar múltiples posibles campos de precio
-            const price = flight.costo || flight.price || 0;
+            // El backend envía tanto 'price' como 'costo' - usar 'price' que es el normalizado
+            const price = flight.price || flight.costo || 0;
             console.log('💰 DEBUG: Flight price check:', { 
               flightId: flight.id, 
-              costo: flight.costo, 
+              flightNumber: flight.flightNumber || flight.codigovuelo,
               price: flight.price, 
+              costo: flight.costo, 
               finalPrice: price,
               inRange: price >= minPrice && price <= maxPrice 
             });
@@ -413,46 +499,70 @@ function BusquedaContent() {
         console.log('💰 DEBUG: Saltando filtro de precio (rango por defecto o no especificado)');
       }
 
-      // Mensajes de error específicos por tipo de vuelo
-      if (!params.isRoundTrip) {
-        if (filteredOutbound.length === 0) {
-          setError(`No se encontraron vuelos disponibles de ${params.origin} a ${params.destination} para la fecha ${params.departureDate}.`);
-        }
-      } else {
-        if (filteredOutbound.length === 0 && filteredReturn.length === 0) {
-          setError(`No se encontraron vuelos disponibles que coincidan con tus criterios de búsqueda.`);
-        } else if (filteredOutbound.length === 0) {
-          setError(`No se encontraron vuelos de ida disponibles de ${params.origin} a ${params.destination} para la fecha ${params.departureDate}.`);
-        } else if (filteredReturn.length === 0) {
-          setError(`No se encontraron vuelos de regreso disponibles de ${params.destination} a ${params.origin} para la fecha ${params.returnDate}.`);
-        }
-      }
-
-      console.log('📊 DEBUG: Vuelos finales que se van a mostrar:', {
-        outbound: filteredOutbound.length,
-        return: filteredReturn.length,
-        outboundFlights: filteredOutbound,
-        returnFlights: filteredReturn
+      console.log('� RESULTADOS FINALES DESPUÉS DE TODOS LOS FILTROS:', {
+        outboundCount: filteredOutbound.length,
+        returnCount: filteredReturn.length,
+        hasOutbound: filteredOutbound.length > 0,
+        hasReturn: filteredReturn.length > 0,
+        searchType: params.isRoundTrip ? 'Ida y vuelta' : 'Solo ida'
       });
 
+      // Configurar mensajes de error específicos solo si no hay vuelos
+      if (filteredOutbound.length === 0) {
+        if (params.isRoundTrip) {
+          if (filteredReturn.length === 0) {
+            setError('No se encontraron vuelos que coincidan con tus criterios de búsqueda.');
+          } else {
+            setError('Se encontraron vuelos de regreso pero no vuelos de ida.');
+          }
+        } else {
+          setError('No se encontraron vuelos que coincidan con tus criterios de búsqueda.');
+        }
+      } else if (params.isRoundTrip && filteredReturn.length === 0) {
+        setError('Se encontraron vuelos de ida, pero no hay vuelos de regreso disponibles.');
+      }
+
+      // Establecer los resultados finales
       setFlights(filteredOutbound);
       setReturnFlights(filteredReturn);
+
+      console.log('✅ BÚSQUEDA COMPLETADA EXITOSAMENTE');
+      console.log(`📊 Mostrando ${filteredOutbound.length} vuelos de ida y ${filteredReturn.length} vuelos de regreso`);
+
     } catch (err: any) {
-      console.error("❌ Error searching flights:", err);
+      console.error("❌ ERROR CRÍTICO EN BÚSQUEDA:", err);
+      
+      // Log detallado del error para debugging
+      console.log('🔍 Análisis detallado del error:', {
+        errorType: typeof err,
+        errorName: err?.name,
+        errorMessage: err?.message,
+        hasApiResponse: !!err?.apiResponse,
+        apiResponse: err?.apiResponse,
+        errorStack: err?.stack?.slice(0, 300)
+      });
+      
+      let errorMessage = "Error al buscar vuelos. Por favor intenta nuevamente.";
       
       if (err.apiResponse) {
-        setError(err.apiResponse.error || err.apiResponse.message || "Error al buscar vuelos.");
+        errorMessage = err.apiResponse.error || err.apiResponse.message || errorMessage;
+        console.log('❌ Error específico de la API:', err.apiResponse);
       } else if (err.message) {
-        setError(err.message);
-      } else {
-        setError("Error al buscar vuelos. Por favor intenta nuevamente.");
+        if (err.message.includes('Failed to fetch')) {
+          errorMessage = "Error de conexión. Verifica que el servidor esté funcionando.";
+        } else {
+          errorMessage = err.message;
+        }
+        console.log('❌ Error con mensaje:', err.message);
       }
       
+      setError(errorMessage);
       setFlights([]);
       setReturnFlights([]);
     } finally {
       setLoading(false);
       setSearchLoading(false);
+      console.log('🏁 Proceso de búsqueda finalizado');
     }
   };
 
@@ -518,15 +628,19 @@ function BusquedaContent() {
   };
 
   const handleSearch = () => {
+    console.log('🔍 Iniciando búsqueda con datos:', searchData);
+    
     if (!validateSearch()) {
+      console.log('❌ Búsqueda cancelada por errores de validación');
       setSnackbar({
         open: true,
-        message: "Por favor completa todos los campos correctamente",
+        message: "Por favor completa al menos un campo de búsqueda",
         severity: "error"
       });
       return;
     }
 
+    console.log('✅ Validación pasada, procediendo con búsqueda');
     setSearchErrors({});
     setSearchLoading(true);
     searchFlights(searchData);
@@ -916,19 +1030,54 @@ function BusquedaContent() {
       {/* Formulario adicional para filtros */}
       <SearchSection>
         <Container maxWidth="xl">
-          <Typography 
-            variant="h5" 
-            component="h2" 
-            gutterBottom 
-            sx={{ 
-              fontWeight: "bold", 
-              color: "#1e40af", 
-              textAlign: "center",
-              mb: 3
-            }}
-          >
-            Filtrar por Precio
-          </Typography>
+          <Box sx={{ textAlign: "center", mb: 3 }}>
+            <Typography 
+              variant="h5" 
+              component="h2" 
+              gutterBottom 
+              sx={{ 
+                fontWeight: "bold", 
+                color: "#1e40af", 
+                textAlign: "center",
+                mb: 2
+              }}
+            >
+              Filtrar por Precio
+            </Typography>
+            
+            <Box 
+              sx={{ 
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 2,
+                mb: 3,
+                backgroundColor: "rgba(5, 142, 208, 0.05)",
+                borderRadius: "12px",
+                padding: "12px 20px",
+                border: "1px solid rgba(5, 142, 208, 0.2)"
+              }}
+            >
+              <Icon 
+                name="Info" 
+                sx={{ 
+                  color: "#0369a1", 
+                  fontSize: "20px"
+                }} 
+              />
+              <Typography 
+                variant="body2" 
+                sx={{ 
+                  color: "#374151",
+                  fontWeight: "500",
+                  fontSize: "0.9rem",
+                  textAlign: "center"
+                }}
+              >
+                <strong>Búsqueda inteligente:</strong> Completa cualquier campo (origen, destino o fecha) para descubrir vuelos disponibles
+              </Typography>
+            </Box>
+          </Box>
           
 
 
@@ -1103,8 +1252,49 @@ function BusquedaContent() {
                 {flights.map((outboundFlight) => (
                   <FlightCard key={outboundFlight.id}>
                     <CardContent sx={{ p: 3 }}>
+                      {/* Ruta principal claramente visible */}
+                      <Box sx={{ 
+                        display: "flex", 
+                        alignItems: "center", 
+                        justifyContent: "center",
+                        mb: 3,
+                        p: 2,
+                        backgroundColor: "#f0f9ff",
+                        borderRadius: 2,
+                        border: "1px solid #0ea5e9"
+                      }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                          <Box sx={{ textAlign: "center" }}>
+                            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#0ea5e9" }}>
+                              {outboundFlight.origen || outboundFlight.origin}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: "#64748b", textTransform: "uppercase" }}>
+                              Origen
+                            </Typography>
+                          </Box>
+                          
+                          <Icon 
+                            name="East" 
+                            sx={{ 
+                              color: "#10b981", 
+                              fontSize: "2rem",
+                              mx: 2
+                            }} 
+                          />
+                          
+                          <Box sx={{ textAlign: "center" }}>
+                            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#0ea5e9" }}>
+                              {outboundFlight.destino || outboundFlight.destination}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: "#64748b", textTransform: "uppercase" }}>
+                              Destino
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </Box>
+
                       <Typography variant="h6" component="h3" sx={{ fontWeight: "bold", color: "#1e40af", mb: 2 }}>
-                        Vuelo de Ida: {outboundFlight.origen} → {outboundFlight.destino}
+                        Vuelo de Ida: {outboundFlight.flightNumber || outboundFlight.codigovuelo}
                       </Typography>
                       
                       {/* Barra compacta del vuelo de ida */}
@@ -1263,6 +1453,46 @@ function BusquedaContent() {
                             }}
                           >
                             <CardContent sx={{ p: 2 }}>
+                              {/* Ruta del vuelo de regreso */}
+                              <Box sx={{ 
+                                display: "flex", 
+                                alignItems: "center", 
+                                justifyContent: "center",
+                                mb: 2,
+                                p: 1.5,
+                                backgroundColor: "#f0fdf4",
+                                borderRadius: 1.5,
+                                border: "1px solid #22c55e"
+                              }}>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                                  <Box sx={{ textAlign: "center" }}>
+                                    <Typography variant="h6" sx={{ fontWeight: "bold", color: "#22c55e" }}>
+                                      {returnFlight.origen || returnFlight.origin}
+                                    </Typography>
+                                    <Typography variant="caption" sx={{ color: "#64748b", fontSize: "0.7rem" }}>
+                                      ORIGEN
+                                    </Typography>
+                                  </Box>
+                                  
+                                  <Icon 
+                                    name="East" 
+                                    sx={{ 
+                                      color: "#f59e0b", 
+                                      fontSize: "1.5rem"
+                                    }} 
+                                  />
+                                  
+                                  <Box sx={{ textAlign: "center" }}>
+                                    <Typography variant="h6" sx={{ fontWeight: "bold", color: "#22c55e" }}>
+                                      {returnFlight.destino || returnFlight.destination}
+                                    </Typography>
+                                    <Typography variant="caption" sx={{ color: "#64748b", fontSize: "0.7rem" }}>
+                                      DESTINO
+                                    </Typography>
+                                  </Box>
+                                </Box>
+                              </Box>
+
                               {/* Barra compacta del vuelo de regreso */}
                               <Box 
                                 sx={{ 

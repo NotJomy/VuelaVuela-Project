@@ -2,6 +2,9 @@ import * as VueloModel from "../models/vueloModel.js";
 import pool from "../database.js";
 import { getPoolStats, generatePoolReport } from "../utils/connectionMonitor.js";
 
+// Importar función de filtro de tiempo del modelo
+const { getTimeFilterSQL } = VueloModel;
+
 export const getVuelos = async (req, res) => {
   try {
     const vuelos = await VueloModel.getAllVuelos();
@@ -109,15 +112,26 @@ export const removeVuelo = async (req, res) => {
 export const searchVuelos = async (req, res) => {
   const { origin, destination, departureDate, returnDate, passengers, isOneWay } = req.query;
 
+  // 🧪 DEBUGGING: Log de parámetros recibidos
+  console.log('🧪 DEBUGGING - Parámetros recibidos en backend:', {
+    origin,
+    destination, 
+    departureDate,
+    returnDate,
+    passengers,
+    isOneWay,
+    queryCompleta: req.query
+  });
+
   // Variable para manejar una sola conexión
   let client = null;
 
   try {
-    // Validar parámetros requeridos
-    if (!origin || !destination || !departureDate) {
+    // Validar que al menos un parámetro de búsqueda esté presente
+    if (!origin && !destination && !departureDate) {
       return res.status(400).json({ 
-        error: "Faltan parámetros requeridos",
-        required: ["origin", "destination", "departureDate"]
+        error: "Debe proporcionar al menos un parámetro de búsqueda",
+        options: ["origin", "destination", "departureDate"]
       });
     }
 
@@ -127,23 +141,21 @@ export const searchVuelos = async (req, res) => {
     // Normalizar returnDate - si viene como "undefined" o está vacío, tratarlo como null
     const normalizedReturnDate = returnDate && returnDate !== 'undefined' && returnDate.trim() !== '' ? returnDate : null;
 
-    // Si no es vuelo único, validar returnDate
-    if (!isOneWayFlight && !normalizedReturnDate) {
-      return res.status(400).json({ 
-        error: "returnDate es requerido para vuelos de ida y vuelta",
-        required: ["returnDate"]
-      });
+    // Si no es vuelo único, validar returnDate solo si es requerido para vuelos de ida y vuelta completos
+    if (!isOneWayFlight && normalizedReturnDate === null && origin && destination) {
+      console.log('⚠️ Vuelo de ida y vuelta sin fecha de regreso, se buscará solo ida');
     }
 
     console.log(`🔍 Tipo de vuelo: ${isOneWayFlight ? 'Solo ida' : 'Ida y vuelta'}`);
+    console.log(`🔍 Parámetros de búsqueda:`, { origin, destination, departureDate, normalizedReturnDate });
     
     // ===== OPTIMIZACIÓN: Usar una sola conexión para todas las consultas =====
     console.log('🔗 Obteniendo conexión del pool...');
     client = await pool.connect();
     console.log('✅ Conexión obtenida exitosamente');
 
-    // Consulta SQL optimizada para vuelos con cálculo de asientos disponibles
-    const flightSearchQuery = `
+    // Construir consulta SQL dinámica basada en parámetros disponibles
+    let flightSearchQuery = `
       SELECT *, 
        CASE 
          WHEN asientos IS NOT NULL THEN (
@@ -154,21 +166,42 @@ export const searchVuelos = async (req, res) => {
          ELSE 0
        END as asientos_disponibles_calculados
        FROM Vuelo 
-       WHERE LOWER(origen) = LOWER($1) 
-       AND LOWER(destino) = LOWER($2) 
-       AND fechaSalida = $3 
-       AND estado = 'disponible'
-       ORDER BY horaSalida ASC`;
+       WHERE estado = 'disponible'
+       ${getTimeFilterSQL()}`;
+    
+    const queryParams = [];
+    let paramIndex = 1;
+
+    // Agregar condiciones según los parámetros proporcionados
+    if (origin) {
+      flightSearchQuery += ` AND LOWER(origen) = LOWER($${paramIndex})`;
+      queryParams.push(origin);
+      paramIndex++;
+    }
+
+    if (destination) {
+      flightSearchQuery += ` AND LOWER(destino) = LOWER($${paramIndex})`;
+      queryParams.push(destination);
+      paramIndex++;
+    }
+
+    if (departureDate) {
+      flightSearchQuery += ` AND fechaSalida = $${paramIndex}`;
+      queryParams.push(departureDate);
+      paramIndex++;
+    }
+
+    flightSearchQuery += ` ORDER BY horaSalida ASC`;
 
     // Buscar vuelos de ida usando la conexión compartida
-    console.log(`🔍 Buscando vuelos de ida: ${origin} → ${destination} (${departureDate})`);
-    console.log(`🔍 Parámetros de búsqueda exactos:`);
-    console.log(`   - Origen (LOWER): "${origin.toLowerCase()}"`);
-    console.log(`   - Destino (LOWER): "${destination.toLowerCase()}"`);
-    console.log(`   - Fecha: "${departureDate}"`);
-    console.log(`   - Tipo: isOneWay = ${isOneWayFlight}`);
+    console.log(`🔍 Buscando vuelos con parámetros flexibles:`);
+    console.log(`   - Origen: ${origin || 'cualquiera'}`);
+    console.log(`   - Destino: ${destination || 'cualquiera'}`);  
+    console.log(`   - Fecha: ${departureDate || 'cualquiera'}`);
+    console.log(`   - Consulta SQL: ${flightSearchQuery}`);
+    console.log(`   - Parámetros: [${queryParams.join(', ')}]`);
     
-    const outboundResult = await client.query(flightSearchQuery, [origin, destination, departureDate]);
+    const outboundResult = await client.query(flightSearchQuery, queryParams);
     console.log(`🔍 Vuelos encontrados (antes de filtro asientos): ${outboundResult.rows.length}`);
     
     // Debug: Mostrar todos los vuelos encontrados
@@ -184,22 +217,25 @@ export const searchVuelos = async (req, res) => {
     } else {
       console.log(`❌ No se encontraron vuelos en la BD con estos criterios`);
       
-      // Debug adicional: Buscar vuelos similares sin filtros estrictos
-      console.log(`🔍 Buscando vuelos similares para debug...`);
-      const debugQuery = `
-        SELECT idvuelo, codigovuelo, origen, destino, fechasalida, estado 
-        FROM Vuelo 
-        WHERE (LOWER(origen) LIKE LOWER($1) OR LOWER(destino) LIKE LOWER($2))
-        LIMIT 10`;
-      
-      const debugResult = await client.query(debugQuery, [`%${origin}%`, `%${destination}%`]);
-      if (debugResult.rows.length > 0) {
-        console.log(`📋 Vuelos similares encontrados:`);
-        debugResult.rows.forEach((vuelo, index) => {
-          console.log(`   ${index + 1}. ${vuelo.codigovuelo}: ${vuelo.origen} → ${vuelo.destino} (${vuelo.fechasalida}) - Estado: ${vuelo.estado}`);
-        });
-      } else {
-        console.log(`❌ No se encontraron vuelos similares`);
+      // Debug adicional: Buscar vuelos similares sin filtros estrictos (solo si tenemos origen o destino)
+      if (origin || destination) {
+        console.log(`🔍 Buscando vuelos similares para debug...`);
+        const debugQuery = `
+          SELECT idvuelo, codigovuelo, origen, destino, fechasalida, estado 
+          FROM Vuelo 
+          WHERE (LOWER(origen) LIKE LOWER($1) OR LOWER(destino) LIKE LOWER($1))
+          LIMIT 10`;
+        
+        const searchTerm = origin || destination;
+        const debugResult = await client.query(debugQuery, [`%${searchTerm}%`]);
+        if (debugResult.rows.length > 0) {
+          console.log(`📋 Vuelos similares encontrados:`);
+          debugResult.rows.forEach((vuelo, index) => {
+            console.log(`   ${index + 1}. ${vuelo.codigovuelo}: ${vuelo.origen} → ${vuelo.destino} (${vuelo.fechasalida}) - Estado: ${vuelo.estado}`);
+          });
+        } else {
+          console.log(`❌ No se encontraron vuelos similares`);
+        }
       }
     }
     
@@ -207,23 +243,55 @@ export const searchVuelos = async (req, res) => {
       const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
       return asientosDisponibles > 0;
     });
-    console.log(`✅ Vuelos de ida encontrados (después de filtro asientos): ${outboundFlights.length}`);
+    console.log(`✅ Vuelos de ida encontrados (filtro de tiempo aplicado en SQL, solo filtro de asientos): ${outboundFlights.length}`);
+    
+    // 🧪 DEBUGGING: Mostrar vuelos encontrados con detalles completos
+    console.log('🧪 DEBUGGING - Vuelos encontrados después de filtros:', outboundFlights.map(f => ({
+      codigo: f.codigovuelo,
+      origen: f.origen,
+      destino: f.destino,
+      fecha: f.fechasalida,
+      asientos: f.asientos_disponibles_calculados
+    })));
 
-    // Buscar vuelos de regreso usando la MISMA conexión (si es necesario)
+    // Buscar vuelos de regreso usando la MISMA conexión (si es necesario y se tienen los parámetros)
     let returnFlights = [];
-    if (!isOneWayFlight && normalizedReturnDate) {
+    if (!isOneWayFlight && normalizedReturnDate && origin && destination) {
       console.log(`🔍 Buscando vuelos de regreso: ${destination} → ${origin} (${normalizedReturnDate})`);
-      const returnResult = await client.query(flightSearchQuery, [destination, origin, normalizedReturnDate]);
+      
+      // Construir consulta para vuelos de regreso
+      let returnSearchQuery = `
+        SELECT *, 
+         CASE 
+           WHEN asientos IS NOT NULL THEN (
+             SELECT COUNT(*)::integer 
+             FROM json_array_elements(asientos) AS asiento 
+             WHERE asiento->>'estado' = 'disponible'
+           )
+           ELSE 0
+         END as asientos_disponibles_calculados
+         FROM Vuelo 
+         WHERE estado = 'disponible'
+         ${getTimeFilterSQL()}
+         AND LOWER(origen) = LOWER($1) 
+         AND LOWER(destino) = LOWER($2) 
+         AND fechaSalida = $3
+         ORDER BY horaSalida ASC`;
+      
+      const returnResult = await client.query(returnSearchQuery, [destination, origin, normalizedReturnDate]);
       returnFlights = returnResult.rows.filter(vuelo => {
         const asientosDisponibles = vuelo.asientos_disponibles_calculados || 0;
         return asientosDisponibles > 0;
       });
-      console.log(`✅ Vuelos de regreso encontrados: ${returnFlights.length}`);
+      
+      console.log(`✅ Vuelos de regreso encontrados (filtro de tiempo aplicado en SQL): ${returnFlights.length}`);
     } else if (isOneWayFlight) {
       console.log(`ℹ️ Vuelo de solo ida - no se buscan vuelos de regreso`);
+    } else {
+      console.log(`ℹ️ Búsqueda sin vuelos de regreso - faltan parámetros completos para ida y vuelta`);
     }
 
-    // Formatear respuesta con asientos disponibles calculados
+    // Formatear respuesta con asientos disponibles calculados y filtros de tiempo aplicados
     const response = {
       searchCriteria: {
         origin,
@@ -270,7 +338,15 @@ export const searchVuelos = async (req, res) => {
       summary: {
         outboundCount: outboundFlights.length,
         returnCount: returnFlights.length,
-        hasResults: isOneWayFlight ? outboundFlights.length > 0 : (outboundFlights.length > 0 && returnFlights.length > 0)
+        hasResults: outboundFlights.length > 0,
+        searchType: isOneWayFlight ? 'Solo ida' : 'Ida y vuelta',
+        searchParameters: {
+          hasOrigin: !!origin,
+          hasDestination: !!destination, 
+          hasDepartureDate: !!departureDate,
+          hasReturnDate: !!normalizedReturnDate
+        },
+        message: `Búsqueda flexible realizada con ${queryParams.length} parámetro(s). Filtrados vuelos que salen en menos de 1 hora.`
       }
     };
 

@@ -294,26 +294,28 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
     const errors: SearchErrors = {};
     let isValid = true;
 
-    // Validar origen
-    if (!searchData.origin || searchData.origin.trim() === "") {
-      errors.origin = "El origen es requerido";
+    // Verificar que al menos un campo esté lleno
+    const hasOrigin = searchData.origin && searchData.origin.trim();
+    const hasDestination = searchData.destination && searchData.destination.trim();
+    const hasDepartureDate = searchData.departureDate;
+    const hasReturnDate = searchData.returnDate;
+    
+    const hasAnyField = hasOrigin || hasDestination || hasDepartureDate || hasReturnDate;
+    
+    if (!hasAnyField) {
+      errors.origin = "Por favor completa al menos un campo de búsqueda";
+      errors.destination = "Puedes buscar por origen, destino, fecha de salida o fecha de llegada";
       isValid = false;
     }
 
-    // Validar destino
-    if (!searchData.destination || searchData.destination.trim() === "") {
-      errors.destination = "El destino es requerido";
-      isValid = false;
-    }
+    // Validar restricciones solo si ambos campos están llenos
+    if (hasOrigin && hasDestination) {
+      if (searchData.origin === searchData.destination) {
+        errors.destination = "El destino debe ser diferente al origen";
+        isValid = false;
+      }
 
-    // Validar que origen y destino sean diferentes
-    if (searchData.origin && searchData.destination && searchData.origin === searchData.destination) {
-      errors.destination = "El destino debe ser diferente al origen";
-      isValid = false;
-    }
-
-    // Validar restricciones de vuelos
-    if (searchData.origin && searchData.destination) {
+      // Validar restricciones de vuelos solo si ambos están completos
       const esOrigenColombiano = CIUDADES_COLOMBIANAS.includes(searchData.origin);
       const esDestinoColombiano = CIUDADES_COLOMBIANAS.includes(searchData.destination);
       
@@ -324,33 +326,19 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
       }
     }
 
-    // Validar fecha de ida
-    if (!searchData.departureDate) {
-      errors.departureDate = "La fecha de ida es requerida";
+    // Validar fechas solo si están presentes
+    const today = dayjs().startOf('day');
+    
+    if (hasDepartureDate && dayjs(searchData.departureDate).isBefore(today)) {
+      errors.departureDate = "La fecha de salida no puede ser anterior a hoy";
       isValid = false;
-    } else {
-      const today = dayjs().startOf('day');
-      const departureDate = dayjs(searchData.departureDate);
-      
-      if (departureDate.isBefore(today)) {
-        errors.departureDate = "La fecha de ida no puede ser anterior a hoy";
-        isValid = false;
-      }
     }
 
-    // Validar fecha de regreso (solo si es ida y vuelta)
-    if (isRoundTrip) {
-      if (!searchData.returnDate) {
-        errors.returnDate = "La fecha de regreso es requerida";
+    // Solo validar fecha de regreso si es ida y vuelta Y si hay fecha de regreso
+    if (isRoundTrip && hasReturnDate) {
+      if (hasDepartureDate && dayjs(searchData.departureDate).isAfter(dayjs(searchData.returnDate))) {
+        errors.returnDate = "La fecha de regreso no puede ser anterior a la fecha de salida";
         isValid = false;
-      } else if (searchData.departureDate) {
-        const departureDate = dayjs(searchData.departureDate);
-        const returnDate = dayjs(searchData.returnDate);
-        
-        if (returnDate.isBefore(departureDate)) {
-          errors.returnDate = "La fecha de regreso debe ser posterior a la fecha de ida";
-          isValid = false;
-        }
       }
     }
 
@@ -363,7 +351,7 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
     if (!validateSearch()) {
       setSnackbar({
         open: true,
-        message: "Por favor completa todos los campos correctamente",
+        message: "Por favor completa al menos un campo de búsqueda",
         severity: "error"
       });
       return;
@@ -384,14 +372,27 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
     }
 
     // Crear query params para la búsqueda (comportamiento por defecto)
-    const searchParams = new URLSearchParams({
-      origin: searchData.origin,
-      destination: searchData.destination,
-      departureDate: searchData.departureDate ? searchData.departureDate.format("YYYY-MM-DD") : "",
-      returnDate: isRoundTrip && searchData.returnDate ? searchData.returnDate.format("YYYY-MM-DD") : "",
-      passengers: searchData.passengers,
-      tripType: isRoundTrip ? "roundtrip" : "oneway"
-    });
+    const searchParams = new URLSearchParams();
+    
+    // Solo agregar parámetros que tienen valores
+    if (searchData.origin && searchData.origin.trim()) {
+      searchParams.append("origin", searchData.origin.trim());
+    }
+    
+    if (searchData.destination && searchData.destination.trim()) {
+      searchParams.append("destination", searchData.destination.trim());
+    }
+    
+    if (searchData.departureDate) {
+      searchParams.append("departureDate", searchData.departureDate.format("YYYY-MM-DD"));
+    }
+    
+    if (isRoundTrip && searchData.returnDate) {
+      searchParams.append("returnDate", searchData.returnDate.format("YYYY-MM-DD"));
+    }
+    
+    searchParams.append("passengers", searchData.passengers);
+    searchParams.append("tripType", isRoundTrip ? "roundtrip" : "oneway");
 
     // Navegar a la página de búsqueda
     router.push(`/busqueda?${searchParams.toString()}`);
@@ -465,7 +466,7 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
                   textAlign: "center", 
                   maxWidth: "500px", 
                   mx: "auto", 
-                  mb: 4,
+                  mb: 2,
                   color: "#374151",
                   fontSize: "1.1rem",
                   textShadow: "1px 1px 4px rgba(255, 255, 255, 0.9), 1px 1px 2px rgba(0, 0, 0, 0.3)", // Sombra más fuerte para mejor contraste
@@ -474,6 +475,69 @@ export default function FlightSearchForm({ className, onSearch, initialData }: F
               >
                 Las mejores ofertas de vuelos te esperan. ¿A dónde te llevamos hoy?
               </Typography>
+              
+              <Box 
+                sx={{ 
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 2,
+                  mb: 4,
+                  backgroundColor: "rgba(255, 255, 255, 0.85)",
+                  borderRadius: "16px",
+                  padding: "16px 24px",
+                  maxWidth: "600px",
+                  mx: "auto",
+                  boxShadow: "0 4px 20px rgba(0, 0, 0, 0.1)",
+                  border: "1px solid rgba(5, 142, 208, 0.2)"
+                }}
+              >
+                <Box
+                  sx={{
+                    backgroundColor: "#e0f2fe",
+                    borderRadius: "50%",
+                    p: 1.5,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    minWidth: "48px",
+                    height: "48px"
+                  }}
+                >
+                  <Icon 
+                    name="Info" 
+                    sx={{ 
+                      color: "#0369a1", 
+                      fontSize: "24px"
+                    }} 
+                  />
+                </Box>
+                <Box sx={{ textAlign: "left" }}>
+                  <Typography 
+                    variant="body1"
+                    sx={{ 
+                      color: "#1f2937",
+                      fontWeight: "600",
+                      fontSize: "1rem",
+                      lineHeight: 1.3,
+                      mb: 0.5
+                    }}
+                  >
+                    Búsqueda inteligente y flexible
+                  </Typography>
+                  <Typography 
+                    variant="body2" 
+                    sx={{ 
+                      color: "#6b7280",
+                      fontSize: "0.9rem",
+                      lineHeight: 1.4
+                    }}
+                  >
+                    Completa cualquier campo para descubrir vuelos disponibles. ¡Incluso con solo el origen o destino!
+                  </Typography>
+                </Box>
+              </Box>
+              
 
             {/* Switch para tipo de vuelo */}
             <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>

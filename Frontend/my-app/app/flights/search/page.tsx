@@ -104,10 +104,10 @@ interface FlightDetails {
 }
 
 interface SearchParams {
-  origin: string;
-  destination: string;
-  departureDate: string;
-  returnDate: string;
+  origin?: string;
+  destination?: string;
+  departureDate?: string;
+  returnDate?: string;
   passengers: string;
 }
 
@@ -478,12 +478,14 @@ function SearchResultsContent() {
                       label={`${searchCriteria.origin} → ${searchCriteria.destination}`}
                       sx={{ fontWeight: "500", fontSize: "0.9rem" }}
                     />
-                    <Chip
-                      icon={<Icon name="CalendarToday" />}
-                      label={formatDate(searchCriteria.departureDate)}
-                      variant="outlined"
-                      sx={{ fontWeight: "500", fontSize: "0.9rem" }}
-                    />
+                    {searchCriteria.departureDate && (
+                      <Chip
+                        icon={<Icon name="CalendarToday" />}
+                        label={formatDate(searchCriteria.departureDate)}
+                        variant="outlined"
+                        sx={{ fontWeight: "500", fontSize: "0.9rem" }}
+                      />
+                    )}
                     <Chip
                       icon={<Icon name="Person" />}
                       label={`${searchCriteria.passengers} pasajero${parseInt(searchCriteria.passengers) > 1 ? 's' : ''}`}
@@ -589,7 +591,7 @@ function SearchResultsContent() {
           <>
             {/* Outbound Flights */}
             <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937", mb: 3 }}>
-              Vuelos de Ida - {formatDate(searchCriteria!.departureDate)}
+              Vuelos de Ida{searchCriteria!.departureDate ? ` - ${formatDate(searchCriteria!.departureDate)}` : ''}
             </Typography>
             {flights.map((flight) => {
               const isExpanded = expandedFlight === flight.id;
@@ -808,7 +810,7 @@ function SearchResultsContent() {
 
             {/* Return Flights */}
             <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1f2937", mb: 3, mt: 6 }}>
-              Vuelos de Regreso - {formatDate(searchCriteria!.returnDate)}
+              Vuelos de Regreso{searchCriteria!.returnDate ? ` - ${formatDate(searchCriteria!.returnDate)}` : ''}
             </Typography>
             {returnFlights.map((flight) => (
               <FlightCard key={flight.id}>
