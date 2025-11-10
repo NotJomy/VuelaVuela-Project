@@ -6,6 +6,7 @@ import routes from "./routes/index.js";
 import cors from "cors";
 import { runAsientosMigrations } from "./utils/asientosMigrations.js";
 import { setupSocketHandlers } from "./sockets/chatSocket.js";
+import { inicializarCronJobs } from "./utils/cronJobs.js";
 
 dotenv.config();
 const app = express();
@@ -79,6 +80,10 @@ function startServer() {
   // Configurar Socket.io handlers
   console.log('🔌 Configurando Socket.io handlers...');
   setupSocketHandlers(io);
+  
+  // Inicializar cron jobs para reservas
+  console.log('⏰ Inicializando cron jobs...');
+  inicializarCronJobs();
   
   server.listen(PORT, (err) => {
     if (err) {

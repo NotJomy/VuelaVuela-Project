@@ -11,6 +11,8 @@ import recoveryRoutes from "./recovery_routes.js";
 import validationRoutes from "./validation_routes.js";
 import chatRoutes from "./chat.js";
 import tarjetasRoutes from "./tarjetas.js";
+import comprasRoutes from "./compras.js";
+import nuevasReservasRoutes from "./reservas.js";
 //import rootRoutes from "./root_routes.js";
 
 const router = express.Router();
@@ -31,6 +33,8 @@ router.use("/vuelos", vueloRoutes);
 router.use("/reservas", reservaRoutes);
 router.use("/chat", chatRoutes);
 router.use("/tarjetas", tarjetasRoutes);
+router.use("/compras", comprasRoutes);
+router.use("/booking/reservas", nuevasReservasRoutes);
 //router.use("/pagos", pagoRoutes);
 
 export default router;

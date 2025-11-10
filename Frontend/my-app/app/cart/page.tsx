@@ -144,10 +144,24 @@ export default function CartPage() {
 
 
 
-  const handleCheckout = () => {
-    showNotification("Procediendo al pago...", "success");
-    // Aquí puedes redirigir a la página de checkout
-    // router.push('/checkout');
+  const handleCheckout = (type: 'compra' | 'reserva') => {
+    if (flights.length === 0) {
+      showNotification("No hay vuelos en el carrito", "error");
+      return;
+    }
+
+    // Validar que no se excedan 5 pasajeros por vuelo
+    const invalidFlight = flights.find(f => f.passengers > 5);
+    if (invalidFlight) {
+      showNotification("Un vuelo no puede tener más de 5 pasajeros", "error");
+      return;
+    }
+
+    // Redirigir a la página de checkout con los datos necesarios
+    const flightIds = flights.map(f => f.idVuelo).join(',');
+    const passengers = flights.map(f => f.passengers).join(',');
+    
+    router.push(`/checkout?flights=${flightIds}&passengers=${passengers}&type=${type}`);
   };
 
   const subtotal = flights.reduce(
@@ -343,14 +357,36 @@ export default function CartPage() {
                 </div>
               </div>
 
-              {/* Botón de checkout */}
-              <button
-                onClick={handleCheckout}
-                disabled={flights.length === 0}
-                className={TailwindStyles.checkoutButton}
-              >
-                Continuar con el pago
-              </button>
+              {/* Botones de checkout */}
+              <div className="space-y-3">
+                <button
+                  onClick={() => handleCheckout('compra')}
+                  disabled={flights.length === 0}
+                  className="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-700
+                           hover:from-blue-700 hover:to-blue-800
+                           text-white font-bold rounded-xl
+                           transition-all duration-200 shadow-lg hover:shadow-xl
+                           disabled:opacity-50 disabled:cursor-not-allowed
+                           flex items-center justify-center gap-2"
+                >
+                  <Icon name="AttachMoney" className="w-5 h-5" />
+                  Comprar Ahora
+                </button>
+
+                <button
+                  onClick={() => handleCheckout('reserva')}
+                  disabled={flights.length === 0}
+                  className="w-full py-4 bg-gradient-to-r from-green-600 to-green-700
+                           hover:from-green-700 hover:to-green-800
+                           text-white font-bold rounded-xl
+                           transition-all duration-200 shadow-lg hover:shadow-xl
+                           disabled:opacity-50 disabled:cursor-not-allowed
+                           flex items-center justify-center gap-2"
+                >
+                  <Icon name="BookmarkAdd" className="w-5 h-5" />
+                  Reservar (24h gratis)
+                </button>
+              </div>
 
               {/* Beneficios */}
               <div className={TailwindStyles.cartBenefitsBox}>

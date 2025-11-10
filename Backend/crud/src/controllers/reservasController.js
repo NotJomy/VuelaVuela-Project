@@ -1,0 +1,524 @@
+import pool from '../database.js';
+import { createTransport } from 'nodemailer';
+
+// Configurar transporter de email
+const transporter = createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER || 'tu-email@gmail.com',
+    pass: process.env.EMAIL_PASSWORD || 'tu-password'
+  }
+});
+
+// Generar código único de reserva
+function generateReservaCode() {
+  const timestamp = Date.now().toString(36).toUpperCase();
+  const random = Math.random().toString(36).substring(2, 8).toUpperCase();
+  return `RSV-${timestamp}-${random}`;
+}
+
+// Crear una reserva
+export const crearReserva = async (req, res) => {
+  const client = await pool.connect();
+  
+  try {
+    await client.query('BEGIN');
+    
+    const {
+      idcliente,
+      idvuelo,
+      viajeros,
+      clase
+    } = req.body;
+
+    console.log('📅 === INICIANDO CREACIÓN DE RESERVA ===');
+    console.log('📦 Datos recibidos:', { idcliente, idvuelo, viajeros: viajeros?.length, clase });
+
+    // Validaciones básicas
+    if (!idcliente || !idvuelo || !viajeros || !clase) {
+      throw new Error('Faltan datos requeridos');
+    }
+
+    if (viajeros.length === 0 || viajeros.length > 5) {
+      throw new Error('Debe haber entre 1 y 5 viajeros');
+    }
+
+    // 1. Verificar disponibilidad de asientos
+    const vueloResult = await client.query(
+      'SELECT * FROM vuelo WHERE idvuelo = $1',
+      [idvuelo]
+    );
+
+    if (vueloResult.rows.length === 0) {
+      throw new Error('Vuelo no encontrado');
+    }
+
+    const vuelo = vueloResult.rows[0];
+
+    if (vuelo.asientosdisponibles < viajeros.length) {
+      throw new Error('No hay suficientes asientos disponibles');
+    }
+
+    // 2. Validar que el cliente no esté duplicado en el vuelo
+    const duplicadoCheck = await client.query(`
+      SELECT r.idreserva 
+      FROM reserva r
+      INNER JOIN viajeros_reserva vr ON r.idreserva = vr.idreserva
+      WHERE r.idvuelo = $1 AND vr.documento = $2 AND r.estado = 'pendiente'
+    `, [idvuelo, viajeros[0].documento]);
+
+    if (duplicadoCheck.rows.length > 0) {
+      throw new Error('Ya existe una reserva activa para este cliente en este vuelo');
+    }
+
+    // 3. Asignar asientos temporalmente
+    const asientosDisponibles = await client.query(`
+      SELECT numerosilla 
+      FROM asientos 
+      WHERE idvuelo = $1 AND clase = $2 AND estado = 'disponible'
+      ORDER BY numerosilla
+      LIMIT $3
+    `, [idvuelo, clase, viajeros.length]);
+
+    if (asientosDisponibles.rows.length < viajeros.length) {
+      throw new Error('No hay suficientes asientos disponibles');
+    }
+
+    const asientos = asientosDisponibles.rows.map(row => row.numerosilla);
+
+    // 4. Generar código y fechas
+    const codigoreserva = generateReservaCode();
+    const fechareserva = new Date().toISOString();
+    const fechaexpiracion = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // +24 horas
+
+    // 5. Crear la reserva
+    const reservaResult = await client.query(`
+      INSERT INTO reserva (idcliente, idvuelo, fechareserva, fechaexpiracion, estado, codigoreserva)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING *
+    `, [idcliente, idvuelo, fechareserva, fechaexpiracion, 'pendiente', codigoreserva]);
+
+    const reserva = reservaResult.rows[0];
+    console.log('✅ Reserva creada:', reserva.idreserva);
+
+    // 6. Guardar información de viajeros y bloquear asientos
+    for (let i = 0; i < viajeros.length; i++) {
+      const viajero = viajeros[i];
+      
+      // Guardar viajero
+      await client.query(`
+        INSERT INTO viajeros_reserva (
+          idreserva, documento, nombres, apellidos, fechanacimiento, 
+          genero, telefono, correo, nombrecontacto, telefonocontacto, 
+          numerosilla, clase
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `, [
+        reserva.idreserva,
+        viajero.documento,
+        viajero.nombres,
+        viajero.apellidos,
+        viajero.fechaNacimiento,
+        viajero.genero,
+        viajero.telefono,
+        viajero.correo,
+        viajero.nombreContacto,
+        viajero.telefonoContacto,
+        asientos[i],
+        clase
+      ]);
+
+      // Bloquear asiento temporalmente
+      await client.query(`
+        UPDATE asientos 
+        SET estado = 'reservado', idreserva = $1 
+        WHERE idvuelo = $2 AND numerosilla = $3
+      `, [reserva.idreserva, idvuelo, asientos[i]]);
+    }
+
+    // 7. Reducir asientos disponibles temporalmente
+    await client.query(
+      'UPDATE vuelo SET asientosdisponibles = asientosdisponibles - $1 WHERE idvuelo = $2',
+      [viajeros.length, idvuelo]
+    );
+
+    await client.query('COMMIT');
+    console.log('✅ Transacción de reserva completada');
+
+    // 8. Enviar emails de confirmación de reserva
+    for (let i = 0; i < viajeros.length; i++) {
+      const viajero = viajeros[i];
+      try {
+        await transporter.sendMail({
+          from: process.env.EMAIL_USER || 'noreply@vuelavuela.com',
+          to: viajero.correo,
+          subject: `Reserva confirmada - ${codigoreserva}`,
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #059669;">¡Tu reserva está confirmada! 📅</h2>
+              <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p style="margin: 0;"><strong>⏰ Importante:</strong> Tu reserva expira en 24 horas. Completa tu pago antes de: <strong>${new Date(fechaexpiracion).toLocaleString('es-CO')}</strong></p>
+              </div>
+              <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <p><strong>Código de reserva:</strong> ${codigoreserva}</p>
+                <p><strong>Pasajero:</strong> ${viajero.nombres} ${viajero.apellidos}</p>
+                <p><strong>Documento:</strong> ${viajero.documento}</p>
+                <p><strong>Asiento (temporal):</strong> ${asientos[i]}</p>
+                <p><strong>Clase:</strong> ${clase === 'economica' ? 'Económica' : 'Primera Clase'}</p>
+              </div>
+              <div style="background: #e0f2fe; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <h3 style="color: #0369a1;">Detalles del Vuelo</h3>
+                <p><strong>Origen:</strong> ${vuelo.origen}</p>
+                <p><strong>Destino:</strong> ${vuelo.destino}</p>
+                <p><strong>Fecha:</strong> ${new Date(vuelo.fechasalida).toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                <p><strong>Hora:</strong> ${vuelo.horasalida}</p>
+              </div>
+              <div style="text-align: center; margin-top: 30px;">
+                <a href="http://localhost:3000/confirmar-reserva?idreserva=${reserva.idreserva}" style="background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; display: inline-block;">Completar Pago</a>
+              </div>
+            </div>
+          `
+        });
+        console.log(`✅ Email de reserva enviado a ${viajero.correo}`);
+      } catch (emailError) {
+        console.error('Error enviando email:', emailError);
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Reserva creada exitosamente',
+      reserva: {
+        idreserva: reserva.idreserva,
+        codigoreserva: reserva.codigoreserva,
+        fechareserva: reserva.fechareserva,
+        fechaexpiracion: reserva.fechaexpiracion
+      }
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('❌ Error en crearReserva:', error);
+    res.status(400).json({
+      success: false,
+      error: error.message || 'Error al procesar la reserva'
+    });
+  } finally {
+    client.release();
+  }
+};
+
+// Obtener reservas de un cliente
+export const getReservasByCliente = async (req, res) => {
+  try {
+    const { idcliente } = req.params;
+
+    const result = await pool.query(`
+      SELECT 
+        r.*,
+        v.origen,
+        v.destino,
+        v.fechasalida,
+        v.horasalida,
+        v.fechallegada,
+        v.horallegada,
+        v.duracion,
+        v.costo
+      FROM reserva r
+      INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
+      WHERE r.idcliente = $1 AND r.estado = 'pendiente'
+      ORDER BY r.fechareserva DESC
+    `, [idcliente]);
+
+    res.json({
+      success: true,
+      data: result.rows
+    });
+  } catch (error) {
+    console.error('Error obteniendo reservas:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error al obtener reservas'
+    });
+  }
+};
+
+// Cancelar una reserva
+export const cancelarReserva = async (req, res) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { idreserva } = req.params;
+
+    // Obtener información de la reserva
+    const reservaResult = await client.query(
+      'SELECT * FROM reserva WHERE idreserva = $1',
+      [idreserva]
+    );
+
+    if (reservaResult.rows.length === 0) {
+      throw new Error('Reserva no encontrada');
+    }
+
+    const reserva = reservaResult.rows[0];
+
+    if (reserva.estado !== 'pendiente') {
+      throw new Error('Solo se pueden cancelar reservas pendientes');
+    }
+
+    // Verificar que no haya expirado (máximo 24 horas)
+    const horasTranscurridas = (new Date() - new Date(reserva.fechareserva)) / (1000 * 60 * 60);
+    
+    if (horasTranscurridas > 24) {
+      throw new Error('La reserva ya expiró');
+    }
+
+    // Obtener viajeros
+    const viajerosResult = await client.query(
+      'SELECT * FROM viajeros_reserva WHERE idreserva = $1',
+      [idreserva]
+    );
+
+    const viajeros = viajerosResult.rows;
+
+    // Actualizar estado de la reserva
+    await client.query(
+      'UPDATE reserva SET estado = $1 WHERE idreserva = $2',
+      ['cancelada', idreserva]
+    );
+
+    // Liberar asientos
+    await client.query(
+      'UPDATE asientos SET estado = $1, idreserva = NULL WHERE idreserva = $2',
+      ['disponible', idreserva]
+    );
+
+    // Devolver asientos al vuelo
+    await client.query(
+      'UPDATE vuelo SET asientosdisponibles = asientosdisponibles + $1 WHERE idvuelo = $2',
+      [viajeros.length, reserva.idvuelo]
+    );
+
+    await client.query('COMMIT');
+
+    // Enviar emails de cancelación
+    for (const viajero of viajeros) {
+      try {
+        await transporter.sendMail({
+          from: process.env.EMAIL_USER || 'noreply@vuelavuela.com',
+          to: viajero.correo,
+          subject: `Reserva cancelada - ${reserva.codigoreserva}`,
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #dc2626;">Reserva Cancelada</h2>
+              <p>Hola ${viajero.nombres} ${viajero.apellidos},</p>
+              <p>Tu reserva con código <strong>${reserva.codigoreserva}</strong> ha sido cancelada exitosamente.</p>
+              <p>No se realizó ningún cargo ya que era una reserva sin pago.</p>
+              <p>Gracias por usar VuelaVuela.</p>
+            </div>
+          `
+        });
+      } catch (emailError) {
+        console.error('Error enviando email de cancelación:', emailError);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Reserva cancelada exitosamente'
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error cancelando reserva:', error);
+    res.status(400).json({
+      success: false,
+      error: error.message || 'Error al cancelar la reserva'
+    });
+  } finally {
+    client.release();
+  }
+};
+
+// Confirmar una reserva (convertir a compra)
+export const confirmarReserva = async (req, res) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { idreserva } = req.params;
+    const { metodopago } = req.body;
+
+    console.log('✨ === CONFIRMANDO RESERVA ===');
+    console.log('📦 Datos:', { idreserva, metodopago });
+
+    // Obtener reserva
+    const reservaResult = await client.query(`
+      SELECT r.*, v.costo, v.fechasalida, v.horasalida
+      FROM reserva r
+      INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
+      WHERE r.idreserva = $1
+    `, [idreserva]);
+
+    if (reservaResult.rows.length === 0) {
+      throw new Error('Reserva no encontrada');
+    }
+
+    const reserva = reservaResult.rows[0];
+
+    if (reserva.estado !== 'pendiente') {
+      throw new Error('La reserva no está pendiente');
+    }
+
+    // Verificar que no haya expirado
+    if (new Date() > new Date(reserva.fechaexpiracion)) {
+      throw new Error('La reserva ya expiró');
+    }
+
+    // Obtener viajeros
+    const viajerosResult = await client.query(
+      'SELECT * FROM viajeros_reserva WHERE idreserva = $1',
+      [idreserva]
+    );
+
+    const viajeros = viajerosResult.rows;
+    const cantidadViajeros = viajeros.length;
+
+    // Calcular total a pagar basado en la clase
+    let totalPagado = 0;
+    for (const viajero of viajeros) {
+      const costoBase = parseFloat(reserva.costo);
+      totalPagado += viajero.clase === 'primera' ? costoBase * 1.5 : costoBase;
+    }
+
+    // Validar método de pago
+    const tarjetaResult = await client.query(
+      'SELECT * FROM metodopago WHERE idmetodo = $1 AND idcliente = $2',
+      [metodopago, reserva.idcliente]
+    );
+
+    if (tarjetaResult.rows.length === 0) {
+      throw new Error('Método de pago no encontrado');
+    }
+
+    const tarjeta = tarjetaResult.rows[0];
+    const saldoActual = parseFloat(tarjeta.saldo) || 0;
+
+    if (saldoActual < totalPagado) {
+      throw new Error('Saldo insuficiente');
+    }
+
+    // Descontar saldo
+    await client.query(
+      'UPDATE metodopago SET saldo = saldo - $1 WHERE idmetodo = $2',
+      [totalPagado, metodopago]
+    );
+
+    // Crear la compra
+    const codigocompra = `CMP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const referenciapago = `REF-${Date.now()}`;
+
+    const compraResult = await client.query(`
+      INSERT INTO compra (idcliente, idvuelo, fechacompra, totalpagado, estado, metodopago, referenciapago, codigocompra)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *
+    `, [reserva.idcliente, reserva.idvuelo, new Date().toISOString(), totalPagado, 'confirmada', metodopago.toString(), referenciapago, codigocompra]);
+
+    const compra = compraResult.rows[0];
+
+    // Copiar viajeros a viajeros_compra y actualizar asientos
+    for (const viajero of viajeros) {
+      await client.query(`
+        INSERT INTO viajeros_compra (
+          idcompra, documento, nombres, apellidos, fechanacimiento, 
+          genero, telefono, correo, nombrecontacto, telefonocontacto, 
+          numerosilla, clase
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `, [
+        compra.idcompra,
+        viajero.documento,
+        viajero.nombres,
+        viajero.apellidos,
+        viajero.fechanacimiento,
+        viajero.genero,
+        viajero.telefono,
+        viajero.correo,
+        viajero.nombrecontacto,
+        viajero.telefonocontacto,
+        viajero.numerosilla,
+        viajero.clase
+      ]);
+
+      // Cambiar asiento de reservado a ocupado
+      await client.query(`
+        UPDATE asientos 
+        SET estado = 'ocupado', idcompra = $1, idreserva = NULL 
+        WHERE idreserva = $2 AND numerosilla = $3
+      `, [compra.idcompra, idreserva, viajero.numerosilla]);
+    }
+
+    // Marcar reserva como confirmada
+    await client.query(
+      'UPDATE reserva SET estado = $1 WHERE idreserva = $2',
+      ['confirmada', idreserva]
+    );
+
+    await client.query('COMMIT');
+    console.log('✅ Reserva confirmada y convertida a compra');
+
+    // Enviar emails de confirmación
+    const vueloResult = await pool.query('SELECT * FROM vuelo WHERE idvuelo = $1', [reserva.idvuelo]);
+    const vuelo = vueloResult.rows[0];
+
+    for (const viajero of viajeros) {
+      try {
+        await transporter.sendMail({
+          from: process.env.EMAIL_USER || 'noreply@vuelavuela.com',
+          to: viajero.correo,
+          subject: `Pago confirmado - ${codigocompra}`,
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #059669;">¡Tu pago ha sido confirmado! ✈️</h2>
+              <div style="background: #d1fae5; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                <p style="margin: 0;">Tu reserva <strong>${reserva.codigoreserva}</strong> ahora es una compra confirmada.</p>
+              </div>
+              <div style="background: #f3f4f6; padding: 20px; border-radius: 8px;">
+                <p><strong>Código de compra:</strong> ${codigocompra}</p>
+                <p><strong>Pasajero:</strong> ${viajero.nombres} ${viajero.apellidos}</p>
+                <p><strong>Asiento:</strong> ${viajero.numerosilla}</p>
+                <p><strong>Monto pagado:</strong> $${totalPagado.toLocaleString('es-CO')} COP</p>
+              </div>
+              <p style="margin-top: 20px;">Buen viaje! ✈️</p>
+            </div>
+          `
+        });
+      } catch (emailError) {
+        console.error('Error enviando email:', emailError);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Reserva confirmada exitosamente',
+      compra: {
+        idcompra: compra.idcompra,
+        codigocompra: compra.codigocompra,
+        totalpagado: compra.totalpagado
+      }
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('❌ Error confirmando reserva:', error);
+    res.status(400).json({
+      success: false,
+      error: error.message || 'Error al confirmar la reserva'
+    });
+  } finally {
+    client.release();
+  }
+};
