@@ -14,6 +14,20 @@ import {
 class BookingService {
   private static baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+  // Obtener headers con autorización
+  private static getAuthHeaders(): HeadersInit {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('vuelavuela_token') : null;
+    
+    if (!token) {
+      throw new Error('Token de acceso requerido');
+    }
+    
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    };
+  }
+
   // Generar código único para compra o reserva
   private static generateCode(type: 'compra' | 'reserva'): string {
     const timestamp = Date.now().toString(36).toUpperCase();
@@ -29,9 +43,7 @@ class BookingService {
       
       const response = await fetch(`${this.baseURL}/vuelos/${data.idvuelo}/disponibilidad`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify({
           cantidad: data.cantidad,
           clase: data.clase,
@@ -82,9 +94,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/compras`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify(compraData),
       });
 
@@ -130,9 +140,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/booking/reservas`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify(reservaData),
       });
 
@@ -157,9 +165,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/compras/${idcompra}/cancelar`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
       });
 
       const result = await response.json();
@@ -183,9 +189,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/booking/reservas/${idreserva}/cancelar`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
       });
 
       const result = await response.json();
@@ -209,9 +213,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/compras/cliente/${idcliente}`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
       });
 
       const result = await response.json();
@@ -235,9 +237,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/booking/reservas/cliente/${idcliente}`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
       });
 
       const result = await response.json();
@@ -264,9 +264,7 @@ class BookingService {
 
       const response = await fetch(`${this.baseURL}/booking/reservas/${idreserva}/confirmar`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify({ idmetodopago }),
       });
 

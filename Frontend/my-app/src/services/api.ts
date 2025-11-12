@@ -1179,6 +1179,29 @@ class ApiService {
     }
   }
 
+  // Obtener datos completos del cliente por ID
+  async getClienteById(id: number): Promise<Client> {
+    console.log('📋 === API: Obteniendo datos completos del cliente ===');
+    console.log('🔍 ID del cliente:', id);
+    
+    try {
+      const response = await this.request<Client>(`/clientes/${id}`, {
+        method: 'GET'
+      });
+
+      console.log('✅ Datos del cliente obtenidos:', response);
+      return response;
+      
+    } catch (error) {
+      console.error('❌ Error obteniendo datos del cliente:', error);
+      throw new Error(
+        error instanceof Error 
+          ? error.message 
+          : 'Error al obtener datos del cliente'
+      );
+    }
+  }
+
   // ==================== VUELOS ====================
   
   async searchFlights(searchParams: {
