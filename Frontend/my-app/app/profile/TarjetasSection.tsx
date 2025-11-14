@@ -175,7 +175,7 @@ export default function TarjetasSection({ userId, onSuccess, onError }: Tarjetas
         if (response.data.length > 0) {
           // Si no hay tarjeta seleccionada o la tarjeta seleccionada ya no existe
           const tarjetaActualExiste = selectedTarjeta && 
-            response.data.some(t => t.idmetodo === selectedTarjeta.idmetodo);
+            response.data.some((t: TarjetaData) => t.idmetodo === selectedTarjeta.idmetodo);
           
           if (!selectedTarjeta || !tarjetaActualExiste) {
             setSelectedTarjeta(response.data[0]);
@@ -227,9 +227,10 @@ export default function TarjetasSection({ userId, onSuccess, onError }: Tarjetas
       }
     } catch (error) {
       console.error('❌ Error eliminando tarjeta:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Error al eliminar la tarjeta';
       setNotification({
         open: true,
-        message: error.message || 'Error al eliminar la tarjeta',
+        message: errorMessage,
         severity: 'error'
       });
       onError?.('Error al eliminar la tarjeta');

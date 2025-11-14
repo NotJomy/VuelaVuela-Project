@@ -59,6 +59,17 @@ export default function CartPage() {
     loadCart();
   }, [user, isAuthenticated, authLoading, router]);
 
+  // Actualizar estado de expiración cada minuto
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (user && isAuthenticated && flights.length > 0) {
+        loadCart(); // Recargar carrito para actualizar estado de expiración
+      }
+    }, 60000); // Cada 60 segundos
+
+    return () => clearInterval(interval);
+  }, [user, isAuthenticated, flights.length]);
+
   // Mostrar notificación temporal
   const showNotification = (message: string, type: "success" | "error" | "info") => {
     setNotification({ message, type });
@@ -72,10 +83,14 @@ export default function CartPage() {
   };
 
   const handleSelectAll = () => {
-    if (selectedFlights.length === flights.length) {
+    // Solo seleccionar vuelos no expirados
+    const validFlights = flights.filter(f => !f.isExpired);
+    const validFlightIds = validFlights.map(f => f.idVuelo);
+    
+    if (selectedFlights.length === validFlightIds.length) {
       setSelectedFlights([]);
     } else {
-      setSelectedFlights(flights.map((f) => f.idVuelo));
+      setSelectedFlights(validFlightIds);
     }
   };
 
@@ -150,24 +165,38 @@ export default function CartPage() {
       return;
     }
 
-    // Validar que no se excedan 5 pasajeros por vuelo
-    const invalidFlight = flights.find(f => f.passengers > 5);
+    // Filtrar vuelos no expirados
+    const validFlights = flights.filter(f => !f.isExpired);
+    const expiredFlights = flights.filter(f => f.isExpired);
+
+    // Verificar si hay vuelos expirados
+    if (expiredFlights.length > 0) {
+      if (validFlights.length === 0) {
+        showNotification("Todos los vuelos en el carrito han expirado. Elimínalos antes de continuar.", "error");
+        return;
+      } else {
+        showNotification(`${expiredFlights.length} vuelo(s) expirado(s) serán excluidos del proceso de compra.`, "info");
+      }
+    }
+
+    // Validar que no se excedan 5 pasajeros por vuelo (solo vuelos válidos)
+    const invalidFlight = validFlights.find(f => f.passengers > 5);
     if (invalidFlight) {
       showNotification("Un vuelo no puede tener más de 5 pasajeros", "error");
       return;
     }
 
-    // Redirigir a la página de checkout con los datos necesarios
-    const flightIds = flights.map(f => f.idVuelo).join(',');
-    const passengers = flights.map(f => f.passengers).join(',');
+    // Redirigir a la página de checkout con los vuelos válidos
+    const flightIds = validFlights.map(f => f.idVuelo).join(',');
+    const passengers = validFlights.map(f => f.passengers).join(',');
     
     router.push(`/checkout?flights=${flightIds}&passengers=${passengers}&type=${type}`);
   };
 
-  const subtotal = flights.reduce(
-    (sum, flight) => sum + flight.costo * flight.passengers,
-    0
-  );
+  const subtotal = flights
+    .filter(flight => !flight.isExpired) // Solo incluir vuelos no expirados
+    .reduce((sum, flight) => sum + flight.costo * flight.passengers, 0);
+  const expiredFlightsCount = flights.filter(f => f.isExpired).length;
   const total = subtotal;
 
   // Mostrar loading mientras se autentica
@@ -276,9 +305,13 @@ export default function CartPage() {
                     "text-sm whitespace-nowrap"
                   )}
                 >
-                  {selectedFlights.length === flights.length
-                    ? "Deseleccionar todos"
-                    : "Seleccionar todos"}
+                  {(() => {
+                    const validFlights = flights.filter(f => !f.isExpired);
+                    const validFlightIds = validFlights.map(f => f.idVuelo);
+                    return selectedFlights.length === validFlightIds.length
+                      ? "Deseleccionar todos"
+                      : "Seleccionar todos";
+                  })()}
                 </button>
                 {selectedFlights.length > 0 && (
                   <button
@@ -342,6 +375,21 @@ export default function CartPage() {
                 Resumen de compra
               </h2>
 
+              {/* Información sobre vuelos expirados */}
+              {expiredFlightsCount > 0 && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-center gap-2 text-red-700">
+                    <Icon name="Alert" className="w-4 h-4" />
+                    <span className="text-sm font-semibold">
+                      {expiredFlightsCount} vuelo(s) expirado(s)
+                    </span>
+                  </div>
+                  <p className="text-xs text-red-600 mt-1">
+                    Los vuelos expirados no se incluyen en el total
+                  </p>
+                </div>
+              )}
+
               {/* Resumen de precios */}
               <div className="space-y-3">
                 <div className={TailwindStyles.priceLineTotal}>
@@ -361,7 +409,7 @@ export default function CartPage() {
               <div className="space-y-3">
                 <button
                   onClick={() => handleCheckout('compra')}
-                  disabled={flights.length === 0}
+                  disabled={flights.length === 0 || flights.filter(f => !f.isExpired).length === 0}
                   className="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-700
                            hover:from-blue-700 hover:to-blue-800
                            text-white font-bold rounded-xl
@@ -375,7 +423,7 @@ export default function CartPage() {
 
                 <button
                   onClick={() => handleCheckout('reserva')}
-                  disabled={flights.length === 0}
+                  disabled={flights.length === 0 || flights.filter(f => !f.isExpired).length === 0}
                   className="w-full py-4 bg-gradient-to-r from-green-600 to-green-700
                            hover:from-green-700 hover:to-green-800
                            text-white font-bold rounded-xl

@@ -121,6 +121,26 @@ function CheckoutContent() {
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
   const [fieldTouched, setFieldTouched] = useState<{[key: string]: boolean}>({});
   const [isValidating, setIsValidating] = useState(false);
+  const [loadingCards, setLoadingCards] = useState(false);
+
+  // Función para recargar tarjetas manualmente
+  const reloadCards = async () => {
+    if (!user?.idcliente) return;
+    
+    setLoadingCards(true);
+    try {
+      const response = await TarjetasService.obtenerTarjetas(user.idcliente!);
+      if (response.success && response.data) {
+        setCards(response.data);
+        showNotification("Tarjetas actualizadas", "success");
+      }
+    } catch (error) {
+      console.error('Error recargando tarjetas:', error);
+      showNotification("Error al actualizar tarjetas", "error");
+    } finally {
+      setLoadingCards(false);
+    }
+  };
 
   // Cargar vuelos del carrito
   useEffect(() => {
@@ -172,7 +192,7 @@ function CheckoutContent() {
       if (!user?.idcliente || transactionType === 'reserva') return;
 
       try {
-        const response = await TarjetasService.obtenerTarjetas(user.idcliente);
+        const response = await TarjetasService.obtenerTarjetas(user.idcliente!);
         if (response.success && response.data) {
           setCards(response.data);
         }
@@ -185,6 +205,28 @@ function CheckoutContent() {
       loadCards();
     }
   }, [user, currentStep, transactionType]);
+
+  // Recargar tarjetas cuando la ventana recibe foco (usuario regresa de agregar saldo)
+  useEffect(() => {
+    const handleFocus = () => {
+      if (currentStep === 2 && transactionType === 'compra' && user?.idcliente) {
+        const loadCards = async () => {
+          try {
+            const response = await TarjetasService.obtenerTarjetas(user.idcliente!);
+            if (response.success && response.data) {
+              setCards(response.data);
+            }
+          } catch (error) {
+            console.error('Error recargando tarjetas:', error);
+          }
+        };
+        loadCards();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [currentStep, transactionType, user?.idcliente]);
 
   const showNotification = (message: string, type: "success" | "error" | "info") => {
     setNotification({ message, type });
@@ -473,9 +515,26 @@ function CheckoutContent() {
       if (!validateAllTravelers()) return;
       setCurrentStep(2);
     } else if (currentStep === 2) {
-      if (transactionType === 'compra' && !selectedCard) {
-        showNotification("Seleccione un método de pago", "error");
-        return;
+      if (transactionType === 'compra') {
+        if (!selectedCard) {
+          showNotification("Seleccione un método de pago", "error");
+          return;
+        }
+        
+        // Validar saldo suficiente
+        const selectedCardData = cards.find(c => c.idmetodo === selectedCard);
+        if (selectedCardData) {
+          const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+          const saldoActual = selectedCardData.saldo || 0;
+          
+          if (saldoActual < totalCost) {
+            showNotification(
+              `Saldo insuficiente. Necesita $${totalCost.toLocaleString('es-CO')} pero solo tiene $${saldoActual.toLocaleString('es-CO')}. Agregue saldo a su tarjeta.`, 
+              "error"
+            );
+            return;
+          }
+        }
       }
       setCurrentStep(3);
     }
@@ -1293,55 +1352,118 @@ function CheckoutContent() {
                       {/* Selección de método de pago (solo para compra) */}
                       {transactionType === 'compra' && (
                         <Box>
-                          <Typography variant="h4" component="h2" gutterBottom fontWeight="bold" color="primary.main">
-                            <Icon name="ShoppingCart" className="mr-2 w-6 h-6 inline" />
-                            Método de Pago
-                          </Typography>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                            <Typography variant="h4" component="h2" fontWeight="bold" color="primary.main">
+                              <Icon name="ShoppingCart" className="mr-2 w-6 h-6 inline" />
+                              Método de Pago
+                            </Typography>
+                            {cards.length > 0 && (
+                              <button
+                                onClick={reloadCards}
+                                disabled={loadingCards}
+                                className="px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 font-medium rounded-lg transition-all duration-200 flex items-center gap-2 disabled:opacity-50"
+                              >
+                                <Icon name="CompareArrows" className={cn("w-4 h-4", loadingCards && "animate-spin")} />
+                                {loadingCards ? "Actualizando..." : "Actualizar"}
+                              </button>
+                            )}
+                          </Box>
                           
                           {cards.length > 0 ? (
                             <Box sx={{ mt: 3 }}>
-                              {cards.map((card) => (
-                                <Card
-                                  key={card.idmetodo}
-                                  onClick={() => setSelectedCard(card.idmetodo)}
-                                  sx={{
-                                    p: 3,
-                                    mb: 2,
-                                    cursor: 'pointer',
-                                    border: 2,
-                                    borderColor: selectedCard === card.idmetodo ? 'primary.main' : 'grey.300',
-                                    backgroundColor: selectedCard === card.idmetodo ? 'primary.50' : 'background.paper',
-                                    transition: 'all 0.2s ease-in-out',
-                                    borderRadius: '16px',
-                                    '&:hover': {
-                                      borderColor: selectedCard === card.idmetodo ? 'primary.dark' : 'grey.400',
-                                      backgroundColor: selectedCard === card.idmetodo ? 'primary.100' : 'grey.50',
-                                      transform: 'translateY(-1px)',
-                                      boxShadow: 3
-                                    }
-                                  }}
-                                >
-                                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <Box>
-                                      <Typography variant="h6" fontWeight="bold" color="primary.main">
-                                        {card.nombre_tarjeta}
-                                      </Typography>
-                                      <Typography variant="body2" color="text.secondary">
-                                        •••• {card.numerotarjeta.slice(-4)}
-                                      </Typography>
-                                      <Chip
-                                        label={`Saldo: $${card.saldo?.toLocaleString('es-CO') || '0'}`}
-                                        color={card.saldo > 0 ? 'success' : 'warning'}
-                                        size="small"
-                                        sx={{ mt: 1, fontWeight: 600 }}
-                                      />
+                              {cards.map((card) => {
+                                const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+                                const saldoActual = card.saldo || 0;
+                                const saldoInsuficiente = saldoActual < totalCost;
+                                
+                                return (
+                                  <Card
+                                    key={card.idmetodo}
+                                    onClick={() => setSelectedCard(card.idmetodo)}
+                                    sx={{
+                                      p: 3,
+                                      mb: 2,
+                                      cursor: 'pointer',
+                                      border: 2,
+                                      borderColor: selectedCard === card.idmetodo 
+                                        ? 'primary.main' 
+                                        : saldoInsuficiente 
+                                        ? 'error.main' 
+                                        : 'grey.300',
+                                      backgroundColor: selectedCard === card.idmetodo 
+                                        ? 'primary.50' 
+                                        : saldoInsuficiente 
+                                        ? 'error.50' 
+                                        : 'background.paper',
+                                      transition: 'all 0.2s ease-in-out',
+                                      borderRadius: '16px',
+                                      opacity: saldoInsuficiente ? 0.8 : 1,
+                                      '&:hover': {
+                                        borderColor: selectedCard === card.idmetodo 
+                                          ? 'primary.dark' 
+                                          : saldoInsuficiente 
+                                          ? 'error.dark' 
+                                          : 'grey.400',
+                                        backgroundColor: selectedCard === card.idmetodo 
+                                          ? 'primary.100' 
+                                          : saldoInsuficiente 
+                                          ? 'error.100' 
+                                          : 'grey.50',
+                                        transform: 'translateY(-1px)',
+                                        boxShadow: 3
+                                      }
+                                    }}
+                                  >
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <Box sx={{ flex: 1 }}>
+                                        <Typography variant="h6" fontWeight="bold" color="primary.main">
+                                          {card.nombre_tarjeta}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                          •••• {card.numerotarjeta.slice(-4)}
+                                        </Typography>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+                                          <Chip
+                                            label={`Saldo: $${saldoActual.toLocaleString('es-CO') || '0'}`}
+                                            color={saldoInsuficiente ? 'error' : saldoActual > 0 ? 'success' : 'warning'}
+                                            size="small"
+                                            sx={{ fontWeight: 600 }}
+                                          />
+                                          {saldoInsuficiente && (
+                                            <Chip
+                                              label={`Falta: $${(totalCost - saldoActual).toLocaleString('es-CO')}`}
+                                              color="error"
+                                              variant="outlined"
+                                              size="small"
+                                              sx={{ fontWeight: 600 }}
+                                            />
+                                          )}
+                                        </Box>
+                                        {saldoInsuficiente && (
+                                          <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5 }}>
+                                            Saldo insuficiente para esta compra
+                                          </Typography>
+                                        )}
+                                      </Box>
+                                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            router.push(`/agregar-saldo?tarjeta=${card.idmetodo}`);
+                                          }}
+                                          className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-all duration-200 flex items-center gap-1"
+                                        >
+                                          <Icon name="Add" className="w-4 h-4" />
+                                          Saldo
+                                        </button>
+                                        {selectedCard === card.idmetodo && (
+                                          <Icon name="CheckCircle" className="text-blue-600 w-8 h-8" />
+                                        )}
+                                      </Box>
                                     </Box>
-                                    {selectedCard === card.idmetodo && (
-                                      <Icon name="CheckCircle" className="text-blue-600 w-8 h-8" />
-                                    )}
-                                  </Box>
-                                </Card>
-                              ))}
+                                  </Card>
+                                );
+                              })}
 
                               <Card
                                 onClick={() => router.push('/tarjetas')}
@@ -1383,6 +1505,65 @@ function CheckoutContent() {
                                 <Icon name="Add" className="w-5 h-5" />
                                 Agregar tarjeta
                               </button>
+                            </Box>
+                          )}
+
+                          {/* Resumen de saldo total (solo si hay tarjetas) */}
+                          {cards.length > 0 && (
+                            <Box sx={{ mt: 3, p: 3, backgroundColor: 'grey.50', borderRadius: '12px', border: '1px solid', borderColor: 'divider' }}>
+                              <Typography variant="h6" gutterBottom fontWeight="bold" color="text.primary">
+                                <Icon name="AttachMoney" className="mr-2 w-5 h-5 inline" />
+                                Resumen Financiero
+                              </Typography>
+                              
+                              {(() => {
+                                const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+                                const totalSaldo = cards.reduce((sum, card) => sum + (card.saldo || 0), 0);
+                                const saldoInsuficiente = totalSaldo < totalCost;
+                                const difference = totalCost - totalSaldo;
+                                
+                                return (
+                                  <>
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                                      <Typography variant="body2" color="text.secondary">
+                                        Total a pagar:
+                                      </Typography>
+                                      <Typography variant="body2" fontWeight="bold" color="primary.main">
+                                        ${totalCost.toLocaleString('es-CO')}
+                                      </Typography>
+                                    </Box>
+                                    
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
+                                      <Typography variant="body2" color="text.secondary">
+                                        Saldo total disponible:
+                                      </Typography>
+                                      <Typography variant="body2" fontWeight="bold" color={saldoInsuficiente ? "error.main" : "success.main"}>
+                                        ${totalSaldo.toLocaleString('es-CO')}
+                                      </Typography>
+                                    </Box>
+                                    
+                                    {saldoInsuficiente ? (
+                                      <Alert severity="warning" sx={{ mb: 2, borderRadius: '8px' }}>
+                                        <Typography variant="body2" fontWeight="bold">
+                                          Saldo insuficiente
+                                        </Typography>
+                                        <Typography variant="caption">
+                                          Necesita agregar ${difference.toLocaleString('es-CO')} más para completar esta compra.
+                                        </Typography>
+                                      </Alert>
+                                    ) : (
+                                      <Alert severity="success" sx={{ mb: 2, borderRadius: '8px' }}>
+                                        <Typography variant="body2" fontWeight="bold">
+                                          Saldo suficiente
+                                        </Typography>
+                                        <Typography variant="caption">
+                                          Puede proceder con la compra.
+                                        </Typography>
+                                      </Alert>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </Box>
                           )}
                         </Box>
@@ -1495,9 +1676,20 @@ function CheckoutContent() {
                     {currentStep < 3 ? (
                       <button
                         onClick={nextStep}
+                        disabled={(() => {
+                          if (currentStep === 2 && transactionType === 'compra' && selectedCard) {
+                            const selectedCardData = cards.find(c => c.idmetodo === selectedCard);
+                            if (selectedCardData) {
+                              const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+                              return (selectedCardData.saldo || 0) < totalCost;
+                            }
+                          }
+                          return false;
+                        })()}
                         className={cn(
                           TailwindStyles.primaryButton,
-                          "flex items-center gap-2"
+                          "flex items-center gap-2",
+                          "disabled:opacity-50 disabled:cursor-not-allowed"
                         )}
                       >
                         Continuar

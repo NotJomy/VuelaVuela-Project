@@ -53,14 +53,35 @@ export function FlightCard({
     setShowDeleteDialog(false);
   };
 
+  // Determinar si el vuelo está expirado o próximo a expirar
+  const isExpired = flight.isExpired;
+  const isNearExpiration = !isExpired && flight.minutesToExpire && flight.minutesToExpire <= 60; // Menos de 1 hora
+
   return (
     <>
       <div
         className={cn(
           TailwindStyles.cartFlightCard,
-          selected && TailwindStyles.cartFlightCardSelected
+          selected && TailwindStyles.cartFlightCardSelected,
+          isExpired ? "opacity-50 pointer-events-none" : "", // Estilo para vuelos expirados
+          isNearExpiration ? "border-2 border-orange-300 bg-orange-50" : ""
         )}
       >
+        {/* Badge de estado del vuelo */}
+        {(isExpired || isNearExpiration) && (
+          <div className="absolute top-3 right-3 z-10">
+            {isExpired ? (
+              <div className="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded-full shadow-lg">
+                EXPIRADO
+              </div>
+            ) : isNearExpiration ? (
+              <div className="px-3 py-1 bg-orange-600 text-white text-xs font-bold rounded-full shadow-lg">
+                EXPIRA PRONTO
+              </div>
+            ) : null}
+          </div>
+        )}
+
         <div className="flex flex-col md:flex-row">
           {/* Sección de Imagen */}
           <div className="relative w-full md:w-48 flex-shrink-0">
@@ -73,8 +94,12 @@ export function FlightCard({
               <input
                 type="checkbox"
                 checked={selected}
-                onChange={() => onSelect(flight.idVuelo)}
-                className={TailwindStyles.cartCheckbox}
+                onChange={() => !isExpired && onSelect(flight.idVuelo)}
+                disabled={isExpired}
+                className={cn(
+                  TailwindStyles.cartCheckbox,
+                  isExpired && "opacity-50 cursor-not-allowed"
+                )}
               />
             </div>
           </div>
@@ -120,6 +145,44 @@ export function FlightCard({
                   </div>
                 </div>
 
+                {/* Estado de expiración */}
+                {(isExpired || isNearExpiration) && (
+                  <div className={cn(
+                    "p-3 rounded-lg border-l-4",
+                    isExpired 
+                      ? "bg-red-50 border-red-500" 
+                      : "bg-orange-50 border-orange-500"
+                  )}>
+                    <div className="flex items-start gap-2">
+                      <Icon 
+                        name={isExpired ? "Alert" : "Clock"} 
+                        className={cn(
+                          "w-5 h-5 flex-shrink-0",
+                          isExpired ? "text-red-600" : "text-orange-600"
+                        )} 
+                      />
+                      <div>
+                        <p className={cn(
+                          "text-sm font-semibold",
+                          isExpired ? "text-red-800" : "text-orange-800"
+                        )}>
+                          {isExpired 
+                            ? "Vuelo expirado" 
+                            : "Tiempo límite de compra próximo"}
+                        </p>
+                        <p className={cn(
+                          "text-xs",
+                          isExpired ? "text-red-600" : "text-orange-600"
+                        )}>
+                          {isExpired 
+                            ? "Ya no se puede comprar este vuelo. Solo puedes eliminarlo del carrito."
+                            : `Tiempo restante para comprar: ${flight.timeToExpire || 'Calculando...'}`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Pasajeros */}
                 <div className="flex items-center gap-3">
                   <Icon name="Users" className="w-5 h-5 text-slate-600" />
@@ -133,9 +196,13 @@ export function FlightCard({
                     value={tempPassengers}
                     onChange={handlePassengersChange}
                     onBlur={handlePassengersBlur}
-                    className="w-20 px-3 py-2 rounded-lg border-2 border-gray-200 
-                             focus:border-sky-500 focus:outline-none
-                             transition-all duration-200 text-center font-semibold"
+                    disabled={isExpired}
+                    className={cn(
+                      "w-20 px-3 py-2 rounded-lg border-2 border-gray-200",
+                      "focus:border-sky-500 focus:outline-none",
+                      "transition-all duration-200 text-center font-semibold",
+                      isExpired && "bg-gray-100 cursor-not-allowed opacity-50"
+                    )}
                   />
                 </div>
               </div>

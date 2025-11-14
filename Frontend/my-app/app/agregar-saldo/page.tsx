@@ -217,8 +217,8 @@ export default function AgregarSaldoPage() {
       const amount = parseFloat(amountToAdd);
       if (isNaN(amount) || amount <= 0) {
         newErrors.amount = 'La cantidad debe ser mayor a 0';
-      } else if (amount > 1000000) {
-        newErrors.amount = 'La cantidad no puede exceder $1,000,000';
+      } else if (amount > 1000000000) {
+        newErrors.amount = 'La cantidad no puede exceder $1,000,000,000';
       } else if (amount < 1000) {
         newErrors.amount = 'La cantidad mínima es $1,000';
       }

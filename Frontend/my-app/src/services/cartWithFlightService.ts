@@ -24,6 +24,10 @@ export interface EnrichedCartItem extends CartItem {
   time: string; // Hora formateada para mostrar
   price: number; // Precio por pasajero
   class: string; // Clase del vuelo formateada
+  // Información de expiración
+  isExpired: boolean; // Si el vuelo ya expiró
+  timeToExpire?: string; // Tiempo restante hasta expirar (formato legible)
+  minutesToExpire?: number; // Minutos restantes hasta expirar
 }
 
 class CartWithFlightService {
@@ -108,6 +112,54 @@ class CartWithFlightService {
     return classMap[tipo.toLowerCase()] || 'Clase Estándar';
   }
 
+  // Calcular información de expiración del vuelo
+  private calculateExpirationInfo(fechaSalida: string, horaSalida: string) {
+    try {
+      // Crear fecha de salida del vuelo
+      const flightDateTime = new Date(`${fechaSalida}T${horaSalida}`);
+      const now = new Date();
+      
+      // Calcular tiempo límite para compra (1 hora 10 minutos antes del vuelo)
+      const purchaseDeadline = new Date(flightDateTime);
+      purchaseDeadline.setHours(purchaseDeadline.getHours() - 1);
+      purchaseDeadline.setMinutes(purchaseDeadline.getMinutes() - 10);
+      
+      // Calcular diferencia en minutos
+      const diffMs = purchaseDeadline.getTime() - now.getTime();
+      const minutesToExpire = Math.floor(diffMs / (1000 * 60));
+      
+      const isExpired = minutesToExpire <= 0;
+      
+      let timeToExpire: string | undefined;
+      if (!isExpired) {
+        if (minutesToExpire < 60) {
+          timeToExpire = `${minutesToExpire} min`;
+        } else if (minutesToExpire < 24 * 60) {
+          const hours = Math.floor(minutesToExpire / 60);
+          const mins = minutesToExpire % 60;
+          timeToExpire = mins > 0 ? `${hours}h ${mins}min` : `${hours}h`;
+        } else {
+          const days = Math.floor(minutesToExpire / (24 * 60));
+          const hours = Math.floor((minutesToExpire % (24 * 60)) / 60);
+          timeToExpire = hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+        }
+      }
+      
+      return {
+        isExpired,
+        minutesToExpire: isExpired ? 0 : minutesToExpire,
+        timeToExpire
+      };
+    } catch (error) {
+      console.error('Error calculando información de expiración:', error);
+      return {
+        isExpired: false,
+        minutesToExpire: undefined,
+        timeToExpire: undefined
+      };
+    }
+  }
+
   // Enriquecer item del carrito con información completa del vuelo
   private async enrichCartItem(cartItem: CartItem): Promise<EnrichedCartItem | null> {
     const flight = await this.getFlightById(cartItem.idVuelo);
@@ -116,6 +168,9 @@ class CartWithFlightService {
       console.warn(`⚠️ No se pudo cargar información del vuelo ${cartItem.idVuelo}`);
       return null;
     }
+
+    // Calcular información de expiración
+    const expirationInfo = this.calculateExpirationInfo(flight.fechaSalida, flight.horaSalida);
 
     return {
       ...cartItem,
@@ -135,7 +190,11 @@ class CartWithFlightService {
       date: this.formatDate(flight.fechaSalida),
       time: this.formatTime(flight.horaSalida),
       price: flight.costo,
-      class: this.formatFlightClass(flight.tipo)
+      class: this.formatFlightClass(flight.tipo),
+      // Información de expiración
+      isExpired: expirationInfo.isExpired,
+      timeToExpire: expirationInfo.timeToExpire,
+      minutesToExpire: expirationInfo.minutesToExpire
     };
   }
 
@@ -251,6 +310,33 @@ class CartWithFlightService {
       await cartService.clearCart(clienteId);
     } catch (error) {
       console.error('❌ Error limpiando carrito:', error);
+      throw error;
+    }
+  }
+
+  // Remover automáticamente vuelos expirados del carrito
+  async removeExpiredFlights(clienteId: number): Promise<number> {
+    try {
+      console.log('🛒 Verificando vuelos expirados para cliente:', clienteId);
+      
+      // Obtener carrito enriquecido
+      const enrichedCart = await this.getEnrichedCart(clienteId);
+      
+      // Encontrar vuelos expirados
+      const expiredFlights = enrichedCart.filter(flight => flight.isExpired);
+      
+      if (expiredFlights.length > 0) {
+        console.log('🛒 Removiendo', expiredFlights.length, 'vuelos expirados');
+        
+        // Remover cada vuelo expirado
+        for (const flight of expiredFlights) {
+          await cartService.removeFromCart(clienteId, flight.idVuelo);
+        }
+      }
+      
+      return expiredFlights.length;
+    } catch (error) {
+      console.error('❌ Error removiendo vuelos expirados:', error);
       throw error;
     }
   }
