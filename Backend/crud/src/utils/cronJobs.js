@@ -55,12 +55,24 @@ const expirarReservasVencidas = async () => {
         const viajeros = viajerosResult.rows;
         const cantidadViajeros = viajeros.length;
 
-        // Liberar asientos
-        await client.query(`
-          UPDATE asientos 
-          SET estado = 'disponible', idreserva = NULL
-          WHERE idreserva = $1
-        `, [reserva.idreserva]);
+        // Obtener asientos a liberar
+        const asientosALiberar = viajeros.map(v => v.numerosilla);
+        
+        // Obtener JSON actual de asientos
+        const vueloAsientosResult = await client.query(
+          'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+          [reserva.idvuelo]
+        );
+        
+        let asientosJson = vueloAsientosResult.rows[0].asientos;
+        
+        // Marcar asientos como disponibles en el JSON
+        for (const asientoALiberar of asientosALiberar) {
+          const asientoIndex = asientosJson.findIndex(a => a.nombre === asientoALiberar);
+          if (asientoIndex !== -1) {
+            asientosJson[asientoIndex].estado = 'disponible';
+          }
+        }
 
         // Actualizar estado de la reserva
         await client.query(`
@@ -69,12 +81,12 @@ const expirarReservasVencidas = async () => {
           WHERE idreserva = $1
         `, [reserva.idreserva]);
 
-        // Devolver asientos al vuelo
+        // Actualizar JSON de asientos
         await client.query(`
           UPDATE vuelo 
-          SET asientosdisponibles = asientosdisponibles + $1
+          SET asientos = $1
           WHERE idvuelo = $2
-        `, [cantidadViajeros, reserva.idvuelo]);
+        `, [JSON.stringify(asientosJson), reserva.idvuelo]);
 
         console.log(`✅ [CRON] Reserva ${reserva.codigoreserva} expirada y asientos liberados (${cantidadViajeros} asientos)`);
 

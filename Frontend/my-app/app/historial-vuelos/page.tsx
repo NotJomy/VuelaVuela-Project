@@ -23,110 +23,11 @@ import { SearchHeader, Icon, Header } from "../../src/components";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { TailwindStyles, getButtonStyles } from "../../src/styles/tailwind-components";
 import * as HistorialStyles from "../../src/styles/styles-historialdevuelos";
+import { getUserFlightHistory, FlightHistoryItem } from "../../src/services/flightHistoryService_v2";
 
-// Interfaces
-interface FlightHistoryItem {
-  id: number;
-  origen: string;
-  destino: string;
-  clase: string;
-  fecha: string;
-  pasajeros: number;
-  precio: number;
-  estado: "proximo" | "completado" | "cancelado";
-  fechaCompleta: string;
-  codigoVuelo: string;
-  horaSalida: string;
-  horaLlegada: string;
-}
+// Interfaces importadas del servicio
 
-// Datos de ejemplo (en una app real vendrían de una API)
-const mockFlightsData: FlightHistoryItem[] = [
-  {
-    id: 1,
-    origen: "Bogotá",
-    destino: "Madrid",
-    clase: "Business",
-    fecha: "15 de diciembre de 2024",
-    pasajeros: 2,
-    precio: 2850000,
-    estado: "proximo",
-    fechaCompleta: "2024-12-15",
-    codigoVuelo: "AV301",
-    horaSalida: "23:30",
-    horaLlegada: "16:00+1"
-  },
-  {
-    id: 2,
-    origen: "Medellín",
-    destino: "Miami",
-    clase: "Económica",
-    fecha: "28 de noviembre de 2024",
-    pasajeros: 1,
-    precio: 1850000,
-    estado: "proximo",
-    fechaCompleta: "2024-11-28",
-    codigoVuelo: "AV101",
-    horaSalida: "23:45",
-    horaLlegada: "05:30+1"
-  },
-  {
-    id: 3,
-    origen: "Bogotá",
-    destino: "Cartagena",
-    clase: "Económica",
-    fecha: "12 de octubre de 2024",
-    pasajeros: 2,
-    precio: 760000,
-    estado: "completado",
-    fechaCompleta: "2024-10-12",
-    codigoVuelo: "AV9001",
-    horaSalida: "07:00",
-    horaLlegada: "08:20"
-  },
-  {
-    id: 4,
-    origen: "Cali",
-    destino: "Bogotá",
-    clase: "Económica",
-    fecha: "28 de septiembre de 2024",
-    pasajeros: 1,
-    precio: 285000,
-    estado: "completado",
-    fechaCompleta: "2024-09-28",
-    codigoVuelo: "AV7101",
-    horaSalida: "08:00",
-    horaLlegada: "09:10"
-  },
-  {
-    id: 5,
-    origen: "Medellín",
-    destino: "Cali",
-    clase: "Económica",
-    fecha: "14 de agosto de 2024",
-    pasajeros: 1,
-    precio: 290000,
-    estado: "completado",
-    fechaCompleta: "2024-08-14",
-    codigoVuelo: "AV6001",
-    horaSalida: "06:45",
-    horaLlegada: "07:50"
-  },
-  {
-    id: 6,
-    origen: "Bogotá",
-    destino: "San Andrés",
-    clase: "Económica",
-    fecha: "05 de julio de 2024",
-    pasajeros: 2,
-    precio: 1700000,
-    estado: "cancelado",
-    fechaCompleta: "2024-07-05",
-    codigoVuelo: "AV1001",
-    horaSalida: "09:00",
-    horaLlegada: "11:15"
-  }
-];
+// Los datos ahora se obtienen de la API backend
 
 function HistorialVuelosContent() {
   const router = useRouter();
@@ -134,7 +35,9 @@ function HistorialVuelosContent() {
   const [searchTerm, setSearchTerm] = useState("");
   const [sortOrder, setSortOrder] = useState<"recientes" | "antiguos" | "precio">("recientes");
   const [statusFilter, setStatusFilter] = useState<"todos" | "proximo" | "completado" | "cancelado">("todos");
-  const [flights] = useState<FlightHistoryItem[]>(mockFlightsData);
+  const [flights, setFlights] = useState<FlightHistoryItem[]>([]);
+  const [loadingFlights, setLoadingFlights] = useState(true);
+  const [flightsError, setFlightsError] = useState<string | null>(null);
 
   // Verificar autenticación
   useEffect(() => {
@@ -142,6 +45,91 @@ function HistorialVuelosContent() {
       router.push('/password/login');
     }
   }, [isAuthenticated, loading, router]);
+
+  // Cargar historial de vuelos
+  useEffect(() => {
+    const loadFlightHistory = async () => {
+      console.log('🚀 useEffect ejecutándose para cargar historial');
+      console.log('🔐 isAuthenticated:', isAuthenticated);
+      console.log('👤 user:', user);
+      console.log('🆔 idcliente directo:', user?.idcliente);
+      
+      if (!isAuthenticated) {
+        console.log('⏸️ No autenticado - deteniendo carga');
+        setLoadingFlights(false);
+        return;
+      }
+
+      if (!user) {
+        console.log('⏸️ Usuario no cargado aún - esperando...');
+        setLoadingFlights(false);
+        return;
+      }
+
+      // Buscar idcliente en diferentes ubicaciones posibles
+      const clienteId = user?.idcliente || user?.id;
+      console.log('🔍 Estructura completa del usuario:', JSON.stringify(user, null, 2));
+      console.log('🆔 Cliente ID encontrado:', clienteId);
+      console.log('👤 Rol del usuario:', user?.rol);
+      
+      // Solo proceder si es un cliente
+      if (user?.rol !== 'cliente') {
+        console.log('⚠️ Usuario no es cliente, es:', user?.rol);
+        setLoadingFlights(false);
+        setFlightsError('Esta función está disponible solo para clientes.');
+        return;
+      }
+      
+      if (!clienteId) {
+        console.log('⏸️ No se pudo encontrar ID del cliente en la estructura del usuario');
+        setLoadingFlights(false);
+        setFlightsError('No se pudo identificar al cliente. Por favor, intente cerrar sesión e iniciar de nuevo.');
+        return;
+      }
+
+      try {
+        console.log('⏳ Iniciando carga de historial...');
+        setLoadingFlights(true);
+        setFlightsError(null);
+        
+        // Timeout de 15 segundos para toda la operación
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Timeout: operación tardó demasiado')), 15000)
+        );
+        
+        const historyPromise = getUserFlightHistory(clienteId.toString());
+        
+        const response = await Promise.race([historyPromise, timeoutPromise]) as any;
+        
+        console.log('📦 Respuesta del servicio:', response);
+        
+        if (response.success) {
+          console.log('✅ Historial cargado exitosamente:', (response.data || []).length, 'vuelos');
+          setFlights(response.data || []);
+          
+          // Mostrar mensaje si se están usando datos de fallback
+          if (response.message) {
+            console.log('ℹ️ Información adicional:', response.message);
+          }
+        } else {
+          console.log('❌ Error en respuesta del servicio:', response.error);
+          setFlightsError(response.error || 'Error al cargar el historial de vuelos');
+          setFlights([]);
+        }
+      } catch (error) {
+        console.error('💥 Error cargando historial:', error);
+        setFlightsError(error instanceof Error ? error.message : 'Error al cargar el historial de vuelos');
+        setFlights([]);
+      } finally {
+        console.log('🏁 Finalizando carga de historial');
+        setLoadingFlights(false);
+      }
+    };
+
+    // Delay para asegurar que el user esté cargado completamente
+    const timer = setTimeout(loadFlightHistory, 100);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated, user]);
 
   // Calcular estadísticas
   const stats = {
@@ -199,11 +187,13 @@ function HistorialVuelosContent() {
     }
   };
 
-  if (loading) {
+  if (loading || loadingFlights) {
     return (
       <HistorialStyles.LoadingContainer>
         <HistorialStyles.LoadingSpinner />
-        <HistorialStyles.LoadingText>Cargando historial de vuelos...</HistorialStyles.LoadingText>
+        <HistorialStyles.LoadingText>
+          {loading ? 'Verificando autenticación...' : 'Cargando historial de vuelos...'}
+        </HistorialStyles.LoadingText>
       </HistorialStyles.LoadingContainer>
     );
   }
@@ -463,13 +453,54 @@ function HistorialVuelosContent() {
             </Box>
           </Paper>
 
+          {/* Error Message */}
+          {flightsError && (
+            <Alert 
+              severity="error" 
+              sx={{ mb: 3, borderRadius: "12px" }}
+              action={
+                <Button 
+                  color="inherit" 
+                  size="small" 
+                  onClick={() => window.location.reload()}
+                >
+                  Reintentar
+                </Button>
+              }
+            >
+              {flightsError}
+            </Alert>
+          )}
+
           {/* Flight Results */}
           <Box sx={{ mb: 3 }}>
             <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1e40af", mb: 3 }}>
               {filteredFlights.length} vuelos encontrados
             </Typography>
 
-            {filteredFlights.length === 0 ? (
+            {flights.length === 0 && !flightsError ? (
+              <Paper sx={{ p: 8, textAlign: "center", borderRadius: "16px" }}>
+                <Icon name="FlightTakeoff" sx={{ fontSize: 80, color: "#94a3b8", mb: 2 }} />
+                <Typography variant="h5" sx={{ color: "#64748b", mb: 2 }}>
+                  No tienes vuelos en tu historial
+                </Typography>
+                <Typography variant="body1" sx={{ color: "#94a3b8", mb: 3 }}>
+                  ¡Comienza a planear tu próximo viaje!
+                </Typography>
+                <Button
+                  variant="contained"
+                  sx={{
+                    backgroundColor: "#058ED0",
+                    "&:hover": {
+                      backgroundColor: "#0369a1"
+                    }
+                  }}
+                  onClick={() => router.push('/busqueda')}
+                >
+                  Buscar Vuelos
+                </Button>
+              </Paper>
+            ) : filteredFlights.length === 0 ? (
               <Paper sx={{ p: 8, textAlign: "center", borderRadius: "16px" }}>
                 <Icon name="Search" sx={{ fontSize: 80, color: "#94a3b8", mb: 2 }} />
                 <Typography variant="h5" sx={{ color: "#64748b", mb: 2 }}>

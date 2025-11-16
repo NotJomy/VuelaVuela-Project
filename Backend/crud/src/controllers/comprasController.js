@@ -10,32 +10,71 @@ const transporter = createTransport({
   }
 });
 
-// Generar código único de compra
+// Generar código único de compra (máx 20 caracteres)
 function generateCompraCode() {
-  const timestamp = Date.now().toString(36).toUpperCase();
-  const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-  return `CMP-${timestamp}-${random}`;
+  const timestamp = Date.now().toString(36).toUpperCase().slice(-6);
+  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `CMP-${timestamp}${random}`;
 }
 
-// Asignar asientos automáticamente
-async function asignarAsientos(idvuelo, cantidad, clase) {
+// Asignar asientos automáticamente desde JSON
+async function asignarAsientos(idvuelo, cantidad, clase, estadoAsiento = 'ocupado') {
   try {
-    console.log(`🎫 Asignando ${cantidad} asientos de clase ${clase} para vuelo ${idvuelo}`);
+    console.log(`🎫 Asignando ${cantidad} asientos de clase ${clase} (estado: ${estadoAsiento}) para vuelo ${idvuelo}`);
     
-    // Obtener asientos disponibles
-    const asientosDisponibles = await pool.query(`
-      SELECT numerosilla 
-      FROM asientos 
-      WHERE idvuelo = $1 AND clase = $2 AND estado = 'disponible'
-      ORDER BY numerosilla
-      LIMIT $3
-    `, [idvuelo, clase, cantidad]);
+    // Obtener información del vuelo y sus asientos
+    const vueloResult = await pool.query(
+      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      [idvuelo]
+    );
 
-    if (asientosDisponibles.rows.length < cantidad) {
-      throw new Error('No hay suficientes asientos disponibles');
+    if (vueloResult.rows.length === 0) {
+      throw new Error('Vuelo no encontrado');
     }
 
-    return asientosDisponibles.rows.map(row => row.numerosilla);
+    const vuelo = vueloResult.rows[0];
+    const asientosJson = vuelo.asientos;
+
+    if (!asientosJson || !Array.isArray(asientosJson)) {
+      throw new Error('No hay información de asientos para este vuelo');
+    }
+
+    // Filtrar asientos disponibles de la clase solicitada
+    const asientosDisponibles = asientosJson.filter(asiento => 
+      asiento.estado === 'disponible' && 
+      (clase === 'economica' ? !asiento.nombre.startsWith('A2') : asiento.nombre.startsWith('A2'))
+    );
+
+    if (asientosDisponibles.length < cantidad) {
+      throw new Error(`No hay suficientes asientos disponibles. Disponibles: ${asientosDisponibles.length}, Solicitados: ${cantidad}`);
+    }
+
+    // Seleccionar asientos aleatoriamente
+    const asientosSeleccionados = [];
+    const asientosDisponiblesCopia = [...asientosDisponibles];
+    
+    for (let i = 0; i < cantidad; i++) {
+      const indiceAleatorio = Math.floor(Math.random() * asientosDisponiblesCopia.length);
+      const asientoSeleccionado = asientosDisponiblesCopia.splice(indiceAleatorio, 1)[0];
+      asientosSeleccionados.push(asientoSeleccionado.nombre);
+    }
+
+    // Actualizar el estado de los asientos en el JSON
+    const nuevosAsientos = asientosJson.map(asiento => {
+      if (asientosSeleccionados.includes(asiento.nombre)) {
+        return { ...asiento, estado: estadoAsiento };
+      }
+      return asiento;
+    });
+
+    // Actualizar la base de datos con el nuevo JSON de asientos
+    await pool.query(
+      'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
+      [JSON.stringify(nuevosAsientos), idvuelo]
+    );
+
+    console.log(`✅ Asientos asignados: ${asientosSeleccionados.join(', ')}`);
+    return asientosSeleccionados;
   } catch (error) {
     console.error('❌ Error asignando asientos:', error);
     throw error;
@@ -129,9 +168,16 @@ export const crearCompra = async (req, res) => {
     }
 
     const vuelo = vueloResult.rows[0];
+    const asientosJson = vuelo.asientos;
 
-    if (vuelo.asientosdisponibles < viajeros.length) {
-      throw new Error('No hay suficientes asientos disponibles');
+    // Contar asientos disponibles de la clase solicitada desde JSON
+    const asientosDisponibles = asientosJson ? asientosJson.filter(asiento => 
+      asiento.estado === 'disponible' && 
+      (clase === 'economica' ? !asiento.nombre.startsWith('A2') : asiento.nombre.startsWith('A2'))
+    ).length : 0;
+
+    if (asientosDisponibles < viajeros.length) {
+      throw new Error(`No hay suficientes asientos disponibles. Disponibles: ${asientosDisponibles}, Solicitados: ${viajeros.length}`);
     }
 
     // 2. Validar que el cliente no esté duplicado en el vuelo
@@ -139,7 +185,7 @@ export const crearCompra = async (req, res) => {
       SELECT c.idcompra 
       FROM compra c
       INNER JOIN viajeros_compra vc ON c.idcompra = vc.idcompra
-      WHERE c.idvuelo = $1 AND vc.documento = $2 AND c.estado = 'confirmada'
+      WHERE c.idvuelo = $1 AND vc.documento = $2 AND c.estado = 'completada'
     `, [idvuelo, viajeros[0].documento]);
 
     if (duplicadoCheck.rows.length > 0) {
@@ -172,25 +218,27 @@ export const crearCompra = async (req, res) => {
 
     console.log(`💰 Saldo descontado: $${totalpagado}. Nuevo saldo: $${nuevoSaldo}`);
 
-    // 5. Asignar asientos
-    const asientos = await asignarAsientos(idvuelo, viajeros.length, clase);
+    // 5. Asignar asientos (ya actualiza el JSON en la base de datos)
+    const asientos = await asignarAsientos(idvuelo, viajeros.length, clase, 'ocupado');
+    
+    console.log(`🎫 Asientos asignados para compra: ${asientos.join(', ')}`);
 
     // 6. Generar código de compra
     const codigocompra = generateCompraCode();
     const fechacompra = new Date().toISOString();
-    const referenciapago = `REF-${Date.now()}`;
+    const referenciapago = `REF-${Date.now().toString().slice(-8)}`;
 
     // 7. Crear la compra
     const compraResult = await client.query(`
       INSERT INTO compra (idcliente, idvuelo, fechacompra, totalpagado, estado, metodopago, referenciapago, codigocompra)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING *
-    `, [idcliente, idvuelo, fechacompra, totalpagado, 'confirmada', metodopago.toString(), referenciapago, codigocompra]);
+    `, [idcliente, idvuelo, fechacompra, totalpagado, 'completada', metodopago.toString(), referenciapago, codigocompra]);
 
     const compra = compraResult.rows[0];
     console.log('✅ Compra creada:', compra.idcompra);
 
-    // 8. Guardar información de viajeros y actualizar asientos
+    // 9. Guardar información de viajeros
     for (let i = 0; i < viajeros.length; i++) {
       const viajero = viajeros[i];
       
@@ -216,20 +264,9 @@ export const crearCompra = async (req, res) => {
         asientos[i],
         clase
       ]);
-
-      // Actualizar estado del asiento
-      await client.query(`
-        UPDATE asientos 
-        SET estado = 'ocupado', idcompra = $1 
-        WHERE idvuelo = $2 AND numerosilla = $3
-      `, [compra.idcompra, idvuelo, asientos[i]]);
     }
 
-    // 9. Reducir asientos disponibles del vuelo
-    await client.query(
-      'UPDATE vuelo SET asientosdisponibles = asientosdisponibles - $1 WHERE idvuelo = $2',
-      [viajeros.length, idvuelo]
-    );
+    // 10. Los asientos ya fueron actualizados en la función asignarAsientos
 
     await client.query('COMMIT');
     console.log('✅ Transacción completada exitosamente');
@@ -296,6 +333,168 @@ export const getComprasByCliente = async (req, res) => {
   }
 };
 
+// Buscar compra por código (para check-in)
+export const getCompraByCodigo = async (req, res) => {
+  try {
+    const { codigo } = req.params;
+
+    const result = await pool.query(`
+      SELECT 
+        c.*,
+        v.origen,
+        v.destino,
+        v.fechasalida,
+        v.horasalida,
+        v.fechallegada,
+        v.horallegada,
+        v.duracion,
+        v.aerolinea,
+        cl.nombre as cliente_nombre,
+        cl.apellido as cliente_apellido,
+        vc.documento,
+        vc.nombres,
+        vc.apellidos,
+        vc.numerosilla,
+        vc.clase,
+        vc.telefono,
+        vc.correo
+      FROM compra c
+      INNER JOIN vuelo v ON c.idvuelo = v.idvuelo
+      INNER JOIN cliente cl ON c.idcliente = cl.idcliente
+      LEFT JOIN viajeros_compra vc ON c.idcompra = vc.idcompra
+      WHERE c.codigocompra = $1 AND c.estado = 'completada'
+    `, [codigo]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No se encontró ninguna compra con ese código o la compra no está completada'
+      });
+    }
+
+    // Agrupar viajeros si hay múltiples
+    const compra = result.rows[0];
+    const viajeros = result.rows.map(row => ({
+      documento: row.documento,
+      nombres: row.nombres,
+      apellidos: row.apellidos,
+      numerosilla: row.numerosilla,
+      clase: row.clase,
+      telefono: row.telefono,
+      correo: row.correo
+    })).filter(v => v.documento);
+
+    res.json({
+      success: true,
+      data: {
+        ...compra,
+        viajeros,
+        checkInStatus: 'available', // Determinar estado real del check-in
+        flightNumber: `VV-${compra.idvuelo}`,
+        route: `${compra.origen} → ${compra.destino}`
+      }
+    });
+  } catch (error) {
+    console.error('Error buscando compra por código:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error al buscar la compra'
+    });
+  }
+};
+
+// Buscar compras por documento (DNI del cliente)
+export const getComprasByDocumento = async (req, res) => {
+  try {
+    const { documento } = req.params;
+    console.log(`🔍 Buscando cliente con DNI: ${documento}`);
+
+    // Primero buscar el cliente por su cédula
+    const clienteResult = await pool.query(
+      'SELECT * FROM cliente WHERE cedula = $1', 
+      [documento]
+    );
+    
+    if (clienteResult.rows.length === 0) {
+      console.log(`❌ No se encontró cliente con DNI: ${documento}`);
+      return res.json({
+        success: true,
+        data: []
+      });
+    }
+
+    const cliente = clienteResult.rows[0];
+    console.log(`✅ Cliente encontrado: ${cliente.nombre} ${cliente.apellido} (ID: ${cliente.idcliente})`);
+
+    // Buscar compras del cliente
+    const result = await pool.query(`
+      SELECT 
+        c.*,
+        v.origen,
+        v.destino,
+        v.fechasalida,
+        v.horasalida,
+        v.fechallegada,
+        v.horallegada,
+        v.duracion,
+        v.codigovuelo,
+        cl.nombre as nombres,
+        cl.apellido as apellidos,
+        cl.cedula as documento
+      FROM compra c
+      INNER JOIN vuelo v ON c.idvuelo = v.idvuelo
+      INNER JOIN cliente cl ON c.idcliente = cl.idcliente
+      WHERE c.idcliente = $1 AND c.estado = 'completada'
+      ORDER BY c.fechacompra DESC
+    `, [cliente.idcliente]);
+
+    console.log(`✅ Compras encontradas: ${result.rows.length}`);
+
+    const comprasConEstado = result.rows.map(compra => {
+      const fechaSalida = new Date(compra.fechasalida);
+      const fechaActual = new Date();
+      const horasHastaVuelo = (fechaSalida.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+      
+      // Determinar estado del check-in
+      let checkInStatus = 'pending';
+      let checkInWindow = '';
+      
+      if (horasHastaVuelo <= 24 && horasHastaVuelo > 1) {
+        checkInStatus = 'available';
+        checkInWindow = 'Check-in disponible';
+      } else if (horasHastaVuelo <= 1) {
+        checkInStatus = 'closed';
+        checkInWindow = 'Check-in cerrado';
+      } else {
+        checkInStatus = 'pending';
+        checkInWindow = `Disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
+      }
+
+      return {
+        ...compra,
+        checkInStatus,
+        flightNumber: `VV-${compra.idvuelo}`,
+        route: `${compra.origen} → ${compra.destino}`,
+        checkInWindow,
+        numerosilla: '12A', // Valor por defecto
+        clase: 'economica' // Valor por defecto
+      };
+    });
+
+    res.json({
+      success: true,
+      data: comprasConEstado
+    });
+  } catch (error) {
+    console.error('❌ Error buscando compras por documento:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Error al buscar compras',
+      details: error.message
+    });
+  }
+};
+
 // Cancelar una compra
 export const cancelarCompra = async (req, res) => {
   const client = await pool.connect();
@@ -319,9 +518,9 @@ export const cancelarCompra = async (req, res) => {
 
     const compra = compraResult.rows[0];
 
-    // Verificar que la compra esté confirmada
-    if (compra.estado !== 'confirmada') {
-      throw new Error('Solo se pueden cancelar compras confirmadas');
+    // Verificar que la compra esté completada
+    if (compra.estado !== 'completada') {
+      throw new Error('Solo se pueden cancelar compras completadas');
     }
 
     // Verificar que falte más de 1 hora para el vuelo
@@ -346,16 +545,29 @@ export const cancelarCompra = async (req, res) => {
       ['cancelada', idcompra]
     );
 
-    // Liberar asientos
-    await client.query(
-      'UPDATE asientos SET estado = $1, idcompra = NULL WHERE idcompra = $2',
-      ['disponible', idcompra]
+    // Obtener asientos a liberar
+    const asientosALiberar = viajeros.map(v => v.numerosilla);
+    
+    // Obtener JSON actual de asientos
+    const vueloAsientosResult = await client.query(
+      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      [compra.idvuelo]
     );
+    
+    let asientosJson = vueloAsientosResult.rows[0].asientos;
+    
+    // Marcar asientos como disponibles en el JSON
+    for (const asientoALiberar of asientosALiberar) {
+      const asientoIndex = asientosJson.findIndex(a => a.nombre === asientoALiberar);
+      if (asientoIndex !== -1) {
+        asientosJson[asientoIndex].estado = 'disponible';
+      }
+    }
 
-    // Devolver asientos al vuelo
+    // Actualizar JSON de asientos (sin columna asientosdisponibles)
     await client.query(
-      'UPDATE vuelo SET asientosdisponibles = asientosdisponibles + $1 WHERE idvuelo = $2',
-      [viajeros.length, compra.idvuelo]
+      'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
+      [JSON.stringify(asientosJson), compra.idvuelo]
     );
 
     // Reembolsar saldo a la tarjeta

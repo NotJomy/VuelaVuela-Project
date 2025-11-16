@@ -38,20 +38,18 @@ CREATE TABLE IF NOT EXISTS viajeros_reserva (
     FOREIGN KEY (idreserva) REFERENCES reserva(idreserva) ON DELETE CASCADE
 );
 
--- 3. Crear tabla de asientos
-CREATE TABLE IF NOT EXISTS asientos (
-    idasiento SERIAL PRIMARY KEY,
-    idvuelo INTEGER NOT NULL,
-    numerosilla VARCHAR(10) NOT NULL,
-    clase VARCHAR(20) NOT NULL CHECK (clase IN ('economica', 'primera')),
-    estado VARCHAR(20) NOT NULL DEFAULT 'disponible' CHECK (estado IN ('disponible', 'reservado', 'ocupado')),
-    idcompra INTEGER,
-    idreserva INTEGER,
-    FOREIGN KEY (idvuelo) REFERENCES vuelo(idvuelo) ON DELETE CASCADE,
-    FOREIGN KEY (idcompra) REFERENCES compra(idcompra) ON DELETE SET NULL,
-    FOREIGN KEY (idreserva) REFERENCES reserva(idreserva) ON DELETE SET NULL,
-    UNIQUE (idvuelo, numerosilla)
-);
+-- 3. Verificar que el campo asientos existe en la tabla vuelo (debería ser JSON)
+-- Los asientos ya están gestionados como JSON en la tabla vuelo
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'vuelo' AND column_name = 'asientos') THEN
+        RAISE NOTICE 'ADVERTENCIA: La tabla vuelo no tiene el campo asientos como JSON';
+        -- Si no existe, se podría agregar aquí, pero deberías verificar tu estructura actual
+    ELSE
+        RAISE NOTICE 'OK: Campo asientos encontrado en tabla vuelo';
+    END IF;
+END $$;
 
 -- 4. Agregar campos faltantes a la tabla compra (si no existen)
 DO $$ 
@@ -102,52 +100,52 @@ CREATE INDEX IF NOT EXISTS idx_viajeros_compra_idcompra ON viajeros_compra(idcom
 CREATE INDEX IF NOT EXISTS idx_viajeros_compra_documento ON viajeros_compra(documento);
 CREATE INDEX IF NOT EXISTS idx_viajeros_reserva_idreserva ON viajeros_reserva(idreserva);
 CREATE INDEX IF NOT EXISTS idx_viajeros_reserva_documento ON viajeros_reserva(documento);
-CREATE INDEX IF NOT EXISTS idx_asientos_idvuelo ON asientos(idvuelo);
-CREATE INDEX IF NOT EXISTS idx_asientos_estado ON asientos(estado);
 CREATE INDEX IF NOT EXISTS idx_compra_idcliente ON compra(idcliente);
 CREATE INDEX IF NOT EXISTS idx_compra_estado ON compra(estado);
 CREATE INDEX IF NOT EXISTS idx_reserva_idcliente ON reserva(idcliente);
 CREATE INDEX IF NOT EXISTS idx_reserva_estado ON reserva(estado);
 CREATE INDEX IF NOT EXISTS idx_reserva_fechaexpiracion ON reserva(fechaexpiracion);
+-- Índice GIN para búsquedas en JSON de asientos
+CREATE INDEX IF NOT EXISTS idx_vuelo_asientos_gin ON vuelo USING GIN (asientos);
 
--- 7. Función para generar asientos automáticamente para un vuelo
-CREATE OR REPLACE FUNCTION generar_asientos_vuelo(p_idvuelo INTEGER, p_asientos_economica INTEGER, p_asientos_primera INTEGER)
-RETURNS VOID AS $$
+-- 7. Función para verificar disponibilidad de asientos en JSON
+CREATE OR REPLACE FUNCTION verificar_disponibilidad_asientos(p_idvuelo INTEGER, p_clase VARCHAR, p_cantidad INTEGER)
+RETURNS BOOLEAN AS $$
 DECLARE
-    i INTEGER;
+    asientos_json JSON;
+    asientos_disponibles INTEGER;
 BEGIN
-    -- Generar asientos de clase económica (filas 1-20)
-    FOR i IN 1..p_asientos_economica LOOP
-        INSERT INTO asientos (idvuelo, numerosilla, clase, estado)
-        VALUES (
-            p_idvuelo,
-            CONCAT(((i - 1) / 6 + 1)::TEXT, SUBSTRING('ABCDEF', (i - 1) % 6 + 1, 1)),
-            'economica',
-            'disponible'
-        )
-        ON CONFLICT (idvuelo, numerosilla) DO NOTHING;
-    END LOOP;
-
-    -- Generar asientos de primera clase (filas 21-25)
-    FOR i IN 1..p_asientos_primera LOOP
-        INSERT INTO asientos (idvuelo, numerosilla, clase, estado)
-        VALUES (
-            p_idvuelo,
-            CONCAT((20 + (i - 1) / 4 + 1)::TEXT, SUBSTRING('ABCD', (i - 1) % 4 + 1, 1)),
-            'primera',
-            'disponible'
-        )
-        ON CONFLICT (idvuelo, numerosilla) DO NOTHING;
-    END LOOP;
+    -- Obtener JSON de asientos del vuelo
+    SELECT asientos INTO asientos_json FROM vuelo WHERE idvuelo = p_idvuelo;
+    
+    IF asientos_json IS NULL THEN
+        RETURN FALSE;
+    END IF;
+    
+    -- Contar asientos disponibles de la clase solicitada
+    SELECT COUNT(*) INTO asientos_disponibles
+    FROM json_array_elements(asientos_json) AS asiento
+    WHERE asiento->>'estado' = 'disponible'
+    AND CASE 
+        WHEN p_clase = 'economica' THEN NOT (asiento->>'nombre' LIKE 'A2%')
+        WHEN p_clase = 'primera' THEN asiento->>'nombre' LIKE 'A2%'
+        ELSE FALSE
+    END;
+    
+    RETURN asientos_disponibles >= p_cantidad;
 END;
 $$ LANGUAGE plpgsql;
 
--- 8. Función automática para expirar reservas
+-- 8. Función automática para expirar reservas (usando JSON)
 CREATE OR REPLACE FUNCTION expirar_reservas_vencidas()
 RETURNS VOID AS $$
 DECLARE
     reserva_record RECORD;
     cantidad_viajeros INTEGER;
+    asientos_json JSON;
+    asientos_a_liberar TEXT[];
+    asiento_nombre TEXT;
+    nuevo_asientos_json JSON;
 BEGIN
     -- Buscar reservas expiradas que aún estén pendientes
     FOR reserva_record IN 
@@ -156,27 +154,43 @@ BEGIN
         WHERE estado = 'pendiente' 
         AND fechaexpiracion < NOW()
     LOOP
-        -- Contar viajeros de esta reserva
-        SELECT COUNT(*) INTO cantidad_viajeros
+        -- Obtener asientos a liberar de esta reserva
+        SELECT array_agg(numerosilla) INTO asientos_a_liberar
         FROM viajeros_reserva
         WHERE idreserva = reserva_record.idreserva;
+        
+        cantidad_viajeros := array_length(asientos_a_liberar, 1);
 
-        -- Liberar asientos
-        UPDATE asientos 
-        SET estado = 'disponible', idreserva = NULL
-        WHERE idreserva = reserva_record.idreserva;
+        -- Obtener JSON de asientos actual
+        SELECT asientos INTO asientos_json 
+        FROM vuelo 
+        WHERE idvuelo = reserva_record.idvuelo;
+
+        -- Marcar asientos como disponibles en el JSON
+        SELECT json_agg(
+            CASE 
+                WHEN elem->>'nombre' = ANY(asientos_a_liberar) 
+                THEN json_build_object(
+                    'nombre', elem->>'nombre',
+                    'estado', 'disponible'
+                )
+                ELSE elem
+            END
+        ) INTO nuevo_asientos_json
+        FROM json_array_elements(asientos_json) AS elem;
 
         -- Actualizar estado de la reserva
         UPDATE reserva 
         SET estado = 'expirada'
         WHERE idreserva = reserva_record.idreserva;
 
-        -- Devolver asientos al vuelo
+        -- Actualizar JSON de asientos y devolver asientos al vuelo
         UPDATE vuelo 
-        SET asientosdisponibles = asientosdisponibles + cantidad_viajeros
+        SET asientos = nuevo_asientos_json,
+            asientosdisponibles = asientosdisponibles + cantidad_viajeros
         WHERE idvuelo = reserva_record.idvuelo;
 
-        RAISE NOTICE 'Reserva % expirada y asientos liberados', reserva_record.idreserva;
+        RAISE NOTICE 'Reserva % expirada y % asientos liberados', reserva_record.idreserva, cantidad_viajeros;
     END LOOP;
 END;
 $$ LANGUAGE plpgsql;

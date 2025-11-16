@@ -13,6 +13,7 @@ import chatRoutes from "./chat.js";
 import tarjetasRoutes from "./tarjetas.js";
 import comprasRoutes from "./compras.js";
 import nuevasReservasRoutes from "./reservas.js";
+import notificationsRoutes from "./notifications.js";
 //import rootRoutes from "./root_routes.js";
 
 const router = express.Router();
@@ -35,6 +36,7 @@ router.use("/chat", chatRoutes);
 router.use("/tarjetas", tarjetasRoutes);
 router.use("/compras", comprasRoutes);
 router.use("/booking/reservas", nuevasReservasRoutes);
+router.use("/notifications", notificationsRoutes);
 //router.use("/pagos", pagoRoutes);
 
 export default router;

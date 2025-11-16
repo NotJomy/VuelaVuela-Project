@@ -18,6 +18,7 @@ export {
 export { default as Header } from './Header';
 export { default as SearchHeader } from './SearchHeader';
 export { UserWelcomeSection } from './UserWelcomeSection';
+export { NewsSection } from './NewsSection';
 
 // Other Components
 export { default as AuthForm } from './AuthForm';
@@ -32,3 +33,7 @@ export { default as Icon } from './Icons';
 
 // Chat Components
 export { default as ChatStatistics } from './ChatStatistics';
+
+// Check-in Components
+export { default as QuickCheckIn } from './check-in/QuickCheckIn';
+export { default as OnlineCheckIn } from './check-in/OnlineCheckIn';

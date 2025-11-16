@@ -10,11 +10,11 @@ const transporter = createTransport({
   }
 });
 
-// Generar código único de reserva
+// Generar código único de reserva (máx 20 caracteres)
 function generateReservaCode() {
-  const timestamp = Date.now().toString(36).toUpperCase();
-  const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-  return `RSV-${timestamp}-${random}`;
+  const timestamp = Date.now().toString(36).toUpperCase().slice(-6);
+  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `RSV-${timestamp}${random}`;
 }
 
 // Crear una reserva
@@ -55,8 +55,15 @@ export const crearReserva = async (req, res) => {
 
     const vuelo = vueloResult.rows[0];
 
-    if (vuelo.asientosdisponibles < viajeros.length) {
-      throw new Error('No hay suficientes asientos disponibles');
+    // Contar asientos disponibles de la clase solicitada desde JSON
+    const asientosJson = vuelo.asientos;
+    const asientosDisponiblesCount = asientosJson ? asientosJson.filter(asiento => 
+      asiento.estado === 'disponible' && 
+      (clase === 'economica' ? !asiento.nombre.startsWith('A2') : asiento.nombre.startsWith('A2'))
+    ).length : 0;
+
+    if (asientosDisponiblesCount < viajeros.length) {
+      throw new Error(`No hay suficientes asientos disponibles. Disponibles: ${asientosDisponiblesCount}, Solicitados: ${viajeros.length}`);
     }
 
     // 2. Validar que el cliente no esté duplicado en el vuelo
@@ -71,20 +78,29 @@ export const crearReserva = async (req, res) => {
       throw new Error('Ya existe una reserva activa para este cliente en este vuelo');
     }
 
-    // 3. Asignar asientos temporalmente
-    const asientosDisponibles = await client.query(`
-      SELECT numerosilla 
-      FROM asientos 
-      WHERE idvuelo = $1 AND clase = $2 AND estado = 'disponible'
-      ORDER BY numerosilla
-      LIMIT $3
-    `, [idvuelo, clase, viajeros.length]);
+    // 3. Asignar asientos temporalmente desde JSON
+    const vueloAsientosResult = await client.query(
+      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      [idvuelo]
+    );
+    
+    let asientosJsonActual = vueloAsientosResult.rows[0].asientos;
+    
+    if (!asientosJsonActual || !Array.isArray(asientosJsonActual)) {
+      throw new Error('No hay información de asientos para este vuelo');
+    }
+    
+    // Filtrar asientos disponibles de la clase solicitada
+    const asientosDisponibles = asientosJsonActual.filter(asiento => 
+      asiento.estado === 'disponible' && 
+      (clase === 'economica' ? !asiento.nombre.startsWith('A2') : asiento.nombre.startsWith('A2'))
+    ).slice(0, viajeros.length);
 
-    if (asientosDisponibles.rows.length < viajeros.length) {
+    if (asientosDisponibles.length < viajeros.length) {
       throw new Error('No hay suficientes asientos disponibles');
     }
 
-    const asientos = asientosDisponibles.rows.map(row => row.numerosilla);
+    const asientos = asientosDisponibles.map(asiento => asiento.nombre);
 
     // 4. Generar código y fechas
     const codigoreserva = generateReservaCode();
@@ -101,7 +117,17 @@ export const crearReserva = async (req, res) => {
     const reserva = reservaResult.rows[0];
     console.log('✅ Reserva creada:', reserva.idreserva);
 
-    // 6. Guardar información de viajeros y bloquear asientos
+    // 6. Marcar asientos como reservados en el JSON
+    let asientosJsonActualizado = [...asientosJsonActual];
+    
+    for (const asientoReservado of asientos) {
+      const asientoIndex = asientosJsonActualizado.findIndex(a => a.nombre === asientoReservado);
+      if (asientoIndex !== -1) {
+        asientosJsonActualizado[asientoIndex].estado = 'reservado';
+      }
+    }
+    
+    // 7. Guardar información de viajeros
     for (let i = 0; i < viajeros.length; i++) {
       const viajero = viajeros[i];
       
@@ -127,19 +153,12 @@ export const crearReserva = async (req, res) => {
         asientos[i],
         clase
       ]);
-
-      // Bloquear asiento temporalmente
-      await client.query(`
-        UPDATE asientos 
-        SET estado = 'reservado', idreserva = $1 
-        WHERE idvuelo = $2 AND numerosilla = $3
-      `, [reserva.idreserva, idvuelo, asientos[i]]);
     }
 
-    // 7. Reducir asientos disponibles temporalmente
+    // 8. Actualizar JSON de asientos
     await client.query(
-      'UPDATE vuelo SET asientosdisponibles = asientosdisponibles - $1 WHERE idvuelo = $2',
-      [viajeros.length, idvuelo]
+      'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
+      [JSON.stringify(asientosJsonActualizado), idvuelo]
     );
 
     await client.query('COMMIT');
@@ -289,16 +308,29 @@ export const cancelarReserva = async (req, res) => {
       ['cancelada', idreserva]
     );
 
-    // Liberar asientos
-    await client.query(
-      'UPDATE asientos SET estado = $1, idreserva = NULL WHERE idreserva = $2',
-      ['disponible', idreserva]
+    // Obtener asientos a liberar
+    const asientosALiberar = viajeros.map(v => v.numerosilla);
+    
+    // Obtener JSON actual de asientos
+    const vueloAsientosResult = await client.query(
+      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      [reserva.idvuelo]
     );
+    
+    let asientosJson = vueloAsientosResult.rows[0].asientos;
+    
+    // Marcar asientos como disponibles en el JSON
+    for (const asientoALiberar of asientosALiberar) {
+      const asientoIndex = asientosJson.findIndex(a => a.nombre === asientoALiberar);
+      if (asientoIndex !== -1) {
+        asientosJson[asientoIndex].estado = 'disponible';
+      }
+    }
 
-    // Devolver asientos al vuelo
+    // Actualizar JSON de asientos
     await client.query(
-      'UPDATE vuelo SET asientosdisponibles = asientosdisponibles + $1 WHERE idvuelo = $2',
-      [viajeros.length, reserva.idvuelo]
+      'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
+      [JSON.stringify(asientosJson), reserva.idvuelo]
     );
 
     await client.query('COMMIT');
@@ -419,17 +451,42 @@ export const confirmarReserva = async (req, res) => {
 
     // Crear la compra
     const codigocompra = `CMP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    const referenciapago = `REF-${Date.now()}`;
+    const referenciapago = `REF-${Date.now().toString().slice(-8)}`;
 
     const compraResult = await client.query(`
       INSERT INTO compra (idcliente, idvuelo, fechacompra, totalpagado, estado, metodopago, referenciapago, codigocompra)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING *
-    `, [reserva.idcliente, reserva.idvuelo, new Date().toISOString(), totalPagado, 'confirmada', metodopago.toString(), referenciapago, codigocompra]);
+    `, [reserva.idcliente, reserva.idvuelo, new Date().toISOString(), totalPagado, 'completada', metodopago.toString(), referenciapago, codigocompra]);
 
     const compra = compraResult.rows[0];
 
-    // Copiar viajeros a viajeros_compra y actualizar asientos
+    // Obtener asientos de la reserva y cambiar a ocupados
+    const asientosReservados = viajeros.map(v => v.numerosilla);
+    
+    // Obtener JSON actual de asientos
+    const vueloAsientosResult = await client.query(
+      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      [reserva.idvuelo]
+    );
+    
+    let asientosJson = vueloAsientosResult.rows[0].asientos;
+    
+    // Cambiar asientos de reservado a ocupado
+    for (const asientoReservado of asientosReservados) {
+      const asientoIndex = asientosJson.findIndex(a => a.nombre === asientoReservado);
+      if (asientoIndex !== -1) {
+        asientosJson[asientoIndex].estado = 'ocupado';
+      }
+    }
+    
+    // Actualizar JSON de asientos
+    await client.query(
+      'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
+      [JSON.stringify(asientosJson), reserva.idvuelo]
+    );
+    
+    // Copiar viajeros a viajeros_compra
     for (const viajero of viajeros) {
       await client.query(`
         INSERT INTO viajeros_compra (
@@ -452,13 +509,6 @@ export const confirmarReserva = async (req, res) => {
         viajero.numerosilla,
         viajero.clase
       ]);
-
-      // Cambiar asiento de reservado a ocupado
-      await client.query(`
-        UPDATE asientos 
-        SET estado = 'ocupado', idcompra = $1, idreserva = NULL 
-        WHERE idreserva = $2 AND numerosilla = $3
-      `, [compra.idcompra, idreserva, viajero.numerosilla]);
     }
 
     // Marcar reserva como confirmada

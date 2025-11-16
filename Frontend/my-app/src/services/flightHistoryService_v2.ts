@@ -1,0 +1,379 @@
+// Versión simplificada del servicio para testing con fallback
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+
+export interface FlightHistoryItem {
+  id: number;
+  origen: string;
+  destino: string;
+  clase: string;
+  fecha: string;
+  pasajeros: number;
+  precio: number;
+  estado: "proximo" | "completado" | "cancelado";
+  fechaCompleta: string;
+  codigoVuelo: string;
+  horaSalida: string;
+  horaLlegada: string;
+  codigoReserva?: string;
+  codigoCompra?: string;
+  tipo: 'compra' | 'reserva';
+  viajeros?: any[];
+}
+
+export interface FlightHistoryResponse {
+  success: boolean;
+  data?: FlightHistoryItem[];
+  message?: string;
+  error?: string;
+}
+
+// Datos de fallback para testing (simulando el vuelo de)
+const createFallbackData = (clientId: string): FlightHistoryItem[] => {
+  const currentDate = new Date();
+  const futureDate = new Date();
+  futureDate.setDate(currentDate.getDate() + 30); // 30 días en el futuro
+
+  return [
+    {
+      id: parseInt(clientId) || 1,
+      origen: "Bogotá",
+      destino: "Madrid", 
+      clase: "Económica",
+      fecha: futureDate.toLocaleDateString('es-CO', { 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      }),
+      pasajeros: 1,
+      precio: 2850000,
+      estado: "proximo" as const,
+      fechaCompleta: futureDate.toISOString().split('T')[0],
+      codigoVuelo: "VV-" + (parseInt(clientId) || 1),
+      horaSalida: "23:30",
+      horaLlegada: "16:00+1",
+      codigoCompra: "COMP" + clientId.padStart(3, '0'),
+      tipo: 'compra' as const,
+      viajeros: [{
+        nombre: "Usuario",
+        clase: "economica"
+      }]
+    }
+  ];
+};
+
+// Función para probar conectividad
+const testBackendConnection = async (): Promise<boolean> => {
+  try {
+    // Intentar varios endpoints para verificar que el backend esté funcionando
+    const endpoints = [
+      `${API_BASE_URL}/health`,
+      `http://localhost:4000/api/health`, 
+      `http://localhost:4000/`
+    ];
+    
+    for (const endpoint of endpoints) {
+      try {
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          signal: AbortSignal.timeout(2000) // 2 segundos timeout por endpoint
+        });
+        if (response.ok || response.status === 404) { // 404 también indica que el servidor está activo
+          console.log('✅ Backend disponible en:', endpoint);
+          return true;
+        }
+      } catch (e) {
+        console.log('❌ Falló endpoint:', endpoint, e instanceof Error ? e.message : String(e));
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+// Obtener historial completo de vuelos del usuario
+export const getUserFlightHistory = async (clientId: string): Promise<FlightHistoryResponse> => {
+  console.log('🔍 Iniciando búsqueda de historial para cliente:', clientId);
+  
+  try {
+    console.log('🔗 API Base URL:', API_BASE_URL);
+    
+    // Primero probar si el backend está disponible
+    console.log('⏳ Verificando conectividad con el backend...');
+    const backendAvailable = await testBackendConnection();
+    console.log('🌐 Backend disponible:', backendAvailable);
+    
+    if (!backendAvailable) {
+      console.log('⚠️ Backend no disponible, usando datos de fallback');
+      console.log('💡 Asegúrate de que el backend esté corriendo en el puerto 4000');
+      return {
+        success: true,
+        data: createFallbackData(clientId),
+        message: 'Usando datos de demostración (backend no disponible)'
+      };
+    }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      console.log('❌ No hay token de autenticación');
+      return {
+        success: false,
+        error: 'No hay token de autenticación'
+      };
+    }
+
+    console.log('📡 Realizando llamadas a las APIs...');
+    
+    // Crear un controller para timeout global
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    
+    try {
+      // Obtener compras del cliente
+      console.log('📞 Llamando API de compras:', `${API_BASE_URL}/compras/cliente/${clientId}`);
+      const comprasResponse = await fetch(`${API_BASE_URL}/compras/cliente/${clientId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        signal: controller.signal
+      });
+
+      // Obtener reservas del cliente
+      console.log('📞 Llamando API de reservas:', `${API_BASE_URL}/reservas/cliente/${clientId}`);
+      const reservasResponse = await fetch(`${API_BASE_URL}/reservas/cliente/${clientId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      console.log('📊 Respuestas recibidas:');
+      console.log('- Compras status:', comprasResponse.status, comprasResponse.statusText);
+      console.log('- Reservas status:', reservasResponse.status, reservasResponse.statusText);
+
+      const flightHistory: FlightHistoryItem[] = [];
+
+      // Procesar compras
+      if (comprasResponse.ok) {
+        try {
+          const comprasData = await comprasResponse.json();
+          console.log('✅ Datos de compras recibidos:', comprasData);
+          console.log('📊 Estructura completa de comprasData:', JSON.stringify(comprasData, null, 2));
+          
+          if (comprasData.success && comprasData.data && comprasData.data.length > 0) {
+            console.log(`🛒 Procesando ${comprasData.data.length} compras...`);
+            comprasData.data.forEach((compra: any, index: number) => {
+              try {
+                console.log(`📋 Compra ${index + 1} datos originales:`, compra);
+                const historyItem = transformCompraToHistoryItem(compra);
+                flightHistory.push(historyItem);
+                console.log(`✓ Compra ${index + 1} procesada:`, historyItem);
+              } catch (err) {
+                console.error(`❌ Error procesando compra ${index + 1}:`, err, compra);
+              }
+            });
+          } else {
+            console.log('ℹ️ No hay compras para este cliente o estructura de datos incorrecta');
+            console.log('🔍 comprasData.success:', comprasData.success);
+            console.log('🔍 comprasData.data:', comprasData.data);
+            console.log('🔍 comprasData.data.length:', comprasData.data?.length);
+          }
+        } catch (err) {
+          console.error('❌ Error parseando respuesta de compras:', err);
+        }
+      } else {
+        console.log('❌ Respuesta de compras no OK:', comprasResponse.status, comprasResponse.statusText);
+        try {
+          const errorText = await comprasResponse.text();
+          console.log('❌ Error text:', errorText);
+        } catch (e) {
+          console.log('❌ No se pudo obtener texto del error');
+        }
+      }
+
+      // Procesar reservas
+      if (reservasResponse.ok) {
+        try {
+          const reservasData = await reservasResponse.json();
+          console.log('✅ Datos de reservas recibidos:', reservasData);
+          console.log('📊 Estructura completa de reservasData:', JSON.stringify(reservasData, null, 2));
+          
+          if (Array.isArray(reservasData) && reservasData.length > 0) {
+            console.log(`📋 Procesando ${reservasData.length} reservas...`);
+            reservasData.forEach((reserva: any, index: number) => {
+              try {
+                console.log(`📋 Reserva ${index + 1} datos originales:`, reserva);
+                const historyItem = transformReservaToHistoryItem(reserva);
+                flightHistory.push(historyItem);
+                console.log(`✓ Reserva ${index + 1} procesada:`, historyItem);
+              } catch (err) {
+                console.error(`❌ Error procesando reserva ${index + 1}:`, err, reserva);
+              }
+            });
+          } else {
+            console.log('ℹ️ No hay reservas para este cliente o estructura de datos incorrecta');
+            console.log('🔍 Es array:', Array.isArray(reservasData));
+            console.log('🔍 Longitud:', reservasData?.length);
+          }
+        } catch (err) {
+          console.error('❌ Error parseando respuesta de reservas:', err);
+        }
+      } else {
+        console.log('❌ Respuesta de reservas no OK:', reservasResponse.status, reservasResponse.statusText);
+        try {
+          const errorText = await reservasResponse.text();
+          console.log('❌ Error text:', errorText);
+        } catch (e) {
+          console.log('❌ No se pudo obtener texto del error');
+        }
+      }
+
+      // Si no hay datos y las APIs respondieron OK, mostrar mensaje apropiado
+      if (flightHistory.length === 0 && comprasResponse.ok && reservasResponse.ok) {
+        console.log('ℹ️ No se encontraron vuelos para este cliente');
+      }
+
+      // Ordenar por fecha de salida (más recientes primero)
+      flightHistory.sort((a, b) => new Date(b.fechaCompleta).getTime() - new Date(a.fechaCompleta).getTime());
+
+      console.log(`🎯 Historial completo procesado: ${flightHistory.length} vuelos`);
+
+      return {
+        success: true,
+        data: flightHistory
+      };
+
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      throw fetchError;
+    }
+
+  } catch (error) {
+    console.error('💥 Error obteniendo historial de vuelos:', error);
+    
+    let errorMessage = 'Error al obtener el historial de vuelos';
+    
+    if (error instanceof Error) {
+      if (error.name === 'AbortError') {
+        console.log('⏰ Timeout detectado, usando datos de fallback');
+        return {
+          success: true,
+          data: createFallbackData(clientId),
+          message: 'Usando datos de demostración (timeout de conexión)'
+        };
+      } else {
+        errorMessage = 'Error: ' + error.message;
+      }
+    }
+    
+    console.log('🔄 Usando datos de fallback debido a error');
+    return {
+      success: true,
+      data: createFallbackData(clientId),
+      message: 'Usando datos de demostración (error de conexión)'
+    };
+  }
+};
+
+// Transformar compra a FlightHistoryItem
+const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
+  console.log('🔄 Transformando compra:', compra);
+  
+  const fechaSalida = new Date(compra.fechasalida);
+  const fechaActual = new Date();
+  
+  let estado: "proximo" | "completado" | "cancelado" = "proximo";
+  if (fechaSalida < fechaActual) {
+    estado = "completado";
+  }
+
+  // Manejar el estado de la compra
+  if (compra.estado === 'cancelada') {
+    estado = "cancelado";
+  }
+
+  // Obtener información de pasajeros - puede ser 1 o el número total pagado
+  const pasajeros = compra.viajeros ? compra.viajeros.length : (compra.totalpagado || 1);
+  
+  // El precio viene directamente de totalpagado en la compra
+  const precioTotal = compra.totalpagado || compra.precio || 0;
+
+  // Determinar clase basándose en metodopago si no hay viajeros específicos
+  let claseVuelo = 'Económica';
+  if (compra.viajeros && compra.viajeros.length > 0) {
+    claseVuelo = compra.viajeros[0].clase === 'primera' ? 'Primera Clase' : 'Económica';
+  }
+
+  return {
+    id: compra.idcompra,
+    origen: compra.origen,
+    destino: compra.destino,
+    clase: claseVuelo,
+    fecha: fechaSalida.toLocaleDateString('es-CO', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    }),
+    pasajeros: pasajeros,
+    precio: precioTotal,
+    estado: estado,
+    fechaCompleta: compra.fechasalida.split('T')[0],
+    codigoVuelo: `VV-${compra.idvuelo}`,
+    horaSalida: compra.horasalida || '00:00',
+    horaLlegada: compra.horallegada || '00:00',
+    codigoCompra: compra.codigocompra,
+    tipo: 'compra',
+    viajeros: compra.viajeros
+  };
+};
+
+// Transformar reserva a FlightHistoryItem
+const transformReservaToHistoryItem = (reserva: any): FlightHistoryItem => {
+  const fechaSalida = new Date(reserva.fechasalida);
+  const fechaActual = new Date();
+  const fechaExpiracion = new Date(reserva.fechaexpiracion);
+  
+  let estado: "proximo" | "completado" | "cancelado" = "proximo";
+  
+  if (reserva.estado === 'expirada' || fechaExpiracion < fechaActual) {
+    estado = "cancelado";
+  } else if (fechaSalida < fechaActual) {
+    estado = "completado";
+  }
+
+  const pasajeros = reserva.viajeros ? reserva.viajeros.length : 1;
+  const precioTotal = reserva.preciototal || (reserva.viajeros ? 
+    reserva.viajeros.reduce((sum: number, v: any) => sum + (v.precio || 0), 0) : 0);
+
+  return {
+    id: reserva.idreserva,
+    origen: reserva.origen,
+    destino: reserva.destino,
+    clase: reserva.viajeros?.[0]?.clase === 'primera' ? 'Primera Clase' : 'Económica',
+    fecha: fechaSalida.toLocaleDateString('es-CO', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    }),
+    pasajeros: pasajeros,
+    precio: precioTotal,
+    estado: estado,
+    fechaCompleta: reserva.fechasalida.split('T')[0],
+    codigoVuelo: `VV-${reserva.idvuelo}`,
+    horaSalida: reserva.horasalida,
+    horaLlegada: reserva.horallegada,
+    codigoReserva: reserva.codigoreserva,
+    tipo: 'reserva',
+    viajeros: reserva.viajeros
+  };
+};
+
+export default {
+  getUserFlightHistory
+};
