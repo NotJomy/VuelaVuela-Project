@@ -119,43 +119,28 @@ class CartWithFlightService {
       const flightDateTime = new Date(`${fechaSalida}T${horaSalida}`);
       const now = new Date();
       
-      // Calcular tiempo límite para compra (1 hora 10 minutos antes del vuelo)
+      // Calcular tiempo límite para compra (1 hora antes del vuelo)
       const purchaseDeadline = new Date(flightDateTime);
       purchaseDeadline.setHours(purchaseDeadline.getHours() - 1);
-      purchaseDeadline.setMinutes(purchaseDeadline.getMinutes() - 10);
       
       // Calcular diferencia en minutos
       const diffMs = purchaseDeadline.getTime() - now.getTime();
       const minutesToExpire = Math.floor(diffMs / (1000 * 60));
       
+      // Verificar si ya expiró (menos de 1 hora para el despegue o ya despegó)
       const isExpired = minutesToExpire <= 0;
-      
-      let timeToExpire: string | undefined;
-      if (!isExpired) {
-        if (minutesToExpire < 60) {
-          timeToExpire = `${minutesToExpire} min`;
-        } else if (minutesToExpire < 24 * 60) {
-          const hours = Math.floor(minutesToExpire / 60);
-          const mins = minutesToExpire % 60;
-          timeToExpire = mins > 0 ? `${hours}h ${mins}min` : `${hours}h`;
-        } else {
-          const days = Math.floor(minutesToExpire / (24 * 60));
-          const hours = Math.floor((minutesToExpire % (24 * 60)) / 60);
-          timeToExpire = hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-        }
-      }
       
       return {
         isExpired,
-        minutesToExpire: isExpired ? 0 : minutesToExpire,
-        timeToExpire
+        minutesToExpire: null, // No mostrar tiempo restante
+        timeToExpire: null     // No mostrar tiempo restante
       };
     } catch (error) {
       console.error('Error calculando información de expiración:', error);
       return {
-        isExpired: false,
-        minutesToExpire: undefined,
-        timeToExpire: undefined
+        isExpired: true, // Por seguridad, marcar como expirado si hay error
+        minutesToExpire: null,
+        timeToExpire: null
       };
     }
   }
@@ -166,7 +151,29 @@ class CartWithFlightService {
     
     if (!flight) {
       console.warn(`⚠️ No se pudo cargar información del vuelo ${cartItem.idVuelo}`);
-      return null;
+      // Retornar un item básico en lugar de null para evitar que se pierda del carrito
+      return {
+        ...cartItem,
+        codigoVuelo: `VUELO-${cartItem.idVuelo}`,
+        origen: 'Origen no disponible',
+        destino: 'Destino no disponible',
+        fechaSalida: new Date().toISOString().split('T')[0],
+        horaSalida: '00:00:00',
+        fechaLlegada: new Date().toISOString().split('T')[0],
+        horaLlegada: '00:00:00',
+        duracion: 'No disponible',
+        costo: 0,
+        tipo: 'nacional',
+        aerolinea: 'VuelaVuela',
+        image: cartService.getDestinationImage('default'),
+        date: 'Fecha no disponible',
+        time: 'Hora no disponible',
+        price: 0,
+        class: 'Información no disponible',
+        isExpired: true, // Marcar como expirado para que no se pueda procesar
+        timeToExpire: undefined,
+        minutesToExpire: undefined
+      };
     }
 
     // Calcular información de expiración
@@ -181,7 +188,7 @@ class CartWithFlightService {
       horaSalida: flight.horaSalida,
       fechaLlegada: flight.fechaLlegada,
       horaLlegada: flight.horaLlegada,
-      duracion: cartService.formatDuration(flight.duracion),
+      duracion: typeof flight.duracion === 'string' ? flight.duracion : cartService.formatDuration(flight.duracion || 0),
       costo: flight.costo,
       tipo: flight.tipo,
       aerolinea: 'VuelaVuela', // Valor fijo ya que eliminamos la columna aerolinea
@@ -193,8 +200,8 @@ class CartWithFlightService {
       class: this.formatFlightClass(flight.tipo),
       // Información de expiración
       isExpired: expirationInfo.isExpired,
-      timeToExpire: expirationInfo.timeToExpire,
-      minutesToExpire: expirationInfo.minutesToExpire
+      timeToExpire: undefined,
+      minutesToExpire: undefined
     };
   }
 
@@ -216,17 +223,36 @@ class CartWithFlightService {
         cartItems.map(item => this.enrichCartItem(item))
       );
 
-      // Filtrar items que no pudieron ser enriquecidos (vuelos no encontrados)
+      // Filtrar solo items que no pudieron ser enriquecidos (nunca null ahora, pero mantenemos la lógica)
       const validItems = enrichedItems.filter((item): item is EnrichedCartItem => item !== null);
       
-      // Si algunos vuelos no fueron encontrados, actualizar el carrito
-      if (validItems.length !== cartItems.length) {
-        console.log('🔄 Algunos vuelos no fueron encontrados, actualizando carrito...');
-        const updatedCartItems = validItems.map(item => ({
-          idVuelo: item.idVuelo,
-          passengers: item.passengers
-        }));
-        await cartService.updateCart(clienteId, updatedCartItems);
+      // Separar vuelos con información válida de los que tienen datos faltantes
+      const fullyValidItems = validItems.filter(item => 
+        item.origen !== 'Origen no disponible' && item.price > 0
+      );
+      const invalidFlightItems = validItems.filter(item => 
+        item.origen === 'Origen no disponible' || item.price === 0
+      );
+
+      // Si hay vuelos con información inválida, intentar limpiarlos del carrito
+      if (invalidFlightItems.length > 0) {
+        console.log(`🔄 Encontrados ${invalidFlightItems.length} vuelos con información inválida, limpiando carrito...`);
+        try {
+          // Solo mantener vuelos válidos en el carrito
+          const cleanCartItems = fullyValidItems.map(item => ({
+            idVuelo: item.idVuelo,
+            passengers: item.passengers
+          }));
+          await cartService.updateCart(clienteId, cleanCartItems);
+          console.log('✅ Carrito limpiado de vuelos inválidos');
+          
+          // Retornar solo los vuelos válidos
+          console.log('✅ Carrito enriquecido obtenido:', fullyValidItems.length, 'items válidos');
+          return fullyValidItems;
+        } catch (updateError) {
+          console.error('⚠️ Error limpiando vuelos inválidos del carrito:', updateError);
+          // Si no se puede limpiar el carrito, al menos retornar todos los items para que el usuario pueda verlos
+        }
       }
 
       console.log('✅ Carrito enriquecido obtenido:', validItems.length, 'items');
