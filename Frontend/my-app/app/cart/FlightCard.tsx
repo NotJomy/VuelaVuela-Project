@@ -21,7 +21,17 @@ export function FlightCard({
   onUpdatePassengers 
 }: FlightCardProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [tempPassengers, setTempPassengers] = useState(flight.passengers.toString());
+  const [tempPassengers, setTempPassengers] = useState(
+    (flight.passengers && !isNaN(flight.passengers) ? flight.passengers : 1).toString()
+  );
+
+  // Función helper para validar y limpiar valores
+  const cleanValue = (value: any, fallback: string = 'No disponible') => {
+    if (value === null || value === undefined || (typeof value === 'number' && isNaN(value))) {
+      return fallback;
+    }
+    return value;
+  };
 
   const handlePassengersChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -53,9 +63,8 @@ export function FlightCard({
     setShowDeleteDialog(false);
   };
 
-  // Determinar si el vuelo está expirado o próximo a expirar
+  // Determinar si el vuelo está expirado (menos de 1 hora para despegar o ya despegó)
   const isExpired = flight.isExpired;
-  const isNearExpiration = !isExpired && flight.minutesToExpire && flight.minutesToExpire <= 60; // Menos de 1 hora
 
   return (
     <>
@@ -63,22 +72,15 @@ export function FlightCard({
         className={cn(
           TailwindStyles.cartFlightCard,
           selected && TailwindStyles.cartFlightCardSelected,
-          isExpired ? "opacity-50 pointer-events-none" : "", // Estilo para vuelos expirados
-          isNearExpiration ? "border-2 border-orange-300 bg-orange-50" : ""
+          isExpired ? "opacity-50 pointer-events-none" : ""
         )}
       >
         {/* Badge de estado del vuelo */}
-        {(isExpired || isNearExpiration) && (
+        {isExpired && (
           <div className="absolute top-3 right-3 z-10">
-            {isExpired ? (
-              <div className="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded-full shadow-lg">
-                EXPIRADO
-              </div>
-            ) : isNearExpiration ? (
-              <div className="px-3 py-1 bg-orange-600 text-white text-xs font-bold rounded-full shadow-lg">
-                EXPIRA PRONTO
-              </div>
-            ) : null}
+            <div className="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded-full shadow-lg">
+              NO DISPONIBLE
+            </div>
           </div>
         )}
 
@@ -86,8 +88,8 @@ export function FlightCard({
           {/* Sección de Imagen */}
           <div className="relative w-full md:w-48 flex-shrink-0">
             <img
-              src={flight.image}
-              alt={`${flight.origen} to ${flight.destino}`}
+              src={flight.image || 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxhaXJwbGFuZXxlbnwxfHx8fDE3NTkzMzA0MzV8MA&ixlib=rb-4.1.0&q=80&w=1080'}
+              alt={`${flight.origen || 'Origen'} to ${flight.destino || 'Destino'}`}
               className={TailwindStyles.cartFlightImage}
             />
             <div className="absolute top-3 left-3">
@@ -111,77 +113,54 @@ export function FlightCard({
                 {/* Ruta */}
                 <div className="flex items-center gap-3">
                   <h3 className="text-xl font-bold text-slate-800">
-                    {flight.origen}
+                    {cleanValue(flight.origen, 'Origen no disponible')}
                   </h3>
                   <Icon 
                     name="Plane" 
                     className="w-5 h-5 text-sky-500 transform rotate-90" 
                   />
                   <h3 className="text-xl font-bold text-slate-800">
-                    {flight.destino}
+                    {cleanValue(flight.destino, 'Destino no disponible')}
                   </h3>
+                </div>
+
+                {/* Estado de disponibilidad del vuelo */}
+                <div className="flex items-center gap-2">
+                  {isExpired ? (
+                    <div className="flex items-center gap-1 text-red-600">
+                      <Icon name="Alert" className="w-4 h-4" />
+                      <span className="text-sm font-medium">Estado: No disponible</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1 text-green-600">
+                      <Icon name="CheckCircle" className="w-4 h-4" />
+                      <span className="text-sm font-medium">Estado: Disponible</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Detalles en Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex items-center gap-2 text-slate-600">
                     <Icon name="Calendar" className="w-4 h-4 text-sky-500" />
-                    <span className="text-sm font-medium">{flight.date}</span>
+                    <span className="text-sm font-medium">{cleanValue(flight.date, 'Fecha no disponible')}</span>
                   </div>
                   <div className="flex items-center gap-2 text-slate-600">
                     <Icon name="Clock" className="w-4 h-4 text-sky-500" />
-                    <span className="text-sm font-medium">{flight.time}</span>
+                    <span className="text-sm font-medium">{cleanValue(flight.time, 'Hora no disponible')}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm font-semibold">
-                      {flight.class}
+                    <span className="px-3 py-1 bg-blue-100 rounded-lg text-sm font-semibold text-blue-700">
+                      {cleanValue(flight.class, 'Clase no disponible')}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-slate-600">
                     <Icon name="Clock" className="w-4 h-4 text-sky-500" />
                     <span className="text-sm font-medium">
-                      Duración: {flight.duracion}
+                      Duración: {cleanValue(flight.duracion, 'No disponible')}
                     </span>
                   </div>
                 </div>
-
-                {/* Estado de expiración */}
-                {(isExpired || isNearExpiration) && (
-                  <div className={cn(
-                    "p-3 rounded-lg border-l-4",
-                    isExpired 
-                      ? "bg-red-50 border-red-500" 
-                      : "bg-orange-50 border-orange-500"
-                  )}>
-                    <div className="flex items-start gap-2">
-                      <Icon 
-                        name={isExpired ? "Alert" : "Clock"} 
-                        className={cn(
-                          "w-5 h-5 flex-shrink-0",
-                          isExpired ? "text-red-600" : "text-orange-600"
-                        )} 
-                      />
-                      <div>
-                        <p className={cn(
-                          "text-sm font-semibold",
-                          isExpired ? "text-red-800" : "text-orange-800"
-                        )}>
-                          {isExpired 
-                            ? "Vuelo expirado" 
-                            : "Tiempo límite de compra próximo"}
-                        </p>
-                        <p className={cn(
-                          "text-xs",
-                          isExpired ? "text-red-600" : "text-orange-600"
-                        )}>
-                          {isExpired 
-                            ? "Ya no se puede comprar este vuelo. Solo puedes eliminarlo del carrito."
-                            : `Tiempo restante para comprar: ${flight.timeToExpire || 'Calculando...'}`}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 {/* Pasajeros */}
                 <div className="flex items-center gap-3">
@@ -211,10 +190,19 @@ export function FlightCard({
               <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-4">
                 <div className="text-right">
                   <div className="text-3xl font-bold text-blue-600">
-                    ${flight.price.toLocaleString("es-CO", { 
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2 
-                    })}
+                    {flight.price && !isNaN(flight.price) ? (
+                      `$${flight.price.toLocaleString("es-CO", { 
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2 
+                      })}`
+                    ) : flight.costo && !isNaN(flight.costo) ? (
+                      `$${flight.costo.toLocaleString("es-CO", { 
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2 
+                      })}`
+                    ) : (
+                      <span className="text-gray-500">Precio no disponible</span>
+                    )}
                   </div>
                   <div className="text-sm text-slate-500 font-medium">COP</div>
                 </div>

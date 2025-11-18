@@ -195,7 +195,19 @@ export default function CartPage() {
 
   const subtotal = flights
     .filter(flight => !flight.isExpired) // Solo incluir vuelos no expirados
-    .reduce((sum, flight) => sum + flight.costo * flight.passengers, 0);
+    .reduce((sum, flight) => {
+      // Usar costo si está disponible, si no usar price, si no usar 0
+      const precio = flight.costo || flight.price || 0;
+      const pasajeros = flight.passengers || 0;
+      
+      // Verificar que ambos valores sean números válidos
+      if (isNaN(precio) || isNaN(pasajeros)) {
+        console.warn(`⚠️ Valores inválidos para vuelo ${flight.idVuelo}: precio=${precio}, pasajeros=${pasajeros}`);
+        return sum;
+      }
+      
+      return sum + (precio * pasajeros);
+    }, 0);
   const expiredFlightsCount = flights.filter(f => f.isExpired).length;
   const total = subtotal;
 
@@ -300,11 +312,19 @@ export default function CartPage() {
               <div className="flex gap-3">
                 <button
                   onClick={handleSelectAll}
-                  className={cn(
-                    TailwindStyles.secondaryButton,
-                    "text-sm whitespace-nowrap"
-                  )}
+                  className="py-3 px-6 bg-gradient-to-r from-slate-600 to-slate-700
+                           hover:from-slate-700 hover:to-slate-800
+                           text-white font-bold rounded-xl
+                           transition-all duration-200 shadow-lg hover:shadow-xl
+                           flex items-center justify-center gap-2 text-sm whitespace-nowrap"
                 >
+                  <Icon name={(() => {
+                    const validFlights = flights.filter(f => !f.isExpired);
+                    const validFlightIds = validFlights.map(f => f.idVuelo);
+                    return selectedFlights.length === validFlightIds.length
+                      ? "X"
+                      : "CheckCircle";
+                  })()} className="w-4 h-4" />
                   {(() => {
                     const validFlights = flights.filter(f => !f.isExpired);
                     const validFlightIds = validFlights.map(f => f.idVuelo);
@@ -355,7 +375,7 @@ export default function CartPage() {
                 <>
                   {flights.map((flight) => (
                     <FlightCard
-                      key={flight.idVuelo}
+                      key={flight.idVuelo || `flight-${Math.random()}`}
                       flight={flight}
                       selected={selectedFlights.includes(flight.idVuelo)}
                       onSelect={handleSelectFlight}

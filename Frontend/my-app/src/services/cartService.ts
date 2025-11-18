@@ -69,10 +69,16 @@ class CartService {
       });
       
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`❌ Error ${response.status}: ${errorText}`);
+        
         if (response.status === 404) {
           throw new Error('Cliente no encontrado');
         }
-        throw new Error(`Error actualizando carrito: ${response.statusText}`);
+        if (response.status === 401) {
+          throw new Error('No autorizado - token expirado');
+        }
+        throw new Error(`Error actualizando carrito: ${response.status} - ${errorText}`);
       }
       
       const data = await response.json();
@@ -80,6 +86,10 @@ class CartService {
       return data.carrito;
     } catch (error) {
       console.error('❌ Error en updateCart:', error);
+      // Si es un error de red, dar un mensaje más específico
+      if (error instanceof TypeError && error.message === 'Failed to fetch') {
+        throw new Error('Error de conexión - verifique su conexión a internet');
+      }
       throw error;
     }
   }

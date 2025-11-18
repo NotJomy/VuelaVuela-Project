@@ -24,9 +24,14 @@ import {
   Chip,
   Paper,
   Alert,
-  Snackbar
+  Snackbar,
+  InputAdornment
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
 
 // Styled TextField para consistencia visual
 const StyledTextField = styled(TextField)(({ theme, error }) => ({
@@ -92,6 +97,48 @@ const StyledFormControl = styled(FormControl)(({ error }) => ({
   },
 }));
 
+// Styled DatePicker para consistencia visual
+const StyledDatePickerField = styled(DatePicker)(({ theme }) => ({
+  marginBottom: theme.spacing(2),
+  width: '100%',
+  '& .MuiOutlinedInput-root': {
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backdropFilter: 'blur(10px)',
+    borderRadius: '12px',
+    transition: 'all 0.2s ease-in-out',
+    '&:hover': {
+      backgroundColor: 'rgba(255, 255, 255, 0.9)',
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: '#3b82f6',
+      },
+    },
+    '&.Mui-focused': {
+      backgroundColor: 'rgba(255, 255, 255, 1)',
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: '#3b82f6',
+        borderWidth: '2px',
+      },
+    },
+    '& .MuiOutlinedInput-notchedOutline': {
+      borderColor: 'rgba(0, 0, 0, 0.23)',
+    },
+    '&.Mui-error': {
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: '#ef4444',
+      },
+    },
+  },
+  '& .MuiInputLabel-root': {
+    color: 'rgba(0, 0, 0, 0.6)',
+    '&.Mui-focused': {
+      color: '#3b82f6',
+    },
+    '&.Mui-error': {
+      color: '#ef4444',
+    },
+  },
+}));
+
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -107,7 +154,8 @@ function CheckoutContent() {
   const [loading, setLoading] = useState(true);
   const [currentStep, setCurrentStep] = useState(1); // 1: Info viajeros, 2: Selección pago, 3: Confirmación
   const [travelers, setTravelers] = useState<TravelerInfo[]>([]);
-  const [flightClass, setFlightClass] = useState<FlightClass>('economica');
+  const [flightClass, setFlightClass] = useState<FlightClass>('economica'); // Clase por defecto
+  const [travelerClasses, setTravelerClasses] = useState<FlightClass[]>([]); // Clase individual por viajero
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
   const [cards, setCards] = useState<any[]>([]);
   const [showAddCard, setShowAddCard] = useState(false);
@@ -116,6 +164,8 @@ function CheckoutContent() {
     message: string;
     type: "success" | "error" | "info";
   } | null>(null);
+  // Nuevo estado para controlar la cantidad de pasajeros
+  const [passengerCounts, setPassengerCounts] = useState<{[flightId: number]: number}>({});
   
   // Estados para validaciones
   const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
@@ -160,9 +210,16 @@ function CheckoutContent() {
 
         setFlights(flightsWithPassengers);
 
+        // Inicializar estado de cantidad de pasajeros
+        const initialPassengerCounts: {[key: number]: number} = {};
+        flightsWithPassengers.forEach(flight => {
+          initialPassengerCounts[flight.idVuelo] = flight.passengers;
+        });
+        setPassengerCounts(initialPassengerCounts);
+
         // Inicializar viajeros vacíos
         const totalPassengers = flightsWithPassengers.reduce((sum, f) => sum + f.passengers, 0);
-        setTravelers(Array(totalPassengers).fill(null).map(() => ({
+        const initialTravelers = Array(totalPassengers).fill(null).map(() => ({
           documento: '',
           nombres: '',
           apellidos: '',
@@ -172,7 +229,12 @@ function CheckoutContent() {
           correo: '',
           nombreContacto: '',
           telefonoContacto: ''
-        })));
+        }));
+        setTravelers(initialTravelers);
+        
+        // Inicializar clases de viajeros (todos empiezan en económica)
+        const initialClasses = Array(totalPassengers).fill('economica' as FlightClass);
+        setTravelerClasses(initialClasses);
       } catch (error) {
         console.error('Error cargando vuelos:', error);
         showNotification("Error cargando información de vuelos", "error");
@@ -231,6 +293,62 @@ function CheckoutContent() {
   const showNotification = (message: string, type: "success" | "error" | "info") => {
     setNotification({ message, type });
     setTimeout(() => setNotification(null), 4000);
+  };
+
+  // Función auxiliar para calcular edad
+  const calcularEdad = (fechaNacimiento: string): number => {
+    if (!fechaNacimiento) return -1;
+    const birthDate = new Date(fechaNacimiento);
+    const today = new Date();
+    return Math.floor((today.getTime() - birthDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+  };
+
+  // Función para validar documentos duplicados (simplificada por ahora)
+  const validarDocumentosDuplicados = (): { valido: boolean, errores: { [key: string]: string } } => {
+    const errores: { [key: string]: string } = {};
+    const documentosVistos: { [key: string]: number[] } = {};
+
+    // Verificar duplicados en la sesión actual
+    travelers.forEach((traveler, index) => {
+      const doc = traveler.documento.trim().toLowerCase();
+      if (doc) {
+        if (!documentosVistos[doc]) {
+          documentosVistos[doc] = [];
+        }
+        documentosVistos[doc].push(index);
+      }
+    });
+
+    // Marcar documentos duplicados en la sesión
+    Object.entries(documentosVistos).forEach(([doc, indexes]) => {
+      if (indexes.length > 1) {
+        indexes.forEach(index => {
+          errores[`traveler_${index}_documento`] = 'No pueden haber pasajeros duplicados en la misma reserva';
+        });
+      }
+    });
+
+    return { valido: Object.keys(errores).length === 0, errores };
+  };
+
+  // Función para validar que los menores estén acompañados
+  const validarMenoresAcompanados = (): string => {
+    const adultos = travelers.filter(traveler => {
+      const edad = calcularEdad(traveler.fechaNacimiento);
+      return edad >= 18;
+    });
+
+    const menores = travelers.filter(traveler => {
+      const edad = calcularEdad(traveler.fechaNacimiento);
+      return edad < 18;
+    });
+
+    // Si hay menores, debe haber al menos un adulto
+    if (menores.length > 0 && adultos.length === 0) {
+      return 'Los menores de edad deben viajar acompañados por al menos un adulto';
+    }
+
+    return '';
   };
 
   // Validar información de un viajero con mensajes específicos
@@ -300,9 +418,7 @@ function CheckoutContent() {
         if (age < 0 || age > 120) {
           return 'La edad debe estar entre 0 y 120 años';
         }
-        if (age < 18) {
-          return 'Los viajeros deben ser mayores de edad (18 años)';
-        }
+        // Permitir menores de edad - la validación de acompañamiento se hace en validateAllTravelers
         break;
         
       case 'telefono':
@@ -371,49 +487,57 @@ function CheckoutContent() {
     const errors: {[key: string]: string} = {};
     let hasErrors = false;
 
-    // Validar cada viajero
+    // Validar cada viajero individualmente
     for (let i = 0; i < travelers.length; i++) {
       const traveler = travelers[i];
       
-      // Validar cada campo
+      // Validar cada campo (excepto documento, que se valida más abajo)
       Object.keys(traveler).forEach(fieldKey => {
         const field = fieldKey as keyof TravelerInfo;
-        const error = validateTravelerField(field, (traveler[field] as string) || '', i);
+        if (field !== 'documento') { // Documento se valida por separado para incluir duplicados
+          const error = validateTravelerField(field, (traveler[field] as string) || '', i);
+          if (error) {
+            errors[`traveler_${i}_${field}`] = error;
+            hasErrors = true;
+          }
+        }
+      });
+    }
+
+    // Validar documentos y duplicados
+    const validacionDocumentos = validarDocumentosDuplicados();
+    if (!validacionDocumentos.valido) {
+      Object.assign(errors, validacionDocumentos.errores);
+      hasErrors = true;
+    } else {
+      // Si no hay duplicados, validar formato de documentos
+      travelers.forEach((traveler, i) => {
+        const error = validateTravelerField('documento', traveler.documento || '', i);
         if (error) {
-          errors[`traveler_${i}_${field}`] = error;
+          errors[`traveler_${i}_documento`] = error;
           hasErrors = true;
         }
       });
     }
 
-    // Validar que no haya documentos duplicados
-    const documentos = travelers.map(t => t.documento.trim().toLowerCase());
-    const duplicados = documentos.filter((doc, index) => 
-      doc && documentos.indexOf(doc) !== index
-    );
-    
-    if (duplicados.length > 0) {
-      duplicados.forEach(doc => {
-        const indexes = documentos
-          .map((d, i) => d === doc ? i : -1)
-          .filter(i => i !== -1);
-        
-        indexes.forEach(index => {
-          errors[`traveler_${index}_documento`] = 'Documento duplicado';
-        });
-      });
-      hasErrors = true;
-    }
-
     setValidationErrors(errors);
     
+    // Si hay errores individuales, no continúes con validaciones grupales
     if (hasErrors) {
       const firstErrorKey = Object.keys(errors)[0];
       const [, travelerIndex, field] = firstErrorKey.split('_');
       showNotification(`Error en viajero ${parseInt(travelerIndex) + 1}: ${errors[firstErrorKey]}`, "error");
+      return false;
+    }
+
+    // Validar reglas de menores acompañados
+    const mensajeValidacion = validarMenoresAcompanados();
+    if (mensajeValidacion) {
+      showNotification(`Error de acompañamiento: ${mensajeValidacion}`, "error");
+      return false;
     }
     
-    return !hasErrors;
+    return true;
   };
 
   // Validar campo individual en tiempo real
@@ -467,6 +591,83 @@ function CheckoutContent() {
     }, 300);
   };
 
+  // Función para actualizar la cantidad de pasajeros de un vuelo
+  const updatePassengerCount = (flightId: number, newCount: number) => {
+    if (newCount < 1 || newCount > 5) return; // Validar límites
+    
+    // Actualizar el estado de cantidad de pasajeros
+    setPassengerCounts(prev => ({
+      ...prev,
+      [flightId]: newCount
+    }));
+    
+    // Actualizar la lista de vuelos con la nueva cantidad
+    const updatedFlights = flights.map(flight => 
+      flight.idVuelo === flightId 
+        ? { ...flight, passengers: newCount }
+        : flight
+    );
+    setFlights(updatedFlights);
+    
+    // Recalcular el total de pasajeros y ajustar la lista de viajeros
+    const totalPassengers = updatedFlights.reduce((sum, f) => sum + f.passengers, 0);
+    
+    // Crear nueva lista de viajeros manteniendo los datos existentes
+    const newTravelers = Array(totalPassengers).fill(null).map((_, index) => {
+      if (index < travelers.length) {
+        return travelers[index]; // Mantener datos existentes
+      } else {
+        // Nuevo viajero vacío
+        return {
+          documento: '',
+          nombres: '',
+          apellidos: '',
+          fechaNacimiento: '',
+          genero: 'M' as 'M' | 'F' | 'Otro',
+          telefono: '',
+          correo: '',
+          nombreContacto: '',
+          telefonoContacto: ''
+        };
+      }
+    });
+    
+    setTravelers(newTravelers);
+    
+    // Ajustar también las clases de viajeros
+    const newTravelerClasses = Array(totalPassengers).fill(null).map((_, index) => {
+      if (index < travelerClasses.length) {
+        return travelerClasses[index]; // Mantener clases existentes
+      } else {
+        return flightClass; // Nueva clase por defecto
+      }
+    });
+    setTravelerClasses(newTravelerClasses);
+    
+    showNotification(`Actualizado a ${newCount} pasajero${newCount > 1 ? 's' : ''} para este vuelo`, "info");
+  };
+
+  // Función para actualizar la clase de un viajero individual
+  const updateTravelerClass = (travelerIndex: number, newClass: FlightClass) => {
+    const newTravelerClasses = [...travelerClasses];
+    newTravelerClasses[travelerIndex] = newClass;
+    setTravelerClasses(newTravelerClasses);
+    showNotification(`Clase ${newClass === 'economica' ? 'Económica' : 'Primera'} asignada al viajero ${travelerIndex + 1}`, "info");
+  };
+
+  // Función para aplicar una clase a todos los viajeros
+  const applyClassToAll = (newClass: FlightClass) => {
+    setFlightClass(newClass);
+    const newTravelerClasses = Array(travelers.length).fill(newClass);
+    setTravelerClasses(newTravelerClasses);
+    showNotification(`Clase ${newClass === 'economica' ? 'Económica' : 'Primera'} aplicada a todos los viajeros`, "success");
+  };
+
+  // Función para obtener la clase de un viajero específico
+  const getTravelerClass = (travelerIndex: number): FlightClass => {
+    return travelerClasses[travelerIndex] || flightClass;
+  };
+
   // Auto-rellenar con datos del usuario para el primer viajero
   const autoFillClientData = async () => {
     if (!user || !user.idcliente) {
@@ -481,28 +682,96 @@ function CheckoutContent() {
       // Obtener datos completos del cliente desde la base de datos
       const clienteCompleto = await apiService.getClienteById(user.idcliente);
       
+      console.log('📋 Datos del cliente completo:', clienteCompleto);
+      console.log('📅 Fecha original (fechaNacimiento):', clienteCompleto.fechaNacimiento);
+      console.log('📅 Fecha original (fechanacimiento):', (clienteCompleto as any).fechanacimiento);
+      
       const newTravelers = [...travelers];
+      
+      // Formatear fecha de nacimiento para dayjs y input date (YYYY-MM-DD)
+      let fechaNacimientoFormatted = '';
+      const fechaOriginal = clienteCompleto.fechaNacimiento || (clienteCompleto as any).fechanacimiento;
+      
+      if (fechaOriginal) {
+        console.log('🔄 Procesando fecha:', fechaOriginal, 'Tipo:', typeof fechaOriginal);
+        try {
+          // Usar dayjs para manejar la conversión - detectar formato automáticamente
+          let fechaDayjs;
+          
+          if (typeof fechaOriginal === 'string') {
+            // Si contiene 'T' es formato ISO
+            if (fechaOriginal.includes('T')) {
+              // Formato ISO: "1984-10-10T05:00:00.000Z"
+              fechaDayjs = dayjs(fechaOriginal);
+              console.log('📅 Detectado formato ISO timestamp');
+            } else if (fechaOriginal.includes('/')) {
+              // Formato DD/MM/YYYY
+              fechaDayjs = dayjs(fechaOriginal, 'DD/MM/YYYY');
+              console.log('📅 Detectado formato DD/MM/YYYY');
+            } else {
+              // Formato YYYY-MM-DD o similar
+              fechaDayjs = dayjs(fechaOriginal);
+              console.log('📅 Detectado formato estándar');
+            }
+          } else {
+            // Si es Date object o timestamp
+            fechaDayjs = dayjs(fechaOriginal);
+            console.log('📅 Detectado formato Date object');
+          }
+          
+          if (fechaDayjs.isValid()) {
+            fechaNacimientoFormatted = fechaDayjs.format('YYYY-MM-DD');
+            console.log('✅ Fecha formateada para DatePicker:', fechaNacimientoFormatted);
+            console.log('📊 Fecha dayjs válida:', fechaDayjs.format('DD/MM/YYYY'));
+          } else {
+            console.warn('⚠️ Fecha inválida después del procesamiento dayjs');
+          }
+        } catch (error) {
+          console.warn('❌ Error formateando fecha de nacimiento con dayjs:', error);
+        }
+      }
       
       // Mapear los campos de la tabla cliente a los campos del viajero
       newTravelers[0] = {
         documento: clienteCompleto.cedula?.toString() || '',
         nombres: clienteCompleto.nombre || '',
         apellidos: clienteCompleto.apellido || '',
-        fechaNacimiento: clienteCompleto.fechaNacimiento || '',
+        fechaNacimiento: fechaNacimientoFormatted,
         genero: (clienteCompleto.genero === 'M' || clienteCompleto.genero === 'F' || clienteCompleto.genero === 'Otro') 
           ? clienteCompleto.genero 
           : 'M',
-        telefono: '', // Campo no disponible en la tabla cliente, dejar en blanco
+        telefono: '', // Campo no disponible en la tabla cliente, dejar en blanco para que el usuario lo complete
         correo: clienteCompleto.correo || '',
-        nombreContacto: '', // Campo no disponible en la tabla cliente, dejar en blanco
-        telefonoContacto: '' // Campo no disponible en la tabla cliente, dejar en blanco
+        nombreContacto: '', // Campo no disponible en la tabla cliente, dejar en blanco para que el usuario lo complete
+        telefonoContacto: '' // Campo no disponible en la tabla cliente, dejar en blanco para que el usuario lo complete
       };
       
       setTravelers(newTravelers);
+      
+      // Forzar actualización del componente para que se reflejen los cambios
+      setTimeout(() => {
+        console.log('🔄 Estado actualizado, verificando valor del campo fecha:', newTravelers[0].fechaNacimiento);
+        console.log('✅ DatePicker debería mostrar la fecha automáticamente');
+        console.log('📊 Datos completos del primer viajero:', newTravelers[0]);
+      }, 100);
+      
+      // Limpiar errores de validación para el primer viajero
+      setValidationErrors(prev => {
+        const newErrors = { ...prev };
+        // Limpiar errores del primer viajero
+        Object.keys(newErrors).forEach(key => {
+          if (key.startsWith('traveler_0_')) {
+            delete newErrors[key];
+          }
+        });
+        return newErrors;
+      });
+      
       showNotification("Datos del primer viajero rellenados automáticamente", "success");
+      console.log('✅ Datos del viajero actualizados:', newTravelers[0]);
       
     } catch (error) {
-      console.error('Error al auto-rellenar datos:', error);
+      console.error('❌ Error al auto-rellenar datos:', error);
       showNotification("Error al cargar los datos del usuario", "error");
     } finally {
       setLoading(false);
@@ -512,7 +781,8 @@ function CheckoutContent() {
   // Avanzar al siguiente paso
   const nextStep = () => {
     if (currentStep === 1) {
-      if (!validateAllTravelers()) return;
+      const isValid = validateAllTravelers();
+      if (!isValid) return;
       setCurrentStep(2);
     } else if (currentStep === 2) {
       if (transactionType === 'compra') {
@@ -524,7 +794,7 @@ function CheckoutContent() {
         // Validar saldo suficiente
         const selectedCardData = cards.find(c => c.idmetodo === selectedCard);
         if (selectedCardData) {
-          const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+          const totalCost = calcularTotal(); // Usar la nueva función que considera las clases
           const saldoActual = selectedCardData.saldo || 0;
           
           if (saldoActual < totalCost) {
@@ -566,8 +836,17 @@ function CheckoutContent() {
 
     try {
       // Aquí procesaríamos cada vuelo del carrito
-      for (const flight of flights) {
-        const total = flight.costo * flight.passengers;
+      let globalTravelerIndex = 0; // Índice global de viajeros
+      
+      for (const [flightIndex, flight] of flights.entries()) {
+        const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
+        
+        // Obtener viajeros para este vuelo con sus clases individuales
+        const flightTravelers = travelers.slice(globalTravelerIndex, globalTravelerIndex + passengers);
+        const flightTravelerClasses = travelerClasses.slice(globalTravelerIndex, globalTravelerIndex + passengers);
+        
+        // Calcular total para este vuelo considerando las clases individuales
+        const total = calcularCostoVuelo(flight, flightIndex);
 
         if (transactionType === 'compra') {
           if (!selectedCard) {
@@ -577,8 +856,8 @@ function CheckoutContent() {
           const result = await BookingService.createCompra(
             user.idcliente,
             flight.idVuelo,
-            travelers.slice(0, flight.passengers), // Viajeros para este vuelo
-            flightClass,
+            flightTravelers, // Viajeros para este vuelo
+            flightTravelerClasses[0] || flightClass, // Usar primera clase del grupo o clase por defecto
             total,
             selectedCard
           );
@@ -590,8 +869,8 @@ function CheckoutContent() {
           const result = await BookingService.createReserva(
             user.idcliente,
             flight.idVuelo,
-            travelers.slice(0, flight.passengers),
-            flightClass,
+            flightTravelers,
+            flightTravelerClasses[0] || flightClass, // Usar primera clase del grupo o clase por defecto
             total
           );
 
@@ -599,6 +878,8 @@ function CheckoutContent() {
             throw new Error(result.message || "Error procesando reserva");
           }
         }
+        
+        globalTravelerIndex += passengers; // Avanzar el índice global
       }
 
       // Limpiar el carrito después de la compra/reserva exitosa
@@ -615,7 +896,7 @@ function CheckoutContent() {
 
       // Redirigir después de 2 segundos
       setTimeout(() => {
-        router.push('/mis-viajes');
+        router.push('/historial-compras');
       }, 2000);
 
     } catch (error: any) {
@@ -633,9 +914,78 @@ function CheckoutContent() {
     }
   };
 
-  // Calcular totales
+  // Calcular totales con clases individuales
   const calcularTotal = () => {
-    return flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+    let total = 0;
+    
+    flights.forEach((flight, flightIndex) => {
+      const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
+      
+      // Calcular costo por pasajero según la clase
+      let travelerIndex = 0;
+      // Sumar índice de pasajeros de vuelos anteriores
+      for (let i = 0; i < flightIndex; i++) {
+        travelerIndex += passengerCounts[flights[i].idVuelo] || flights[i].passengers;
+      }
+      
+      // Calcular costo para cada pasajero de este vuelo
+      for (let i = 0; i < passengers; i++) {
+        const currentTravelerIndex = travelerIndex + i;
+        const travelerClass = getTravelerClass(currentTravelerIndex);
+        let passengerCost = flight.costo;
+        
+        // Agregar 70% si es primera clase
+        if (travelerClass === 'primera') {
+          passengerCost = flight.costo * 1.7; // 100% + 70% = 170% = 1.7
+        }
+        
+        total += passengerCost;
+      }
+    });
+    
+    return total;
+  };
+
+  // Función auxiliar para obtener el costo de un vuelo específico con clases
+  const calcularCostoVuelo = (flight: EnrichedCartItem, flightIndex: number) => {
+    const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
+    let total = 0;
+    
+    // Calcular índice base de viajeros
+    let travelerIndex = 0;
+    for (let i = 0; i < flightIndex; i++) {
+      travelerIndex += passengerCounts[flights[i].idVuelo] || flights[i].passengers;
+    }
+    
+    // Calcular costo para cada pasajero de este vuelo
+    for (let i = 0; i < passengers; i++) {
+      const currentTravelerIndex = travelerIndex + i;
+      const travelerClass = getTravelerClass(currentTravelerIndex);
+      let passengerCost = flight.costo;
+      
+      if (travelerClass === 'primera') {
+        passengerCost = flight.costo * 1.7;
+      }
+      
+      total += passengerCost;
+    }
+    
+    return total;
+  };
+
+  // Calcular el precio de la carta según la clase seleccionada
+  const calcularPrecioCarta = () => {
+    if (flights.length === 0) return 0;
+    
+    // Obtener el primer vuelo como referencia para la carta
+    const firstFlight = flights[0];
+    const baseCost = firstFlight.costo;
+    
+    if (flightClass === 'primera') {
+      return baseCost * 1.7; // +70%
+    }
+    
+    return baseCost; // Clase económica
   };
 
   if (authLoading || loading) {
@@ -690,13 +1040,18 @@ function CheckoutContent() {
         </Snackbar>
       )}
 
-      <div className="min-h-screen bg-gray-50 pt-20 pb-12">
+      <div className="min-h-screen bg-gray-50 pt-32 pb-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header */}
           <div className="mb-8">
             <button
               onClick={() => router.back()}
-              className="flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4"
+              className={cn(
+                "flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4",
+                "py-2 px-3 rounded-lg hover:bg-blue-50",
+                "transition-all duration-300 font-medium",
+                "hover:scale-105 active:scale-95"
+              )}
             >
               <Icon name="ArrowBack" className="w-5 h-5" />
               Volver al carrito
@@ -785,13 +1140,109 @@ function CheckoutContent() {
                         <button
                           onClick={autoFillClientData}
                           className={cn(
-                            TailwindStyles.secondaryButton,
+                            "py-3 px-4 bg-gradient-to-r from-emerald-600 to-emerald-700",
+                            "hover:from-emerald-700 hover:to-emerald-800",
+                            "text-white font-bold rounded-xl",
+                            "transition-all duration-300 shadow-lg hover:shadow-xl",
+                            "hover:scale-105 active:scale-95",
                             "flex items-center gap-2"
                           )}
                         >
                           <Icon name="Person" className="w-4 h-4" />
                           Auto-rellenar mis datos
                         </button>
+                      </Box>
+
+                      {/* Sección de selección de cantidad de pasajeros */}
+                      <Box sx={{ mb: 4 }}>
+                        <Typography variant="h6" component="h3" gutterBottom fontWeight="bold" color="primary.main">
+                          <Icon name="Settings" className="mr-2 w-5 h-5 inline" />
+                          Cantidad de Pasajeros
+                        </Typography>
+                        
+                        {/* Controles simplificados por vuelo */}
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 3 }}>
+                          {flights.map((flight, index) => (
+                            <Box 
+                              key={flight.idVuelo} 
+                              sx={{ 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                justifyContent: 'space-between',
+                                p: 3,
+                                backgroundColor: 'background.paper',
+                                borderRadius: '12px',
+                                border: '1px solid',
+                                borderColor: 'divider',
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                              }}
+                            >
+                              <Typography variant="body1" fontWeight="bold" color="primary.main">
+                                <Icon name="Flight" className="mr-2 w-4 h-4 inline" />
+                                {flight.origen} → {flight.destino}
+                              </Typography>
+                              
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                <button
+                                  onClick={() => updatePassengerCount(flight.idVuelo, (passengerCounts[flight.idVuelo] || flight.passengers) - 1)}
+                                  disabled={(passengerCounts[flight.idVuelo] || flight.passengers) <= 1}
+                                  className={cn(
+                                    "w-10 h-10 rounded-xl bg-gradient-to-r from-red-100 to-red-200",
+                                    "hover:from-red-200 hover:to-red-300",
+                                    "disabled:opacity-50 disabled:cursor-not-allowed",
+                                    "flex items-center justify-center transition-all duration-300",
+                                    "hover:scale-110 active:scale-95 shadow-sm hover:shadow-md",
+                                    "disabled:hover:scale-100"
+                                  )}
+                                >
+                                  <span className="text-red-600 font-bold text-lg">-</span>
+                                </button>
+                                
+                                <Box
+                                  sx={{
+                                    minWidth: '50px',
+                                    textAlign: 'center',
+                                    py: 1,
+                                    px: 2,
+                                    border: '2px solid',
+                                    borderColor: 'primary.main',
+                                    borderRadius: '12px',
+                                    backgroundColor: 'primary.50',
+                                    boxShadow: 1
+                                  }}
+                                >
+                                  <Typography variant="h6" fontWeight="bold" color="primary.main">
+                                    {passengerCounts[flight.idVuelo] || flight.passengers}
+                                  </Typography>
+                                </Box>
+                                
+                                <button
+                                  onClick={() => updatePassengerCount(flight.idVuelo, (passengerCounts[flight.idVuelo] || flight.passengers) + 1)}
+                                  disabled={(passengerCounts[flight.idVuelo] || flight.passengers) >= 5}
+                                  className={cn(
+                                    "w-10 h-10 rounded-xl bg-gradient-to-r from-green-100 to-green-200",
+                                    "hover:from-green-200 hover:to-green-300",
+                                    "disabled:opacity-50 disabled:cursor-not-allowed",
+                                    "flex items-center justify-center transition-all duration-300",
+                                    "hover:scale-110 active:scale-95 shadow-sm hover:shadow-md",
+                                    "disabled:hover:scale-100"
+                                  )}
+                                >
+                                  <Icon name="Add" className="w-4 h-4 text-green-600" />
+                                </button>
+                              </Box>
+                            </Box>
+                          ))}
+                        </Box>
+                        
+                        {/* Total simplificado */}
+                        <Box sx={{ mt: 3, textAlign: 'center' }}>
+                          <Typography variant="body1" fontWeight="bold" color="primary.main">
+                            Total: {Object.values(passengerCounts).length > 0 
+                              ? Object.values(passengerCounts).reduce((sum, count) => sum + count, 0)
+                              : flights.reduce((sum, f) => sum + f.passengers, 0)} pasajeros
+                          </Typography>
+                        </Box>
                       </Box>
 
                       <div className="space-y-8">
@@ -826,7 +1277,6 @@ function CheckoutContent() {
                                   helperText={validationErrors[`traveler_${index}_documento`] || "Solo números, mínimo 5 dígitos"}
                                   placeholder="123456789"
                                   fullWidth
-                                  required
                                   inputProps={{ maxLength: 15 }}
                                 />
 
@@ -834,11 +1284,11 @@ function CheckoutContent() {
                                   fullWidth 
                                   error={!!validationErrors[`traveler_${index}_genero`]}
                                 >
-                                  <InputLabel>Género *</InputLabel>
+                                  <InputLabel>Género</InputLabel>
                                   <Select
                                     value={traveler.genero}
                                     onChange={(e) => updateTraveler(index, 'genero', e.target.value)}
-                                    label="Género *"
+                                    label="Género"
                                   >
                                     <MenuItem value="M">Masculino</MenuItem>
                                     <MenuItem value="F">Femenino</MenuItem>
@@ -857,7 +1307,6 @@ function CheckoutContent() {
                                   helperText={validationErrors[`traveler_${index}_nombres`] || "Solo letras y espacios"}
                                   placeholder="Juan Carlos"
                                   fullWidth
-                                  required
                                   inputProps={{ maxLength: 50 }}
                                 />
 
@@ -869,22 +1318,48 @@ function CheckoutContent() {
                                   helperText={validationErrors[`traveler_${index}_apellidos`] || "Solo letras y espacios"}
                                   placeholder="Pérez García"
                                   fullWidth
-                                  required
                                   inputProps={{ maxLength: 50 }}
                                 />
 
-                                <StyledTextField
+                                <StyledDatePickerField
                                   label="Fecha de Nacimiento"
-                                  type="date"
-                                  value={traveler.fechaNacimiento}
-                                  onChange={(e) => updateTraveler(index, 'fechaNacimiento', e.target.value)}
-                                  error={!!validationErrors[`traveler_${index}_fechaNacimiento`]}
-                                  helperText={validationErrors[`traveler_${index}_fechaNacimiento`] || "Debe ser mayor de edad"}
-                                  fullWidth
-                                  required
-                                  InputLabelProps={{ shrink: true }}
-                                  inputProps={{
-                                    max: new Date().toISOString().split('T')[0]
+                                  value={
+                                    traveler.fechaNacimiento && traveler.fechaNacimiento.trim() 
+                                      ? dayjs(traveler.fechaNacimiento, 'YYYY-MM-DD').isValid()
+                                        ? dayjs(traveler.fechaNacimiento, 'YYYY-MM-DD')
+                                        : null
+                                      : null
+                                  }
+                                  onChange={(newValue) => updateTraveler(index, 'fechaNacimiento', newValue ? newValue.format('YYYY-MM-DD') : '')}
+                                  maxDate={dayjs()}
+                                  enableAccessibleFieldDOMStructure={false}
+                                  slots={{
+                                    textField: (props) => {
+                                      // Filtrar todas las props internas del DatePicker que no deben pasar al DOM
+                                      const { 
+                                        sectionListRef, 
+                                        areAllSectionsEmpty,
+                                        sectionsContainer,
+                                        clearable,
+                                        onClear,
+                                        ...validProps 
+                                      } = props;
+                                      return (
+                                        <StyledTextField
+                                          {...validProps}
+                                          error={!!validationErrors[`traveler_${index}_fechaNacimiento`]}
+                                          helperText={validationErrors[`traveler_${index}_fechaNacimiento`] || "Debe ser mayor de edad"}
+                                          InputProps={{
+                                            ...validProps.InputProps,
+                                            endAdornment: (
+                                              <InputAdornment position="end">
+                                                {validProps.InputProps?.endAdornment}
+                                              </InputAdornment>
+                                            ),
+                                          }}
+                                        />
+                                      );
+                                    }
                                   }}
                                 />
 
@@ -896,7 +1371,6 @@ function CheckoutContent() {
                                   helperText={validationErrors[`traveler_${index}_telefono`] || "Formato: 3001234567"}
                                   placeholder="3001234567"
                                   fullWidth
-                                  required
                                   inputProps={{ maxLength: 10 }}
                                 />
 
@@ -910,7 +1384,6 @@ function CheckoutContent() {
                                     helperText={validationErrors[`traveler_${index}_correo`] || "Se enviará la confirmación de vuelo"}
                                     placeholder="correo@ejemplo.com"
                                     fullWidth
-                                    required
                                     inputProps={{ maxLength: 100 }}
                                   />
                                 </Box>
@@ -923,7 +1396,6 @@ function CheckoutContent() {
                                   helperText={validationErrors[`traveler_${index}_nombreContacto`] || "Persona de contacto en caso de emergencia"}
                                   placeholder="María López"
                                   fullWidth
-                                  required
                                   inputProps={{ maxLength: 50 }}
                                 />
 
@@ -935,7 +1407,6 @@ function CheckoutContent() {
                                   helperText={validationErrors[`traveler_${index}_telefonoContacto`] || "Teléfono del contacto de emergencia"}
                                   placeholder="3009876543"
                                   fullWidth
-                                  required
                                   inputProps={{ maxLength: 10 }}
                                 />
                               </Box>
@@ -957,7 +1428,7 @@ function CheckoutContent() {
                         </Typography>
 
                         {/* Visualización de la carta seleccionada */}
-                        <Box sx={{ mb: 8, height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', py: 4 }}>
+                        <Box sx={{ mb: 4, mt: 2, height: '370px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', position: 'relative', py: 1 }}>
                           {flightClass && flightClass !== 'economica' && flightClass !== 'primera' ? null : (
                             <>
                               {flightClass ? (
@@ -985,15 +1456,15 @@ function CheckoutContent() {
                                   <Card
                                     sx={{
                                       position: 'relative',
-                                      width: '400px',
-                                      p: 5,
-                                      borderRadius: '24px',
-                                      border: '4px solid white',
+                                      width: '280px',
+                                      p: 2.5,
+                                      borderRadius: '16px',
+                                      border: '2px solid white',
                                       background: flightClass === 'economica'
                                         ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 197, 253, 0.05))'
                                         : 'linear-gradient(135deg, rgba(96, 165, 250, 0.1), rgba(34, 211, 238, 0.05))',
                                       backdropFilter: 'blur(20px)',
-                                      boxShadow: '0 30px 80px rgba(0,0,0,0.15), 0 0 60px rgba(59,130,246,0.1)',
+                                      boxShadow: '0 15px 40px rgba(0,0,0,0.1), 0 0 30px rgba(59,130,246,0.06)',
                                       animation: 'cardFloat 4s ease-in-out infinite'
                                     }}
                                   >
@@ -1012,10 +1483,10 @@ function CheckoutContent() {
                                     </Box>
 
                                     {/* Ícono central */}
-                                    <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}>
                                       <Box
                                         sx={{
-                                          p: 2.5,
+                                          p: 1.5,
                                           borderRadius: '50%',
                                           background: flightClass === 'economica'
                                             ? 'linear-gradient(45deg, #3b82f6, #60a5fa)'
@@ -1025,20 +1496,53 @@ function CheckoutContent() {
                                       >
                                         <Icon 
                                           name={flightClass === 'economica' ? "Flight" : "FlightTakeoff"} 
-                                          className="w-10 h-10 text-white" 
+                                          className="w-6 h-6 text-white" 
                                         />
                                       </Box>
                                     </Box>
 
                                     {/* Título */}
-                                    <Typography variant="h5" component="h3" textAlign="center" mb={3} fontWeight="bold" color="primary.main">
+                                    <Typography variant="body1" component="h3" textAlign="center" mb={1.5} fontWeight="bold" color="primary.main">
                                       {flightClass === 'economica' ? 'Clase Económica' : 'Primera Clase'}
                                     </Typography>
+
+                                    {/* Descripción */}
+                                    <Typography variant="body2" color="text.secondary" textAlign="center" mb={1.5}>
+                                      {flightClass === 'economica' 
+                                        ? 'Asientos estándar, servicio básico de calidad'
+                                        : 'Asientos premium, servicio de lujo y comodidades exclusivas'
+                                      }
+                                    </Typography>
+
+                                    {/* Beneficios principales */}
+                                    <Box sx={{ mb: 2 }}>
+                                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center' }}>
+                                        {(flightClass === 'economica' 
+                                          ? ['Equipaje de mano incluido']
+                                          : ['Asientos comodos', 'Atención personalizada']
+                                        ).map((benefit, idx) => (
+                                          <Box
+                                            key={idx}
+                                            sx={{
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              gap: 1,
+                                              animation: `benefitSlide 0.4s ease-out ${idx * 0.1}s both`
+                                            }}
+                                          >
+                                            <Icon name="CheckCircle" className="w-4 h-4 text-green-500" />
+                                            <Typography variant="body2" color="text.secondary">
+                                              {benefit}
+                                            </Typography>
+                                          </Box>
+                                        ))}
+                                      </Box>
+                                    </Box>
 
                                     {/* Precio */}
                                     <Box sx={{ textAlign: 'center' }}>
                                       <Typography variant="body2" color="text.secondary" mb={1}>
-                                        PRECIO FINAL
+                                        {flightClass === 'primera' ? 'PRECIO PRIMERA CLASE' : 'PRECIO ECONÓMICO'}
                                       </Typography>
                                       <Typography 
                                         variant="h4" 
@@ -1052,10 +1556,13 @@ function CheckoutContent() {
                                           animation: 'priceGlow 1.5s ease-in-out infinite'
                                         }}
                                       >
-                                        Incluido
+                                        ${calcularPrecioCarta().toLocaleString('es-CO')}
                                       </Typography>
                                       <Typography variant="body2" color="text.secondary">
-                                        Sin costo adicional
+                                        {flightClass === 'primera' 
+                                          ? `+70% sobre precio base ($${flights.length > 0 ? flights[0].costo.toLocaleString('es-CO') : '0'})`
+                                          : 'Precio base por pasajero'
+                                        }
                                       </Typography>
                                     </Box>
                                   </Card>
@@ -1063,10 +1570,10 @@ function CheckoutContent() {
                               ) : (
                                 <Box
                                   sx={{
-                                    width: '280px',
-                                    height: '280px',
-                                    borderRadius: '24px',
-                                    border: '4px dashed',
+                                    width: '240px',
+                                    height: '200px',
+                                    borderRadius: '20px',
+                                    border: '3px dashed',
                                     borderColor: 'rgba(59, 130, 246, 0.3)',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -1075,11 +1582,11 @@ function CheckoutContent() {
                                   }}
                                 >
                                   <Box sx={{ textAlign: 'center' }}>
-                                    <Icon name="FlightTakeoff" className="w-14 h-14 text-blue-300 mx-auto mb-4 opacity-50" />
-                                    <Typography variant="body1" color="text.secondary">
+                                    <Icon name="FlightTakeoff" className="w-12 h-12 text-blue-300 mx-auto mb-3 opacity-50" />
+                                    <Typography variant="body2" color="text.secondary">
                                       Selecciona una clase
                                     </Typography>
-                                    <Typography variant="body2" color="text.disabled">
+                                    <Typography variant="caption" color="text.disabled">
                                       para ver tu carta
                                     </Typography>
                                   </Box>
@@ -1089,7 +1596,7 @@ function CheckoutContent() {
                           )}
                         </Box>
 
-                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 4, mt: 6 }}>
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 5, mt: 4, maxWidth: '800px', mx: 'auto', px: 4 }}>
                           <Card
                             onClick={() => setFlightClass('economica')}
                             sx={{
@@ -1102,7 +1609,11 @@ function CheckoutContent() {
                               borderRadius: '16px',
                               position: 'relative',
                               overflow: 'hidden',
-                              minHeight: '200px',
+                              minHeight: '140px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
                               '&:hover': {
                                 borderColor: flightClass === 'economica' ? 'primary.dark' : 'grey.400',
                                 backgroundColor: flightClass === 'economica' ? 'primary.100' : 'grey.100',
@@ -1148,62 +1659,19 @@ function CheckoutContent() {
                               </Box>
                             )}
 
-                            <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                              <Box
-                                sx={{
-                                  p: 1.5,
-                                  borderRadius: '50%',
-                                  background: 'linear-gradient(45deg, #3b82f6, #60a5fa)',
-                                  mr: 2,
-                                  ...(flightClass === 'economica' && {
-                                    animation: 'iconBounce 0.6s ease-out'
-                                  })
-                                }}
-                              >
-                                <Icon name="Flight" className="w-6 h-6 text-white" />
-                              </Box>
-                              <Typography variant="h6" fontWeight="bold" color="primary.main">
-                                Clase Económica
-                              </Typography>
+                            <Box
+                              sx={{
+                                p: 1.5,
+                                borderRadius: '50%',
+                                background: 'linear-gradient(45deg, #3b82f6, #60a5fa)',
+                                mb: 2
+                              }}
+                            >
+                              <Icon name="Flight" className="w-6 h-6 text-white" />
                             </Box>
-                            <Typography color="text.secondary" sx={{ mb: 2 }}>
-                              Asientos estándar, servicio básico de calidad
+                            <Typography variant="h6" fontWeight="bold" color="primary.main" textAlign="center">
+                              Clase Económica
                             </Typography>
-
-                            {/* Beneficios animados */}
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                              {['Equipaje de mano', 'Snacks básicos', 'Entretenimiento a bordo'].map((benefit, idx) => (
-                                <Box
-                                  key={idx}
-                                  sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    opacity: flightClass === 'economica' ? 1 : 0.7,
-                                    transition: 'all 0.3s ease',
-                                    ...(flightClass === 'economica' && {
-                                      animation: `benefitSlide 0.4s ease-out ${idx * 0.1}s both`
-                                    }),
-                                    '@keyframes benefitSlide': {
-                                      '0%': { opacity: 0, transform: 'translateX(-20px)' },
-                                      '100%': { opacity: 1, transform: 'translateX(0)' }
-                                    }
-                                  }}
-                                >
-                                  <Box
-                                    sx={{
-                                      width: 6,
-                                      height: 6,
-                                      borderRadius: '50%',
-                                      background: 'linear-gradient(45deg, #3b82f6, #60a5fa)'
-                                    }}
-                                  />
-                                  <Typography variant="body2" color="text.secondary">
-                                    {benefit}
-                                  </Typography>
-                                </Box>
-                              ))}
-                            </Box>
                           </Card>
 
                           <Card
@@ -1218,7 +1686,11 @@ function CheckoutContent() {
                               borderRadius: '16px',
                               position: 'relative',
                               overflow: 'hidden',
-                              minHeight: '200px',
+                              minHeight: '140px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
                               '&:hover': {
                                 borderColor: flightClass === 'primera' ? 'primary.dark' : 'grey.400',
                                 backgroundColor: flightClass === 'primera' ? 'primary.100' : 'grey.100',
@@ -1259,58 +1731,19 @@ function CheckoutContent() {
                               </Box>
                             )}
 
-                            <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                              <Box
-                                sx={{
-                                  p: 1.5,
-                                  borderRadius: '50%',
-                                  background: 'linear-gradient(45deg, #60a5fa, #22d3ee)',
-                                  mr: 2,
-                                  ...(flightClass === 'primera' && {
-                                    animation: 'iconBounce 0.6s ease-out'
-                                  })
-                                }}
-                              >
-                                <Icon name="FlightTakeoff" className="w-6 h-6 text-white" />
-                              </Box>
-                              <Typography variant="h6" fontWeight="bold" color="primary.main">
-                                Primera Clase
-                              </Typography>
+                            <Box
+                              sx={{
+                                p: 1.5,
+                                borderRadius: '50%',
+                                background: 'linear-gradient(45deg, #60a5fa, #22d3ee)',
+                                mb: 2
+                              }}
+                            >
+                              <Icon name="FlightTakeoff" className="w-6 h-6 text-white" />
                             </Box>
-                            <Typography color="text.secondary" sx={{ mb: 2 }}>
-                              Asientos premium, servicio de lujo y comodidades exclusivas
+                            <Typography variant="h6" fontWeight="bold" color="primary.main" textAlign="center">
+                              Primera Clase
                             </Typography>
-
-                            {/* Beneficios animados */}
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                              {['Asientos reclinables 180°', 'Menú gourmet', 'Lounge VIP', 'Atención personalizada'].map((benefit, idx) => (
-                                <Box
-                                  key={idx}
-                                  sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    opacity: flightClass === 'primera' ? 1 : 0.7,
-                                    transition: 'all 0.3s ease',
-                                    ...(flightClass === 'primera' && {
-                                      animation: `benefitSlide 0.4s ease-out ${idx * 0.1}s both`
-                                    })
-                                  }}
-                                >
-                                  <Box
-                                    sx={{
-                                      width: 6,
-                                      height: 6,
-                                      borderRadius: '50%',
-                                      background: 'linear-gradient(45deg, #60a5fa, #22d3ee)'
-                                    }}
-                                  />
-                                  <Typography variant="body2" color="text.secondary">
-                                    {benefit}
-                                  </Typography>
-                                </Box>
-                              ))}
-                            </Box>
                           </Card>
                         </Box>
 
@@ -1346,7 +1779,118 @@ function CheckoutContent() {
                             50% { transform: scale(1.2) rotate(180deg); }
                             100% { transform: scale(1) rotate(360deg); }
                           }
+                          @keyframes benefitSlide {
+                            0% { opacity: 0; transform: translateX(-20px); }
+                            100% { opacity: 1; transform: translateX(0); }
+                          }
                         `}</style>
+
+                        {/* Selección de clase para viajeros individuales */}
+                        <Box sx={{ mt: 6 }}>
+                          <Typography variant="h5" component="h3" gutterBottom fontWeight="bold" color="primary.main">
+                            <Icon name="Person" className="mr-2 w-6 h-6 inline" />
+                            Asignar Clase por Viajero
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                            Seleccione la clase de asiento para cada viajero individualmente
+                          </Typography>
+                          
+                          {/* Controles globales */}
+                          <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
+                            <button
+                              onClick={() => applyClassToAll('economica')}
+                              className={cn(
+                                "py-3 px-5 bg-gradient-to-r from-blue-600 to-blue-700",
+                                "hover:from-blue-700 hover:to-blue-800",
+                                "text-white font-semibold rounded-xl",
+                                "transition-all duration-300 shadow-lg hover:shadow-xl",
+                                "hover:scale-105 active:scale-95",
+                                "flex items-center gap-2 text-sm"
+                              )}
+                            >
+                              <Icon name="Flight" className="w-4 h-4" />
+                              Aplicar Económica a Todos
+                            </button>
+                            <button
+                              onClick={() => applyClassToAll('primera')}
+                              className={cn(
+                                "py-3 px-5 bg-gradient-to-r from-purple-600 to-blue-600",
+                                "hover:from-purple-700 hover:to-blue-700",
+                                "text-white font-semibold rounded-xl",
+                                "transition-all duration-300 shadow-lg hover:shadow-xl",
+                                "hover:scale-105 active:scale-95",
+                                "flex items-center gap-2 text-sm"
+                              )}
+                            >
+                              <Icon name="FlightTakeoff" className="w-4 h-4" />
+                              Aplicar Primera a Todos
+                            </button>
+                          </Box>
+
+                          {/* Lista de viajeros con selección de clase */}
+                          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
+                            {travelers.map((traveler, index) => (
+                              <Card 
+                                key={index} 
+                                variant="outlined" 
+                                sx={{ 
+                                  p: 2, 
+                                  borderRadius: '12px',
+                                  border: '2px solid',
+                                  borderColor: getTravelerClass(index) === 'primera' ? 'purple.200' : 'blue.200',
+                                  backgroundColor: getTravelerClass(index) === 'primera' ? 'purple.50' : 'blue.50',
+                                  transition: 'all 0.3s ease'
+                                }}
+                              >
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                                  <Typography variant="body1" fontWeight="bold" color="primary.main">
+                                    <Icon name="Person" className="mr-2 w-4 h-4 inline" />
+                                    Viajero {index + 1}
+                                  </Typography>
+                                  <Chip
+                                    label={getTravelerClass(index) === 'economica' ? 'Económica' : 'Primera (+70%)'}
+                                    color={getTravelerClass(index) === 'economica' ? 'primary' : 'secondary'}
+                                    size="small"
+                                    sx={{ fontWeight: 600 }}
+                                  />
+                                </Box>
+                                
+                                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                  {traveler.nombres || `Viajero ${index + 1}`} {traveler.apellidos}
+                                </Typography>
+                                
+                                <Box sx={{ display: 'flex', gap: 1 }}>
+                                  <button
+                                    onClick={() => updateTravelerClass(index, 'economica')}
+                                    className={cn(
+                                      "flex-1 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5",
+                                      "hover:scale-105 active:scale-95",
+                                      getTravelerClass(index) === 'economica'
+                                        ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg hover:shadow-xl"
+                                        : "bg-blue-100 text-blue-700 hover:bg-blue-200 shadow-sm hover:shadow-md"
+                                    )}
+                                  >
+                                    <Icon name="Flight" className="w-4 h-4" />
+                                    Económica
+                                  </button>
+                                  <button
+                                    onClick={() => updateTravelerClass(index, 'primera')}
+                                    className={cn(
+                                      "flex-1 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5",
+                                      "hover:scale-105 active:scale-95",
+                                      getTravelerClass(index) === 'primera'
+                                        ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg hover:shadow-xl"
+                                        : "bg-purple-100 text-purple-700 hover:bg-purple-200 shadow-sm hover:shadow-md"
+                                    )}
+                                  >
+                                    <Icon name="FlightTakeoff" className="w-4 h-4" />
+                                    Primera
+                                  </button>
+                                </Box>
+                              </Card>
+                            ))}
+                          </Box>
+                        </Box>
                       </Box>
 
                       {/* Selección de método de pago (solo para compra) */}
@@ -1361,7 +1905,15 @@ function CheckoutContent() {
                               <button
                                 onClick={reloadCards}
                                 disabled={loadingCards}
-                                className="px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 font-medium rounded-lg transition-all duration-200 flex items-center gap-2 disabled:opacity-50"
+                                className={cn(
+                                  "px-4 py-2.5 bg-gradient-to-r from-blue-100 to-cyan-100",
+                                  "hover:from-blue-200 hover:to-cyan-200",
+                                  "text-blue-700 font-semibold rounded-xl",
+                                  "transition-all duration-300 shadow-sm hover:shadow-md",
+                                  "hover:scale-105 active:scale-95",
+                                  "flex items-center gap-2",
+                                  "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                )}
                               >
                                 <Icon name="CompareArrows" className={cn("w-4 h-4", loadingCards && "animate-spin")} />
                                 {loadingCards ? "Actualizando..." : "Actualizar"}
@@ -1372,7 +1924,7 @@ function CheckoutContent() {
                           {cards.length > 0 ? (
                             <Box sx={{ mt: 3 }}>
                               {cards.map((card) => {
-                                const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+                                const totalCost = calcularTotal(); // Usar la nueva función
                                 const saldoActual = card.saldo || 0;
                                 const saldoInsuficiente = saldoActual < totalCost;
                                 
@@ -1451,7 +2003,14 @@ function CheckoutContent() {
                                             e.stopPropagation();
                                             router.push(`/agregar-saldo?tarjeta=${card.idmetodo}`);
                                           }}
-                                          className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-all duration-200 flex items-center gap-1"
+                                          className={cn(
+                                            "px-3 py-2.5 bg-gradient-to-r from-green-600 to-emerald-600",
+                                            "hover:from-green-700 hover:to-emerald-700",
+                                            "text-white font-semibold rounded-xl",
+                                            "transition-all duration-300 shadow-sm hover:shadow-md",
+                                            "hover:scale-105 active:scale-95",
+                                            "flex items-center gap-1.5 text-sm"
+                                          )}
                                         >
                                           <Icon name="Add" className="w-4 h-4" />
                                           Saldo
@@ -1498,8 +2057,12 @@ function CheckoutContent() {
                               <button
                                 onClick={() => router.push('/tarjetas')}
                                 className={cn(
-                                  TailwindStyles.primaryButton,
-                                  "flex items-center justify-center gap-2 px-6 py-3"
+                                  "py-4 px-6 bg-gradient-to-r from-blue-600 to-blue-700",
+                                  "hover:from-blue-700 hover:to-blue-800",
+                                  "text-white font-bold rounded-xl",
+                                  "transition-all duration-300 shadow-lg hover:shadow-xl",
+                                  "hover:scale-105 active:scale-95",
+                                  "flex items-center justify-center gap-2"
                                 )}
                               >
                                 <Icon name="Add" className="w-5 h-5" />
@@ -1517,7 +2080,7 @@ function CheckoutContent() {
                               </Typography>
                               
                               {(() => {
-                                const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+                                const totalCost = calcularTotal(); // Usar la nueva función
                                 const totalSaldo = cards.reduce((sum, card) => sum + (card.saldo || 0), 0);
                                 const saldoInsuficiente = totalSaldo < totalCost;
                                 const difference = totalCost - totalSaldo;
@@ -1579,7 +2142,7 @@ function CheckoutContent() {
                         Confirmar {transactionType === 'compra' ? 'Compra' : 'Reserva'}
                       </Typography>
 
-                      {/* Resumen de viajeros */}
+                      {/* Resumen de viajeros con clases */}
                       <Box sx={{ mb: 4 }}>
                         <Typography variant="h6" gutterBottom fontWeight="bold" color="text.primary">
                           <Icon name="Person" className="mr-2 w-5 h-5 inline" />
@@ -1588,29 +2151,55 @@ function CheckoutContent() {
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                           {travelers.map((traveler, index) => (
                             <Card key={index} variant="outlined" sx={{ p: 2, backgroundColor: 'grey.50', borderRadius: '12px' }}>
-                              <Typography variant="body1" fontWeight="medium" color="primary.main">
-                                {traveler.nombres} {traveler.apellidos}
-                              </Typography>
-                              <Typography variant="body2" color="text.secondary">
-                                {traveler.documento} • {traveler.correo}
-                              </Typography>
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Box>
+                                  <Typography variant="body1" fontWeight="medium" color="primary.main">
+                                    {traveler.nombres} {traveler.apellidos}
+                                  </Typography>
+                                  <Typography variant="body2" color="text.secondary">
+                                    {traveler.documento} • {traveler.correo}
+                                  </Typography>
+                                </Box>
+                                <Chip
+                                  label={getTravelerClass(index) === 'economica' ? 'Económica' : 'Primera (+70%)'}
+                                  color={getTravelerClass(index) === 'economica' ? 'primary' : 'secondary'}
+                                  size="small"
+                                  sx={{ fontWeight: 600 }}
+                                />
+                              </Box>
                             </Card>
                           ))}
                         </Box>
                       </Box>
 
-                      {/* Clase de vuelo */}
+                      {/* Resumen de clases por vuelo */}
                       <Box sx={{ mb: 4 }}>
                         <Typography variant="h6" gutterBottom fontWeight="bold" color="text.primary">
                           <Icon name="Flight" className="mr-2 w-5 h-5 inline" />
-                          Clase de Vuelo
+                          Desglose por Vuelo
                         </Typography>
-                        <Chip
-                          label={flightClass === 'economica' ? 'Clase Económica' : 'Primera Clase'}
-                          color="primary"
-                          size="medium"
-                          sx={{ fontWeight: 600, fontSize: '14px' }}
-                        />
+                        {flights.map((flight, index) => {
+                          const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
+                          const costoTotal = calcularCostoVuelo(flight, index);
+                          
+                          return (
+                            <Card key={index} variant="outlined" sx={{ p: 2, mb: 1.5, backgroundColor: 'grey.50', borderRadius: '12px' }}>
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Box>
+                                  <Typography variant="body1" fontWeight="medium" color="primary.main">
+                                    {flight.origen} → {flight.destino}
+                                  </Typography>
+                                  <Typography variant="body2" color="text.secondary">
+                                    {passengers} pasajero{passengers > 1 ? 's' : ''} • Clases mixtas
+                                  </Typography>
+                                </Box>
+                                <Typography variant="h6" fontWeight="bold" color="primary.main">
+                                  ${costoTotal.toLocaleString('es-CO')}
+                                </Typography>
+                              </Box>
+                            </Card>
+                          );
+                        })}
                       </Box>
 
                       {/* Método de pago (solo compra) */}
@@ -1664,8 +2253,12 @@ function CheckoutContent() {
                       onClick={prevStep}
                       disabled={currentStep === 1}
                       className={cn(
-                        TailwindStyles.secondaryButton,
-                        "disabled:opacity-50 disabled:cursor-not-allowed",
+                        "py-4 px-6 bg-gradient-to-r from-slate-600 to-slate-700",
+                        "hover:from-slate-700 hover:to-slate-800",
+                        "text-white font-bold rounded-xl",
+                        "transition-all duration-300 shadow-lg hover:shadow-xl",
+                        "hover:scale-105 active:scale-95",
+                        "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100",
                         "flex items-center gap-2"
                       )}
                     >
@@ -1680,16 +2273,20 @@ function CheckoutContent() {
                           if (currentStep === 2 && transactionType === 'compra' && selectedCard) {
                             const selectedCardData = cards.find(c => c.idmetodo === selectedCard);
                             if (selectedCardData) {
-                              const totalCost = flights.reduce((sum, flight) => sum + (flight.costo * flight.passengers), 0);
+                              const totalCost = calcularTotal(); // Usar la nueva función
                               return (selectedCardData.saldo || 0) < totalCost;
                             }
                           }
                           return false;
                         })()}
                         className={cn(
-                          TailwindStyles.primaryButton,
+                          "py-4 px-6 bg-gradient-to-r from-blue-600 to-blue-700",
+                          "hover:from-blue-700 hover:to-blue-800",
+                          "text-white font-bold rounded-xl",
+                          "transition-all duration-300 shadow-lg hover:shadow-xl",
+                          "hover:scale-105 active:scale-95",
                           "flex items-center gap-2",
-                          "disabled:opacity-50 disabled:cursor-not-allowed"
+                          "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                         )}
                       >
                         Continuar
@@ -1700,9 +2297,12 @@ function CheckoutContent() {
                         onClick={processTransaction}
                         disabled={processing}
                         className={cn(
-                          TailwindStyles.checkoutButton,
+                          "py-4 px-6",
                           "flex items-center justify-center gap-2",
-                          !processing && "bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800"
+                          "text-white font-bold rounded-xl",
+                          "transition-all duration-300 shadow-lg hover:shadow-xl",
+                          "hover:scale-105 active:scale-95",
+                          !processing ? "bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800" : "bg-gray-400 cursor-not-allowed hover:scale-100"
                         )}
                       >
                         {processing ? (
@@ -1768,14 +2368,19 @@ function CheckoutContent() {
                             {flight.passengers} pasajero{flight.passengers > 1 ? 's' : ''}
                           </Typography>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1.5 }}>
-                            <Chip
-                              label="Precio por pasajero"
-                              size="small"
-                              variant="outlined"
-                              sx={{ fontSize: '12px' }}
-                            />
+                            <Box>
+                              <Chip
+                                label={`${flight.passengers} pasajero${flight.passengers > 1 ? 's' : ''}`}
+                                size="small"
+                                variant="outlined"
+                                sx={{ fontSize: '12px', mb: 0.5 }}
+                              />
+                              <Typography variant="caption" display="block" color="text.secondary">
+                                Incluye clases seleccionadas
+                              </Typography>
+                            </Box>
                             <Typography variant="h6" fontWeight="bold" color="primary.main">
-                              ${(flight.costo * flight.passengers).toLocaleString('es-CO')}
+                              ${calcularCostoVuelo(flight, index).toLocaleString('es-CO')}
                             </Typography>
                           </Box>
                         </CardContent>
@@ -1875,7 +2480,9 @@ export default function CheckoutPage() {
         </div>
       </div>
     }>
-      <CheckoutContent />
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <CheckoutContent />
+      </LocalizationProvider>
     </Suspense>
   );
 }
