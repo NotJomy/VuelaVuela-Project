@@ -10,10 +10,30 @@ interface ChatProviderProps {
 
 const ChatProvider: React.FC<ChatProviderProps> = ({ children }) => {
   const { user, token, isAuthenticated } = useAuth();
+  const [backendAvailable, setBackendAvailable] = React.useState<boolean | null>(null);
+
+  // Verificar conectividad del backend
+  React.useEffect(() => {
+    const checkBackendConnectivity = async () => {
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+        const response = await fetch(`${apiUrl}/health`, { 
+          method: 'GET',
+          signal: AbortSignal.timeout(3000) // Timeout de 3 segundos
+        });
+        setBackendAvailable(response.ok);
+      } catch (error) {
+        console.log('ℹ️ Backend no disponible - Chat deshabilitado');
+        setBackendAvailable(false);
+      }
+    };
+
+    checkBackendConnectivity();
+  }, []);
 
   // Preparar datos del usuario para el chat
   const chatUser = React.useMemo(() => {
-    if (!isAuthenticated || !user || !token) {
+    if (!isAuthenticated || !user || !token || !backendAvailable) {
       return null;
     }
 
@@ -37,13 +57,13 @@ const ChatProvider: React.FC<ChatProviderProps> = ({ children }) => {
     };
 
     return chatUserData;
-  }, [user, token, isAuthenticated]);
+  }, [user, token, isAuthenticated, backendAvailable]);
 
   return (
     <>
       {children}
-      {/* Mostrar chat para usuarios autenticados (clientes y admins) */}
-      {chatUser && (
+      {/* Mostrar chat solo si el backend está disponible y el usuario está autenticado */}
+      {chatUser && backendAvailable && (
         <FloatingChat user={chatUser} />
       )}
     </>

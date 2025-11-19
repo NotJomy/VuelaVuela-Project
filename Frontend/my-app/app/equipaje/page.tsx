@@ -264,7 +264,7 @@ export default function EquipajePage() {
 
   return (
     <>
-      <Header showCartButton={true} showReserveButton={false} />
+      <Header showCartButton={true} />
       
       <MainContainer>
         {/* Elementos decorativos flotantes */}

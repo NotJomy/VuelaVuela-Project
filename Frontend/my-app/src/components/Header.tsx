@@ -24,10 +24,9 @@ const GradientAppBar = styled(AppBar)(MuiStyles.headerAppBar);
 
 interface HeaderProps {
   showCartButton?: boolean;
-  showReserveButton?: boolean;
 }
 
-export default function Header({ showCartButton = true, showReserveButton = true }: HeaderProps) {
+export default function Header({ showCartButton = true }: HeaderProps) {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
   const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
@@ -55,10 +54,6 @@ export default function Header({ showCartButton = true, showReserveButton = true
     router.push('/cart');
   };
 
-  const handleReserveClick = () => {
-    router.push('/busqueda');
-  };
-
   const handleHomeClick = () => {
     router.push('/');
   };
@@ -82,7 +77,7 @@ export default function Header({ showCartButton = true, showReserveButton = true
             display: { xs: 'none', md: 'flex' },
             flex: 1,
             justifyContent: 'center',
-            gap: 4,
+            gap: 3,
             ml: 4,
             mr: 4
           }}>
@@ -92,8 +87,8 @@ export default function Header({ showCartButton = true, showReserveButton = true
               sx={{
                 ...MuiStyles.headerMenuButton,
                 fontWeight: 600,
-                fontSize: '0.95rem',
-                px: 3,
+                fontSize: '0.9rem',
+                px: 2.5,
                 py: 1,
                 borderRadius: 2,
                 transition: 'all 0.3s ease',
@@ -105,13 +100,34 @@ export default function Header({ showCartButton = true, showReserveButton = true
             >
               CHECK IN
             </Button>
+            {isAuthenticated && user && (
+              <Button
+                color="inherit"
+                onClick={() => router.push("/pagar-reservas")}
+                sx={{
+                  ...MuiStyles.headerMenuButton,
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  px: 2.5,
+                  py: 1,
+                  borderRadius: 2,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    transform: 'translateY(-1px)',
+                  }
+                }}
+              >
+                PAGAR RESERVAS
+              </Button>
+            )}
             <Button
               color="inherit"
               sx={{
                 ...MuiStyles.headerMenuButton,
                 fontWeight: 600,
-                fontSize: '0.95rem',
-                px: 3,
+                fontSize: '0.9rem',
+                px: 2.5,
                 py: 1,
                 borderRadius: 2,
                 transition: 'all 0.3s ease',
@@ -131,27 +147,6 @@ export default function Header({ showCartButton = true, showReserveButton = true
             alignItems: 'center',
             gap: 2
           }}>
-            {showReserveButton && (
-              <Button
-                color="inherit"
-                onClick={handleReserveClick}
-                sx={{
-                  ...MuiStyles.headerMenuButton,
-                  fontWeight: 600,
-                  fontSize: '0.95rem',
-                  px: 3,
-                  py: 1,
-                  borderRadius: 2,
-                  transition: 'all 0.3s ease',
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    transform: 'translateY(-1px)',
-                  }
-                }}
-              >
-                RESERVAR
-              </Button>
-            )}
             
             {/* User Profile or Login */}
             {isAuthenticated && user ? (
@@ -196,6 +191,49 @@ export default function Header({ showCartButton = true, showReserveButton = true
 
           {/* Mobile Menu */}
           <Box className={TailwindStyles.headerMobileMenu}>
+            {/* Mobile Navigation Buttons */}
+            <Box sx={{ display: { xs: 'flex', md: 'none' }, gap: 1, mr: 1 }}>
+              <Button
+                size="small"
+                onClick={() => router.push("/check-in/online")}
+                sx={{
+                  minWidth: 'auto',
+                  px: 1.5,
+                  py: 0.5,
+                  fontSize: '0.75rem',
+                  color: 'white',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  borderRadius: 1.5,
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  }
+                }}
+              >
+                CHECK IN
+              </Button>
+              {isAuthenticated && user && (
+                <Button
+                  size="small"
+                  onClick={() => router.push("/pagar-reservas")}
+                  sx={{
+                    minWidth: 'auto',
+                    px: 1.5,
+                    py: 0.5,
+                    fontSize: '0.75rem',
+                    color: 'white',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    borderRadius: 1.5,
+                    '&:hover': {
+                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    }
+                  }}
+                >
+                  💳
+                </Button>
+              )}
+            </Box>
+
+            {/* User Profile and Cart */}
             {isAuthenticated && user ? (
               <Chip
                 avatar={
@@ -279,6 +317,28 @@ export default function Header({ showCartButton = true, showReserveButton = true
         >
           <Icon name="AccountCircle" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
           Mi Perfil
+        </MenuItem>
+        
+        <MenuItem 
+          onClick={() => {
+            router.push('/pagar-reservas');
+            handleProfileMenuClose();
+          }}
+          sx={MuiStyles.headerProfileMenuItem}
+        >
+          <Icon name="CreditCard" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
+          Pagar Reservas
+        </MenuItem>
+        
+        <MenuItem 
+          onClick={() => {
+            router.push('/mis-viajes');
+            handleProfileMenuClose();
+          }}
+          sx={MuiStyles.headerProfileMenuItem}
+        >
+          <Icon name="List" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
+          Mis Viajes
         </MenuItem>
         
         <MenuItem 

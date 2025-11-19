@@ -144,8 +144,8 @@ function SeatSelectionContent() {
   if (loading && !flightData) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
-        <CheckInContainer maxWidth="md">
+      <Header showCartButton={false} />
+      <CheckInContainer maxWidth="md">
           <Box
             sx={{
               display: "flex",
@@ -171,7 +171,7 @@ function SeatSelectionContent() {
   if (error) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
+        <Header showCartButton={false} />
         <CheckInContainer maxWidth="md">
           <Alert 
             severity="error" 
@@ -197,7 +197,7 @@ function SeatSelectionContent() {
   if (checkInComplete) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
+        <Header showCartButton={false} />
         <CheckInContainer maxWidth="md">
           <SuccessCard>
             <Box sx={{ mb: 3 }}>
@@ -259,7 +259,7 @@ function SeatSelectionContent() {
 
   return (
     <GradientBackground>
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       <CheckInContainer maxWidth="md">
         {/* Flight Information Card */}
         <FlightInfoCard>

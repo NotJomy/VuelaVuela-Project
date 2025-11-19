@@ -60,6 +60,8 @@ import AddIcon from '@mui/icons-material/Add';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import EastIcon from '@mui/icons-material/East';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
+import CreditCardIcon from '@mui/icons-material/CreditCard';
+import ListIcon from '@mui/icons-material/List';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -124,7 +126,10 @@ export type IconName =
   | 'Add'
   | 'CompareArrows'
   | 'East'
-  | 'AttachMoney';
+  | 'AttachMoney'
+  | 'CreditCard'
+  | 'List'
+  | 'Close';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -189,6 +194,9 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   CompareArrows: CompareArrowsIcon,
   East: EastIcon,
   AttachMoney: AttachMoneyIcon,
+  CreditCard: CreditCardIcon,
+  List: ListIcon,
+  Close: CloseIcon,
 };
 
 // Props del componente Icon

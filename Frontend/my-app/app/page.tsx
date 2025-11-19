@@ -451,7 +451,7 @@ export default function Home() {
   return (
     <Box className={TailwindStyles.mainPageContainer}>
       {/* Header */}
-      <Header showCartButton={true} showReserveButton={false} />
+      <Header showCartButton={true} />
 
       {/* Search Section without background - image comes from FlightSearchForm */}
       <Box sx={{ 

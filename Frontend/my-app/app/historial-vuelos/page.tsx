@@ -205,7 +205,7 @@ function HistorialVuelosContent() {
   return (
     <>
       {/* Header */}
-      <Header showCartButton={true} showReserveButton={false} />
+      <Header showCartButton={true} />
 
       {/* Main Content */}
       <HistorialStyles.PageBackground>

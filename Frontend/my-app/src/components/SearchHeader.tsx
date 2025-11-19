@@ -121,6 +121,73 @@ export default function SearchHeader({
             </Box>
           </Box>
 
+          {/* Center Navigation Menu - Desktop */}
+          <Box sx={{ 
+            display: { xs: 'none', md: 'flex' },
+            justifyContent: 'center',
+            gap: 2,
+            mx: 4
+          }}>
+            <Button
+              color="inherit"
+              onClick={() => router.push("/check-in/online")}
+              sx={{
+                ...MuiStyles.headerMenuButton,
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                px: 2,
+                py: 0.8,
+                borderRadius: 2,
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  transform: 'translateY(-1px)',
+                }
+              }}
+            >
+              CHECK IN
+            </Button>
+            {isAuthenticated && user && (
+              <Button
+                color="inherit"
+                onClick={() => router.push("/pagar-reservas")}
+                sx={{
+                  ...MuiStyles.headerMenuButton,
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                  px: 2,
+                  py: 0.8,
+                  borderRadius: 2,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    transform: 'translateY(-1px)',
+                  }
+                }}
+              >
+                💳 PAGAR RESERVAS
+              </Button>
+            )}
+            <Button
+              color="inherit"
+              sx={{
+                ...MuiStyles.headerMenuButton,
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                px: 2,
+                py: 0.8,
+                borderRadius: 2,
+                transition: 'all 0.3s ease',
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  transform: 'translateY(-1px)',
+                }
+              }}
+            >
+              NOTICIAS
+            </Button>
+          </Box>
+
           {/* Right Section */}
           <Box sx={{ 
             display: "flex", 
@@ -169,6 +236,49 @@ export default function SearchHeader({
 
             {/* Mobile Menu */}
             <Box className={TailwindStyles.headerMobileMenu}>
+              {/* Mobile Navigation Buttons */}
+              <Box sx={{ display: { xs: 'flex', md: 'none' }, gap: 1, mr: 1 }}>
+                <Button
+                  size="small"
+                  onClick={() => router.push("/check-in/online")}
+                  sx={{
+                    minWidth: 'auto',
+                    px: 1.5,
+                    py: 0.5,
+                    fontSize: '0.75rem',
+                    color: 'white',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    borderRadius: 1.5,
+                    '&:hover': {
+                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    }
+                  }}
+                >
+                  CHECK IN
+                </Button>
+                {isAuthenticated && user && (
+                  <Button
+                    size="small"
+                    onClick={() => router.push("/pagar-reservas")}
+                    sx={{
+                      minWidth: 'auto',
+                      px: 1.5,
+                      py: 0.5,
+                      fontSize: '0.75rem',
+                      color: 'white',
+                      border: '1px solid rgba(255, 255, 255, 0.3)',
+                      borderRadius: 1.5,
+                      '&:hover': {
+                        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                      }
+                    }}
+                  >
+                    💳
+                  </Button>
+                )}
+              </Box>
+
+              {/* User Profile and Cart */}
               {isAuthenticated && user ? (
                 <Chip
                   avatar={
@@ -245,6 +355,28 @@ export default function SearchHeader({
         >
           <Icon name="AccountCircle" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
           Mi Perfil
+        </MenuItem>
+        
+        <MenuItem 
+          onClick={() => {
+            router.push('/pagar-reservas');
+            handleProfileMenuClose();
+          }}
+          sx={MuiStyles.headerProfileMenuItem}
+        >
+          <Icon name="CreditCard" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
+          Pagar Reservas
+        </MenuItem>
+        
+        <MenuItem 
+          onClick={() => {
+            router.push('/mis-viajes');
+            handleProfileMenuClose();
+          }}
+          sx={MuiStyles.headerProfileMenuItem}
+        >
+          <Icon name="List" className={TailwindStyles.headerProfileDropdownIconContainer} /> 
+          Mis Viajes
         </MenuItem>
         
         <MenuItem 

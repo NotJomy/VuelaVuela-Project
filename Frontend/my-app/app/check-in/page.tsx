@@ -135,7 +135,7 @@ export default function CheckInPage() {
   // Mostrar loading mientras redirije
   return (
     <GradientBackground>
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
         <Box sx={{ 
           textAlign: "center", 

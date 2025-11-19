@@ -132,7 +132,7 @@ class BookingService {
         fechareserva: new Date().toISOString(),
         vigencia: 24, // 24 horas
         totalreserva: total,
-        estado: 'activa',
+        estado: 'activa', // Usar estado válido según el constraint actual
         codigoreserva,
         viajeros,
         clase,
@@ -206,6 +206,40 @@ class BookingService {
     }
   }
 
+  // Alias para cancelarReserva (compatibilidad)
+  static async cancelarReserva(idreserva: number): Promise<{ success: boolean; message: string }> {
+    try {
+      console.log('🚫 Cancelando reserva:', idreserva);
+
+      const response = await fetch(`${this.baseURL}/booking/reservas/${idreserva}/cancelar`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+      });
+
+      // Verificar si la respuesta es JSON válida
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.error('❌ Error del servidor al cancelar:', {
+          status: response.status,
+          statusText: response.statusText
+        });
+        throw new Error(`Error del servidor: ${response.status} - ${response.statusText}`);
+      }
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Error al cancelar la reserva');
+      }
+
+      console.log('✅ Reserva cancelada:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Error cancelando reserva:', error);
+      throw error;
+    }
+  }
+
   // Obtener compras de un cliente
   static async getComprasByCliente(idcliente: number) {
     try {
@@ -251,6 +285,38 @@ class BookingService {
     } catch (error) {
       console.error('❌ Error obteniendo reservas:', error);
       throw error;
+    }
+  }
+
+  // Verificar y actualizar reservas vencidas
+  static async verificarReservasVencidas(idcliente: number) {
+    try {
+      console.log('🕐 Verificando reservas vencidas para cliente:', idcliente);
+
+      const response = await fetch(`${this.baseURL}/booking/reservas/cliente/${idcliente}/verificar-vencidas`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+      });
+
+      // Verificar si la respuesta es JSON válida
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        console.warn('⚠️ Servicio de verificación no disponible:', response.status);
+        return { success: false, message: 'Servicio temporalmente no disponible' };
+      }
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        console.warn('⚠️ Error verificando reservas vencidas:', result.error);
+        return { success: false, message: result.error };
+      }
+
+      console.log('✅ Verificación de reservas vencidas completada:', result);
+      return result;
+    } catch (error) {
+      console.error('❌ Error verificando reservas vencidas:', error);
+      return { success: false, message: 'Error verificando reservas vencidas' };
     }
   }
 

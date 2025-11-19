@@ -38,7 +38,7 @@ export interface CreateReservaData {
   fechareserva: string; // timestamp
   vigencia: number; // horas (24 por defecto)
   totalreserva: number;
-  estado: 'activa' | 'cancelada' | 'expirada' | 'confirmada';
+  estado: 'activa' | 'vencida' | 'cancelada' | 'convertida';
   codigoreserva: string;
 }
 

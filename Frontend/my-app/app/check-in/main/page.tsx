@@ -130,7 +130,7 @@ export default function CheckInMainPage() {
   return (
     <GradientBackground>
       {/* Header */}
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       
       <MainContainer maxWidth="lg">
         {/* Header Section */}

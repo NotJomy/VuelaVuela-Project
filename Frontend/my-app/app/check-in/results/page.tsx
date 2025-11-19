@@ -104,7 +104,7 @@ export default function CheckInResultsPage() {
   if (loading) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
+        <Header showCartButton={false} />
         <MainContainer maxWidth="lg">
           <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
             <Typography variant="h6" color="white">Cargando vuelos...</Typography>
@@ -116,7 +116,7 @@ export default function CheckInResultsPage() {
 
   return (
     <GradientBackground>
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       
       <MainContainer maxWidth="lg">
         <Fade in timeout={800}>

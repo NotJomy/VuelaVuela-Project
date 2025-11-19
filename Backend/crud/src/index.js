@@ -50,6 +50,15 @@ app.get("/api/test", (req, res) => {
   res.json({ message: "Servidor funcionando correctamente", timestamp: new Date().toISOString() });
 });
 
+// Ruta de health check para verificar conectividad
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ 
+    status: "ok", 
+    timestamp: new Date().toISOString(),
+    service: "VuelaVuela API"
+  });
+});
+
 app.use("/api", routes);
 
 const PORT = process.env.PORT || 4000;

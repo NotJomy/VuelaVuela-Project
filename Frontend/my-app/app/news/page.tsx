@@ -318,7 +318,7 @@ export default function NewsPage() {
       minHeight: '100vh',
       background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)'
     }}>
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header con botón de regreso */}

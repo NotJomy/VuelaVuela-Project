@@ -28,6 +28,28 @@ export default function MisViajesPage() {
     setTimeout(() => setNotification(null), 4000);
   };
 
+  // Calcular tiempo restante para una reserva
+  const calcularTiempoRestante = (fechaReserva: string) => {
+    const ahora = new Date();
+    const fechaCreacion = new Date(fechaReserva);
+    const fechaVencimiento = new Date(fechaCreacion.getTime() + 24 * 60 * 60 * 1000); // +24 horas
+    
+    const tiempoRestante = fechaVencimiento.getTime() - ahora.getTime();
+    
+    if (tiempoRestante <= 0) {
+      return { vencida: true, texto: 'Vencida' };
+    }
+    
+    const horas = Math.floor(tiempoRestante / (1000 * 60 * 60));
+    const minutos = Math.floor((tiempoRestante % (1000 * 60 * 60)) / (1000 * 60));
+    
+    if (horas > 0) {
+      return { vencida: false, texto: `${horas}h ${minutos}m restantes` };
+    } else {
+      return { vencida: false, texto: `${minutos}m restantes` };
+    }
+  };
+
   // Cargar compras y reservas
   useEffect(() => {
     const loadData = async () => {
@@ -35,6 +57,12 @@ export default function MisViajesPage() {
 
       try {
         setLoading(true);
+        
+        // Primero verificar y actualizar reservas vencidas
+        console.log('🕐 Verificando reservas vencidas...');
+        await BookingService.verificarReservasVencidas(user.idcliente);
+        
+        // Luego cargar los datos actualizados
         const [comprasData, reservasData] = await Promise.all([
           BookingService.getComprasByCliente(user.idcliente),
           BookingService.getReservasByCliente(user.idcliente)
@@ -54,6 +82,18 @@ export default function MisViajesPage() {
       loadData();
     }
   }, [user, authLoading, isAuthenticated]);
+
+  // Actualizar tiempo restante cada minuto
+  useEffect(() => {
+    if (activeTab === 'reservas' && reservas.length > 0) {
+      const interval = setInterval(() => {
+        // Forzar re-render para actualizar tiempos restantes
+        setReservas(prev => [...prev]);
+      }, 60000); // Cada 60 segundos
+
+      return () => clearInterval(interval);
+    }
+  }, [activeTab, reservas.length]);
 
   // Cancelar una compra
   const handleCancelCompra = async (idcompra: number, fechaVuelo: string) => {
@@ -334,6 +374,8 @@ export default function MisViajesPage() {
               ) : (
                 reservas.map((reserva) => {
                   const expired = isReservaExpired(reserva.fechareserva, reserva.vigencia);
+                  const tiempoRestante = calcularTiempoRestante(reserva.fechareserva);
+                  
                   return (
                     <div key={reserva.idreserva} className="bg-white rounded-2xl shadow-lg p-6">
                       <div className="flex justify-between items-start mb-4">
@@ -347,18 +389,32 @@ export default function MisViajesPage() {
                           <p className="text-sm text-slate-600">
                             Fecha de reserva: {formatDate(reserva.fechareserva)}
                           </p>
+                          {/* Mostrar tiempo restante para reservas activas */}
+                          {reserva.estado === 'activa' && (
+                            <p className={cn(
+                              "text-sm font-medium mt-1",
+                              tiempoRestante.vencida ? "text-red-600" : "text-orange-600"
+                            )}>
+                              ⏰ {tiempoRestante.texto}
+                            </p>
+                          )}
                         </div>
                         <span
                           className={cn(
                             "px-4 py-2 rounded-full text-sm font-medium",
-                            reserva.estado === 'activa' && !expired
+                            reserva.estado === 'activa' && !expired && !tiempoRestante.vencida
                               ? "bg-green-100 text-green-800"
                               : reserva.estado === 'confirmada'
                               ? "bg-blue-100 text-blue-800"
+                              : reserva.estado === 'vencida' || tiempoRestante.vencida
+                              ? "bg-red-100 text-red-800"
                               : "bg-gray-100 text-gray-800"
                           )}
                         >
-                          {expired && reserva.estado === 'activa' ? 'Expirada' : reserva.estado.charAt(0).toUpperCase() + reserva.estado.slice(1)}
+                          {(expired || tiempoRestante.vencida) && reserva.estado === 'activa' 
+                            ? 'Vencida' 
+                            : reserva.estado.charAt(0).toUpperCase() + reserva.estado.slice(1)
+                          }
                         </span>
                       </div>
 

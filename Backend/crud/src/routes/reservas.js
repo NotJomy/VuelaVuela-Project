@@ -13,6 +13,9 @@ router.post('/', reservasController.crearReserva);
 // Obtener reservas de un cliente
 router.get('/cliente/:idcliente', reservasController.getReservasByCliente);
 
+// Verificar y actualizar reservas vencidas de un cliente
+router.put('/cliente/:idcliente/verificar-vencidas', reservasController.verificarReservasVencidas);
+
 // Cancelar una reserva
 router.put('/:idreserva/cancelar', reservasController.cancelarReserva);
 

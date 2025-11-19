@@ -130,7 +130,7 @@ function CheckInConfirmationContent() {
   if (loading) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
+        <Header showCartButton={false} />
         <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
           <Box sx={{ textAlign: "center", width: "100%" }}>
             <CircularProgress size={60} sx={{ color: "white", mb: 3 }} />
@@ -148,7 +148,7 @@ function CheckInConfirmationContent() {
 
   return (
     <GradientBackground>
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       
       <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
         <Fade in timeout={800}>

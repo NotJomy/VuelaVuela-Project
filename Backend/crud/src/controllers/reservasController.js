@@ -112,7 +112,7 @@ export const crearReserva = async (req, res) => {
       INSERT INTO reserva (idcliente, idvuelo, fechareserva, fechaexpiracion, estado, codigoreserva)
       VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING *
-    `, [idcliente, idvuelo, fechareserva, fechaexpiracion, 'pendiente', codigoreserva]);
+    `, [idcliente, idvuelo, fechareserva, fechaexpiracion, 'activa', codigoreserva]);
 
     const reserva = reservaResult.rows[0];
     console.log('✅ Reserva creada:', reserva.idreserva);
@@ -242,10 +242,15 @@ export const getReservasByCliente = async (req, res) => {
         v.fechallegada,
         v.horallegada,
         v.duracion,
-        v.costo
+        v.costo,
+        CASE 
+          WHEN r.totalreserva IS NOT NULL THEN r.totalreserva
+          ELSE v.costo
+        END as totalreserva,
+        v as vuelo
       FROM reserva r
       INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
-      WHERE r.idcliente = $1 AND r.estado = 'pendiente'
+      WHERE r.idcliente = $1 
       ORDER BY r.fechareserva DESC
     `, [idcliente]);
 
@@ -283,8 +288,9 @@ export const cancelarReserva = async (req, res) => {
 
     const reserva = reservaResult.rows[0];
 
-    if (reserva.estado !== 'pendiente') {
-      throw new Error('Solo se pueden cancelar reservas pendientes');
+    // Verificar que la reserva se puede cancelar (activa o pendiente)
+    if (!['activa', 'pendiente'].includes(reserva.estado)) {
+      throw new Error('Solo se pueden cancelar reservas activas o pendientes');
     }
 
     // Verificar que no haya expirado (máximo 24 horas)
@@ -570,5 +576,53 @@ export const confirmarReserva = async (req, res) => {
     });
   } finally {
     client.release();
+  }
+};
+
+// Verificar y actualizar reservas vencidas para un cliente
+export const verificarReservasVencidas = async (req, res) => {
+  const { idcliente } = req.params;
+  
+  try {
+    console.log(`🕐 Verificando reservas vencidas para cliente: ${idcliente}`);
+    
+    // Calcular fecha límite (24 horas atrás)
+    const fechaLimite = new Date();
+    fechaLimite.setHours(fechaLimite.getHours() - 24);
+    
+    // Buscar reservas activas que ya vencieron
+    const reservasVencidasQuery = `
+      UPDATE reserva 
+      SET estado = 'vencida'
+      WHERE idcliente = $1 
+        AND estado = 'activa' 
+        AND fechareserva < $2
+      RETURNING idreserva, codigoreserva, fechareserva;
+    `;
+    
+    const result = await pool.query(reservasVencidasQuery, [idcliente, fechaLimite]);
+    
+    const reservasActualizadas = result.rows;
+    
+    if (reservasActualizadas.length > 0) {
+      console.log(`✅ ${reservasActualizadas.length} reservas marcadas como vencidas:`, 
+        reservasActualizadas.map(r => r.codigoreserva));
+    } else {
+      console.log('ℹ️ No se encontraron reservas vencidas');
+    }
+    
+    res.json({
+      success: true,
+      message: `${reservasActualizadas.length} reservas actualizadas`,
+      reservasActualizadas: reservasActualizadas.length,
+      detalles: reservasActualizadas
+    });
+    
+  } catch (error) {
+    console.error('❌ Error verificando reservas vencidas:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
   }
 };

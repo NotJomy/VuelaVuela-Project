@@ -125,7 +125,7 @@ export default function CheckInProcessPage() {
   if (loading) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
+        <Header showCartButton={false} />
         <MainContainer maxWidth="lg">
           <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" minHeight="400px">
             <CircularProgress size={60} sx={{ color: "white", mb: 2 }} />
@@ -139,7 +139,7 @@ export default function CheckInProcessPage() {
   if (!flight) {
     return (
       <GradientBackground>
-        <Header showCartButton={false} showReserveButton={false} />
+        <Header showCartButton={false} />
         <MainContainer maxWidth="lg">
           <ProcessCard>
             <Alert severity="error" sx={{ borderRadius: "12px" }}>
@@ -156,7 +156,7 @@ export default function CheckInProcessPage() {
 
   return (
     <GradientBackground>
-      <Header showCartButton={false} showReserveButton={false} />
+      <Header showCartButton={false} />
       
       <MainContainer maxWidth="lg">
         <Fade in timeout={800}>

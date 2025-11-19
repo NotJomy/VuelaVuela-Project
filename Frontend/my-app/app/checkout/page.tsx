@@ -894,9 +894,13 @@ function CheckoutContent() {
         "success"
       );
 
-      // Redirigir después de 2 segundos
+      // Redirigir según el tipo de transacción
       setTimeout(() => {
-        router.push('/historial-compras');
+        if (transactionType === 'compra') {
+          router.push('/historial-compras');
+        } else {
+          router.push('/carrito'); // Reserva -> volver al carrito
+        }
       }, 2000);
 
     } catch (error: any) {
