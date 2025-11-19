@@ -899,7 +899,7 @@ function CheckoutContent() {
         if (transactionType === 'compra') {
           router.push('/historial-compras');
         } else {
-          router.push('/carrito'); // Reserva -> volver al carrito
+          router.push('/cart'); // Reserva -> volver al carrito
         }
       }, 2000);
 

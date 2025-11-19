@@ -152,7 +152,7 @@ function ConfirmarReservaContent() {
     return (
       <>
         <Header showCartButton={false} />
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
             <p className="mt-4 text-slate-600 font-medium">Cargando...</p>
@@ -194,13 +194,18 @@ function ConfirmarReservaContent() {
         </div>
       )}
 
-      <div className="min-h-screen bg-gray-50 pt-20 pb-12">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 pt-28 pb-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header */}
           <div className="mb-8">
             <button
               onClick={() => router.push('/mis-viajes')}
-              className="flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4"
+              className={cn(
+                "flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4",
+                "py-2 px-3 rounded-lg hover:bg-blue-50",
+                "transition-all duration-300 font-medium",
+                "hover:scale-105 active:scale-95"
+              )}
             >
               <Icon name="ArrowBack" className="w-5 h-5" />
               Volver a Mis Viajes
@@ -212,25 +217,25 @@ function ConfirmarReservaContent() {
           </div>
 
           {/* Alerta de tiempo restante */}
-          <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-            <div className="flex items-center gap-3">
-              <Icon name="Clock" className="w-6 h-6 text-yellow-600 flex-shrink-0" />
+          <div className="mb-8 p-6 bg-yellow-50/80 backdrop-blur-xl border border-yellow-200 rounded-2xl">
+            <div className="flex items-center gap-4">
+              <Icon name="Clock" className="w-7 h-7 text-yellow-600 flex-shrink-0" />
               <div>
-                <p className="font-medium text-yellow-800">
+                <p className="font-bold text-yellow-800">
                   Tiempo restante para confirmar: {getTimeRemaining()}
                 </p>
-                <p className="text-sm text-yellow-700 mt-1">
+                <p className="text-sm text-yellow-700 mt-1 leading-relaxed">
                   Esta reserva expirará si no se confirma dentro del tiempo límite
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="grid lg:grid-cols-3 gap-6">
+          <div className="grid xl:grid-cols-4 lg:grid-cols-3 gap-6 lg:gap-8">
             {/* Información de la reserva */}
-            <div className="lg:col-span-2">
-              <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
-                <h2 className="text-xl font-bold text-slate-800 mb-4">Detalles de la Reserva</h2>
+            <div className="xl:col-span-3 lg:col-span-2">
+              <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-xl p-8 mb-8">
+                <h2 className="text-2xl font-bold text-slate-800 mb-6">Detalles de la Reserva</h2>
                 
                 <div className="space-y-4">
                   <div>
@@ -261,8 +266,8 @@ function ConfirmarReservaContent() {
               </div>
 
               {/* Selección de método de pago */}
-              <div className="bg-white rounded-2xl shadow-lg p-6">
-                <h2 className="text-xl font-bold text-slate-800 mb-4">Método de Pago</h2>
+              <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-xl p-8">
+                <h2 className="text-2xl font-bold text-slate-800 mb-6">Método de Pago</h2>
 
                 {cards.length > 0 ? (
                   <div className="space-y-3">
@@ -298,7 +303,11 @@ function ConfirmarReservaContent() {
 
                     <button
                       onClick={() => router.push('/tarjetas')}
-                      className="w-full p-4 border-2 border-dashed border-gray-300 rounded-xl text-center hover:border-blue-600 hover:bg-blue-50 transition-all duration-200"
+                      className={cn(
+                        "w-full p-6 border-2 border-dashed border-gray-300 rounded-xl text-center",
+                        "hover:border-blue-600 hover:bg-blue-50 transition-all duration-300",
+                        "hover:scale-105 active:scale-95"
+                      )}
                     >
                       <Icon name="Add" className="w-6 h-6 mx-auto mb-2 text-blue-600" />
                       <span className="text-blue-600 font-medium">Agregar nueva tarjeta</span>
@@ -310,8 +319,15 @@ function ConfirmarReservaContent() {
                     <p className="text-slate-600 mb-4">No tienes tarjetas registradas</p>
                     <button
                       onClick={() => router.push('/tarjetas')}
-                      className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                      className={cn(
+                        "px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700",
+                        "hover:from-blue-700 hover:to-blue-800 text-white",
+                        "rounded-xl font-bold transition-all duration-300",
+                        "shadow-lg hover:shadow-xl hover:scale-105 active:scale-95",
+                        "flex items-center justify-center gap-2"
+                      )}
                     >
+                      <Icon name="Add" className="w-5 h-5" />
                       Agregar tarjeta
                     </button>
                   </div>
@@ -320,9 +336,9 @@ function ConfirmarReservaContent() {
             </div>
 
             {/* Resumen de pago */}
-            <div className="lg:col-span-1">
-              <div className="bg-white rounded-2xl shadow-lg p-6 sticky top-24">
-                <h3 className="text-xl font-bold text-slate-800 mb-4">Resumen de Pago</h3>
+            <div className="xl:col-span-1 lg:col-span-1">
+              <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-xl p-8 sticky top-28">
+                <h3 className="text-2xl font-bold text-slate-800 mb-6">Resumen de Pago</h3>
 
                 <div className="space-y-3 mb-6 pb-6 border-b">
                   <div className="flex justify-between">
@@ -343,12 +359,15 @@ function ConfirmarReservaContent() {
                 <button
                   onClick={handleConfirmar}
                   disabled={!selectedCard || processing}
-                  className="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-700
-                           hover:from-blue-700 hover:to-blue-800
-                           text-white font-bold rounded-xl
-                           transition-all duration-200 shadow-lg hover:shadow-xl
-                           disabled:opacity-50 disabled:cursor-not-allowed
-                           flex items-center justify-center gap-2"
+                  className={cn(
+                    "w-full py-4 bg-gradient-to-r from-blue-600 to-blue-700",
+                    "hover:from-blue-700 hover:to-blue-800",
+                    "text-white font-bold rounded-xl",
+                    "transition-all duration-300 shadow-lg hover:shadow-xl",
+                    "hover:scale-105 active:scale-95",
+                    "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100",
+                    "flex items-center justify-center gap-2"
+                  )}
                 >
                   {processing ? (
                     <>
@@ -389,7 +408,7 @@ function ConfirmarReservaContent() {
 export default function ConfirmarReservaPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
           <p className="mt-4 text-slate-600 font-medium">Cargando...</p>

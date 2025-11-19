@@ -163,7 +163,7 @@ export default function PagarReservasPage() {
     return (
       <>
         <Header showCartButton={false} />
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center pt-24">
+        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center pt-28">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
             <p className="mt-4 text-slate-600 font-medium">Cargando reservas...</p>
@@ -201,19 +201,23 @@ export default function PagarReservasPage() {
         </div>
       )}
 
-      <div className="min-h-screen bg-gray-50 pt-24 pb-12">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 pt-28 pb-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header con botón de volver */}
           <div className="mb-8">
             {/* Botón de volver atrás */}
-            <div className="mb-4">
+            <div className="mb-6">
               <button
                 onClick={() => router.back()}
-                className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-800 
-                         transition-colors duration-200 group"
+                className={cn(
+                  "flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-4",
+                  "py-2 px-3 rounded-lg hover:bg-blue-50",
+                  "transition-all duration-300 font-medium",
+                  "hover:scale-105 active:scale-95"
+                )}
               >
-                <Icon name="ArrowBack" className="w-5 h-5 group-hover:-translate-x-1 transition-transform duration-200" />
-                <span className="font-medium">Volver atrás</span>
+                <Icon name="ArrowBack" className="w-5 h-5" />
+                Volver atrás
               </button>
             </div>
             
@@ -229,22 +233,28 @@ export default function PagarReservasPage() {
 
           {/* Mostrar error de conexión si existe */}
           {connectionError && (
-            <div className="mb-6 p-4 bg-orange-50 border border-orange-200 rounded-xl">
-              <div className="flex items-start gap-3">
-                <Icon name="Alert" className="w-6 h-6 text-orange-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-orange-800 mb-1">
+            <div className="mb-8 p-6 bg-orange-50/80 backdrop-blur-xl border border-orange-200 rounded-2xl">
+              <div className="flex items-start gap-4">
+                <Icon name="Alert" className="w-7 h-7 text-orange-600 flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-bold text-orange-800 mb-2">
                     ⚠️ Problema de conexión
                   </p>
-                  <p className="text-sm text-orange-700">
+                  <p className="text-sm text-orange-700 leading-relaxed mb-4">
                     No se pudieron cargar las reservas. Por favor, verifica que el servidor esté funcionando 
                     e intenta recargar la página.
                   </p>
                   <button
                     onClick={() => window.location.reload()}
-                    className="mt-3 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 
-                             transition-colors text-sm font-medium"
+                    className={cn(
+                      "px-6 py-3 bg-gradient-to-r from-orange-600 to-orange-700",
+                      "hover:from-orange-700 hover:to-orange-800 text-white",
+                      "rounded-xl font-bold transition-all duration-300",
+                      "shadow-lg hover:shadow-xl hover:scale-105 active:scale-95",
+                      "flex items-center gap-2"
+                    )}
                   >
+                    <Icon name="CompareArrows" className="w-4 h-4" />
                     Reintentar
                   </button>
                 </div>
@@ -255,14 +265,14 @@ export default function PagarReservasPage() {
           {reservas.length > 0 ? (
             <>
               {/* Información importante */}
-              <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-                <div className="flex items-start gap-3">
-                  <Icon name="Clock" className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-0.5" />
+              <div className="mb-8 p-6 bg-yellow-50/80 backdrop-blur-xl border border-yellow-200 rounded-2xl">
+                <div className="flex items-start gap-4">
+                  <Icon name="Clock" className="w-7 h-7 text-yellow-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-medium text-yellow-800 mb-1">
+                    <p className="font-bold text-yellow-800 mb-2">
                       ⚠️ Recordatorio importante
                     </p>
-                    <p className="text-sm text-yellow-700">
+                    <p className="text-sm text-yellow-700 leading-relaxed">
                       Las reservas expiran automáticamente después de 24 horas. 
                       Confirma tu pago antes de que expire el tiempo límite.
                     </p>
@@ -276,21 +286,21 @@ export default function PagarReservasPage() {
                   const tiempoRestante = calcularTiempoRestante(reserva.fechareserva);
                   
                   return (
-                    <div key={reserva.idreserva} className="bg-white rounded-2xl shadow-lg hover:shadow-xl transition-shadow duration-300">
-                      <div className="p-6">
+                    <div key={reserva.idreserva} className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.01]">
+                      <div className="p-8">
                         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                           {/* Información de la reserva */}
                           <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-3">
-                              <div className="p-2 bg-blue-100 rounded-lg">
-                                <Icon name="Flight" className="w-6 h-6 text-blue-600" />
+                            <div className="flex items-center gap-4 mb-4">
+                              <div className="p-3 bg-gradient-to-r from-blue-100 to-cyan-100 rounded-xl">
+                                <Icon name="Flight" className="w-7 h-7 text-blue-600" />
                               </div>
                               <div>
-                                <h3 className="text-xl font-bold text-slate-800">
+                                <h3 className="text-2xl font-bold text-slate-800">
                                   {reserva.vuelo?.origen} → {reserva.vuelo?.destino}
                                 </h3>
-                                <p className="text-sm text-slate-600">
-                                  Código: <span className="font-mono font-medium">{reserva.codigoreserva}</span>
+                                <p className="text-sm text-slate-500">
+                                  Código: <span className="font-mono font-semibold text-blue-600">{reserva.codigoreserva}</span>
                                 </p>
                               </div>
                             </div>
@@ -324,16 +334,17 @@ export default function PagarReservasPage() {
                           </div>
 
                           {/* Acciones */}
-                          <div className="flex flex-col sm:flex-row gap-3 lg:flex-col lg:w-48">
+                          <div className="flex flex-col sm:flex-row gap-3 lg:flex-col lg:w-52">
                             <button
                               onClick={() => handlePagar(reserva.idreserva)}
                               disabled={tiempoRestante.vencida}
                               className={cn(
-                                "flex-1 px-6 py-3 rounded-xl font-semibold transition-all duration-200",
-                                "flex items-center justify-center gap-2",
+                                "flex-1 px-6 py-4 rounded-xl font-bold transition-all duration-300",
+                                "flex items-center justify-center gap-2 shadow-lg hover:shadow-xl",
+                                "hover:scale-105 active:scale-95",
                                 tiempoRestante.vencida
-                                  ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                                  : "bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl"
+                                  ? "bg-gray-100 text-gray-400 cursor-not-allowed hover:scale-100"
+                                  : "bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white"
                               )}
                             >
                               <Icon name="CreditCard" className="w-5 h-5" />
@@ -343,11 +354,14 @@ export default function PagarReservasPage() {
                             <button
                               onClick={() => handleCancelar(reserva.idreserva, reserva.codigoreserva)}
                               disabled={canceling === reserva.idreserva || tiempoRestante.vencida}
-                              className="flex-1 px-6 py-3 bg-red-50 hover:bg-red-100 text-red-600 
-                                       rounded-xl font-semibold transition-all duration-200
-                                       border border-red-200 hover:border-red-300
-                                       flex items-center justify-center gap-2
-                                       disabled:opacity-50 disabled:cursor-not-allowed"
+                              className={cn(
+                                "flex-1 px-6 py-4 rounded-xl font-bold transition-all duration-300",
+                                "flex items-center justify-center gap-2 shadow-lg hover:shadow-xl",
+                                "bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800",
+                                "text-white border border-red-600 hover:border-red-700",
+                                "hover:scale-105 active:scale-95",
+                                "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                              )}
                             >
                               {canceling === reserva.idreserva ? (
                                 <>
@@ -383,26 +397,33 @@ export default function PagarReservasPage() {
                   Todas tus reservas han sido confirmadas o han expirado.
                   ¿Quieres buscar nuevos vuelos?
                 </p>
-                <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <div className="flex flex-col sm:flex-row gap-4 justify-center">
                   <button
                     onClick={() => router.push('/busqueda')}
-                    className="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 
-                             hover:from-blue-700 hover:to-blue-800 text-white 
-                             rounded-xl font-semibold transition-all duration-200 
-                             shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
+                    className={cn(
+                      "px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700",
+                      "hover:from-blue-700 hover:to-blue-800 text-white",
+                      "rounded-xl font-bold transition-all duration-300",
+                      "shadow-lg hover:shadow-xl hover:scale-105 active:scale-95",
+                      "flex items-center justify-center gap-2"
+                    )}
                   >
                     <Icon name="Search" className="w-5 h-5" />
                     Buscar Vuelos
                   </button>
                   <button
-                    onClick={() => router.push('/historial-vuelos')}
-                    className="px-6 py-3 bg-white hover:bg-gray-50 text-slate-700 
-                             rounded-xl font-semibold transition-all duration-200 
-                             border border-gray-300 hover:border-gray-400
-                             flex items-center justify-center gap-2"
+                    onClick={() => router.push('/historial-compras')}
+                    className={cn(
+                      "px-8 py-4 bg-gradient-to-r from-gray-100 to-gray-200",
+                      "hover:from-gray-200 hover:to-gray-300 text-gray-700",
+                      "rounded-xl font-bold transition-all duration-300",
+                      "shadow-lg hover:shadow-xl hover:scale-105 active:scale-95",
+                      "flex items-center justify-center gap-2",
+                      "border border-gray-300 hover:border-gray-400"
+                    )}
                   >
                     <Icon name="List" className="w-5 h-5" />
-                    Ver Historial de Viajes
+                    Historial de Viajes
                   </button>
                 </div>
               </div>

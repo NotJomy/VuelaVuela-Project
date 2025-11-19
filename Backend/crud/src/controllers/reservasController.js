@@ -104,15 +104,14 @@ export const crearReserva = async (req, res) => {
 
     // 4. Generar código y fechas
     const codigoreserva = generateReservaCode();
-    const fechareserva = new Date().toISOString();
-    const fechaexpiracion = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // +24 horas
-
-    // 5. Crear la reserva
+    // Usar timestamp local del servidor (ajustar zona horaria)
+    
+    // 5. Crear la reserva usando timestamp correcto
     const reservaResult = await client.query(`
       INSERT INTO reserva (idcliente, idvuelo, fechareserva, fechaexpiracion, estado, codigoreserva)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      VALUES ($1, $2, NOW() AT TIME ZONE 'America/Bogota', NOW() AT TIME ZONE 'America/Bogota' + INTERVAL '24 hours', $3, $4)
       RETURNING *
-    `, [idcliente, idvuelo, fechareserva, fechaexpiracion, 'activa', codigoreserva]);
+    `, [idcliente, idvuelo, 'activa', codigoreserva]);
 
     const reserva = reservaResult.rows[0];
     console.log('✅ Reserva creada:', reserva.idreserva);

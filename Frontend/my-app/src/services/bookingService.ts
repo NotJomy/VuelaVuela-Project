@@ -129,7 +129,6 @@ class BookingService {
       const reservaData = {
         idcliente,
         idvuelo,
-        fechareserva: new Date().toISOString(),
         vigencia: 24, // 24 horas
         totalreserva: total,
         estado: 'activa', // Usar estado válido según el constraint actual
