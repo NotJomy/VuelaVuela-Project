@@ -41,9 +41,21 @@ interface AsientoResponse {
 }
 
 const COLUMNS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const PREMIUM_ROWS = 5;
-const ECONOMY_ROWS = 25;
-const TOTAL_ROWS = PREMIUM_ROWS + ECONOMY_ROWS;
+
+const FLIGHT_CONFIG = {
+  nacional: {
+    totalRows: 25,
+    premiumRows: 5,
+    width: 'w-[380px]', // Ancho fijo para evitar estiramiento
+    label: 'Avión Nacional (Airbus A320)'
+  },
+  internacional: {
+    totalRows: 42,
+    premiumRows: 8,
+    width: 'w-[440px]', // Ancho fijo un poco mayor
+    label: 'Avión Internacional (Boeing 787)'
+  }
+};
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -139,11 +151,21 @@ export default function SeleccionAsientoPage() {
       // Convertir los asientos del backend al formato del frontend
       const formattedSeats: SeatData[] = [];
       
+      // Determinar configuración según el tipo de vuelo
+      const flight = flights.find(f => f.idvuelo.toString() === flightId);
+      const isInternational = flight?.tipo?.toLowerCase() === 'internacional';
+      const config = isInternational ? FLIGHT_CONFIG.internacional : FLIGHT_CONFIG.nacional;
+      
       // Generar todos los asientos posibles
-      for (let row = 1; row <= TOTAL_ROWS; row++) {
-        const type: SeatType = row <= PREMIUM_ROWS ? 'premium' : 'economy';
+      for (let row = 1; row <= config.totalRows; row++) {
+        const type: SeatType = row <= config.premiumRows ? 'premium' : 'economy';
         
         for (const column of COLUMNS) {
+          // Para vuelos internacionales, la última fila solo tiene 4 asientos (A-D) para completar 250
+          if (isInternational && row === config.totalRows && (column === 'E' || column === 'F')) {
+            continue;
+          }
+
           const seatName = `${column}${row}`;
           const backendSeat = data.asientos.find(s => s.nombre === seatName);
           
@@ -219,6 +241,10 @@ export default function SeleccionAsientoPage() {
 
   const premiumStats = getStats('premium');
   const economyStats = getStats('economy');
+
+  const config = selectedFlight?.tipo?.toLowerCase() === 'internacional' 
+    ? FLIGHT_CONFIG.internacional 
+    : FLIGHT_CONFIG.nacional;
 
   const handleConfirm = async () => {
     if (selectedSeat && selectedFlight) {
@@ -347,49 +373,86 @@ export default function SeleccionAsientoPage() {
           <div className="lg:col-span-2">
             <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
               {/* Airplane silhouette container */}
-              <div className="relative bg-gradient-to-b from-gray-100 to-gray-200 px-8 py-6">
-                {/* Airplane shape */}
-                <div className="relative mx-auto max-w-md">
-                  {/* Nose of airplane */}
-                  <div className="w-full h-16 bg-[#051438] rounded-t-full relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
-                    <div className="flex items-center justify-center h-full">
-                      <span className="text-white font-semibold">✈️ Frente del Avión</span>
+              <div className="relative bg-slate-200 px-4 py-20 flex justify-center overflow-hidden min-h-[800px]">
+                {/* Airplane shape - Improved Model based on reference */}
+                <div className={`relative transition-all duration-500 ${config.width}`}>
+                  
+                  {/* Main Wings - Triangular Open Shape */}
+                  {/* Left Wing */}
+                  <svg className="absolute top-[30%] -left-[260px] w-[260px] h-[400px] z-0 drop-shadow-md" viewBox="0 0 260 400">
+                    <path d="M 260 80 L 0 320 L 40 340 L 260 240 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
+                    <path d="M 260 80 L 0 320 L 15 328 L 260 110 Z" fill="#1e3a8a" fillOpacity="0.9" />
+                  </svg>
+
+                  {/* Right Wing */}
+                  <svg className="absolute top-[30%] -right-[260px] w-[260px] h-[400px] z-0 drop-shadow-md transform scale-x-[-1]" viewBox="0 0 260 400">
+                    <path d="M 260 80 L 0 320 L 40 340 L 260 240 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
+                    <path d="M 260 80 L 0 320 L 15 328 L 260 110 Z" fill="#1e3a8a" fillOpacity="0.9" />
+                  </svg>
+
+                  {/* Engines */}
+                  <div className="absolute top-[42%] -left-[60px] w-12 h-20 bg-gray-200 border border-gray-400 rounded-full z-0 shadow-inner"></div>
+                  <div className="absolute top-[42%] -right-[60px] w-12 h-20 bg-gray-200 border border-gray-400 rounded-full z-0 shadow-inner"></div>
+
+                  {/* Nose Section - Sharper Pointed Shape (Ogive) */}
+                  <div className="w-full h-80 bg-white border-x-2 border-t-2 border-gray-300 rounded-t-[50%_100%] relative z-10 flex flex-col items-center justify-end pb-12 shadow-xl overflow-hidden">
+                    {/* Cockpit Windows - Blue curved style */}
+                    <div className="absolute top-24 flex gap-1">
+                        <div className="w-14 h-12 bg-[#1e40af] rounded-tl-[100%] rounded-bl-lg transform -skew-x-6 border-t-2 border-l-2 border-white/30 shadow-inner"></div>
+                        <div className="w-14 h-12 bg-[#1e40af] rounded-tr-[100%] rounded-br-lg transform skew-x-6 border-t-2 border-r-2 border-white/30 shadow-inner"></div>
+                    </div>
+                    
+                    {/* Decorative dots/sensors */}
+                    <div className="absolute bottom-8 w-full flex justify-between px-12 opacity-40">
+                        <div className="flex flex-col gap-3">
+                            <div className="w-2 h-2 rounded-full bg-blue-900/60"></div>
+                            <div className="w-2 h-2 rounded-full bg-blue-900/60"></div>
+                            <div className="w-2 h-2 rounded-full bg-blue-900/60"></div>
+                        </div>
+                        <div className="flex flex-col gap-3">
+                            <div className="w-2 h-2 rounded-full bg-blue-900/60"></div>
+                            <div className="w-2 h-2 rounded-full bg-blue-900/60"></div>
+                            <div className="w-2 h-2 rounded-full bg-blue-900/60"></div>
+                        </div>
                     </div>
                   </div>
                   
-                  {/* Main cabin with scroll */}
-                  <div className="bg-white rounded-none relative min-h-[600px] max-h-[70vh] overflow-y-auto border-x-4 border-[#051438]">
+                  {/* Main Fuselage - Constant width */}
+                  <div className="bg-white border-x-2 border-gray-300 relative z-10 min-h-[600px] max-h-[70vh] overflow-y-auto scrollbar-hide shadow-xl">
+                    {/* Decorative side lines */}
+                    <div className="absolute top-0 bottom-0 left-2 w-0.5 bg-gray-100 border-l border-dashed border-gray-300"></div>
+                    <div className="absolute top-0 bottom-0 right-2 w-0.5 bg-gray-100 border-r border-dashed border-gray-300"></div>
+
                     {loadingSeats ? (
-                      <div className="flex items-center justify-center h-full">
+                      <div className="flex items-center justify-center h-full py-20">
                         <div className="text-center">
                           <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[#051438] mx-auto"></div>
                           <p className="mt-4 text-gray-600">Cargando asientos...</p>
                         </div>
                       </div>
-                    ) : (
-                    <div className="p-6">
+                    ) : ( 
+                    <div className="px-8 py-4 relative z-20">
                       {/* Premium Section */}
                       <div className="mb-8">
-                        <div className="bg-gradient-to-r from-yellow-100 to-amber-100 rounded-lg p-4 mb-4 border-2 border-amber-300">
-                          <h3 className="text-center text-amber-900 font-bold mb-4">Clase Premium</h3>
+                        <div className="bg-amber-50/30 rounded-lg p-2 mb-4 border border-amber-100">
+                          <h3 className="text-center text-amber-900/70 font-bold mb-4 text-xs uppercase tracking-wider">Clase Premium</h3>
                           
                           {/* Column headers */}
-                          <div className="flex justify-center items-center gap-2 mb-4">
+                          <div className="flex justify-center items-center gap-2 mb-2">
                             <div className="w-8 text-xs text-gray-500"></div>
                             {COLUMNS.slice(0, 3).map(col => (
-                              <div key={col} className="w-10 text-center text-gray-600 font-bold">{col}</div>
+                              <div key={col} className="w-10 text-center text-gray-400 font-bold text-xs">{col}</div>
                             ))}
-                            <div className="w-8 text-center text-gray-400 text-xs">Pasillo</div>
+                            <div className="w-6 text-center text-gray-400 text-xs"></div>
                             {COLUMNS.slice(3, 6).map(col => (
-                              <div key={col} className="w-10 text-center text-gray-600 font-bold">{col}</div>
+                              <div key={col} className="w-10 text-center text-gray-400 font-bold text-xs">{col}</div>
                             ))}
                           </div>
 
                           {/* Premium rows */}
-                          {Array.from({ length: PREMIUM_ROWS }, (_, i) => i + 1).map(row => (
+                          {Array.from({ length: config.premiumRows }, (_, i) => i + 1).map(row => (
                             <div key={row} className="flex justify-center items-center gap-2 mb-2">
-                              <div className="w-8 text-center text-gray-600 font-bold text-sm">{row}</div>
+                              <div className="w-8 text-center text-gray-400 font-bold text-xs">{row}</div>
                               {COLUMNS.slice(0, 3).map(column => {
                                 const seat = getSeatByPosition(row, column);
                                 return seat ? (
@@ -403,8 +466,8 @@ export default function SeleccionAsientoPage() {
                                   />
                                 ) : <div key={`${row}-${column}`} className="w-10 h-10"></div>;
                               })}
-                              <div className="w-8 flex items-center justify-center">
-                                <div className="h-px w-6 bg-gray-300"></div>
+                              <div className="w-6 flex items-center justify-center">
+                                <div className="h-full w-px bg-gray-200"></div>
                               </div>
                               {COLUMNS.slice(3, 6).map(column => {
                                 const seat = getSeatByPosition(row, column);
@@ -425,25 +488,13 @@ export default function SeleccionAsientoPage() {
                       </div>
 
                       {/* Economy Section */}
-                      <div className="bg-gradient-to-r from-blue-50 to-slate-100 rounded-lg p-4 border-2 border-blue-200">
-                        <h3 className="text-center text-blue-900 font-bold mb-4">Clase Económica</h3>
+                      <div className="bg-blue-50/20 rounded-lg p-2 border border-blue-100">
+                        <h3 className="text-center text-blue-900/70 font-bold mb-4 text-xs uppercase tracking-wider">Clase Económica</h3>
                         
-                        {/* Column headers */}
-                        <div className="flex justify-center items-center gap-2 mb-4">
-                          <div className="w-8 text-xs text-gray-500"></div>
-                          {COLUMNS.slice(0, 3).map(col => (
-                            <div key={col} className="w-10 text-center text-gray-600 font-bold">{col}</div>
-                          ))}
-                          <div className="w-8 text-center text-gray-400 text-xs">Pasillo</div>
-                          {COLUMNS.slice(3, 6).map(col => (
-                            <div key={col} className="w-10 text-center text-gray-600 font-bold">{col}</div>
-                          ))}
-                        </div>
-
                         {/* Economy rows */}
-                        {Array.from({ length: ECONOMY_ROWS }, (_, i) => i + PREMIUM_ROWS + 1).map(row => (
+                        {Array.from({ length: config.totalRows - config.premiumRows }, (_, i) => i + config.premiumRows + 1).map(row => (
                           <div key={row} className="flex justify-center items-center gap-2 mb-2">
-                            <div className="w-8 text-center text-gray-600 font-bold text-sm">{row}</div>
+                            <div className="w-8 text-center text-gray-400 font-bold text-xs">{row}</div>
                             {COLUMNS.slice(0, 3).map(column => {
                               const seat = getSeatByPosition(row, column);
                               return seat ? (
@@ -457,8 +508,8 @@ export default function SeleccionAsientoPage() {
                                 />
                               ) : <div key={`${row}-${column}`} className="w-10 h-10"></div>;
                             })}
-                            <div className="w-8 flex items-center justify-center">
-                              <div className="h-px w-6 bg-gray-300"></div>
+                            <div className="w-6 flex items-center justify-center">
+                              <div className="h-full w-px bg-gray-200"></div>
                             </div>
                             {COLUMNS.slice(3, 6).map(column => {
                               const seat = getSeatByPosition(row, column);
@@ -480,13 +531,31 @@ export default function SeleccionAsientoPage() {
                     )}
                   </div>
                   
-                  {/* Tail of airplane */}
-                  <div className="w-full h-16 bg-[#051438] rounded-b-full relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
-                    <div className="flex items-center justify-center h-full">
-                      <span className="text-white font-semibold">Final del Avión</span>
-                    </div>
+                  {/* Tail Section - Rocket-like Tapered Design */}
+                  <div className="relative w-full h-[450px] z-10 flex justify-center -mt-1">
+                    {/* Tail Cone Shape (SVG for precise tapering) */}
+                    <svg className="absolute top-0 w-full h-full z-10 drop-shadow-xl" viewBox="0 0 400 450" preserveAspectRatio="none">
+                      {/* Main Cone Body - Tapers from full width to narrow tip */}
+                      <path d="M 0 0 L 140 450 L 260 450 L 400 0 Z" fill="white" stroke="#d1d5db" strokeWidth="2" />
+                    </svg>
+
+                    {/* Vertical Stabilizer (Spine) - Extending into void */}
+                    <div className="absolute -bottom-16 w-12 h-[500px] bg-gradient-to-b from-blue-600 to-blue-800 rounded-full shadow-lg z-20 border border-blue-900/20"></div>
+                    
+                    {/* Horizontal Stabilizers (Longer and Swept) */}
+                    {/* Left Stabilizer */}
+                    <svg className="absolute bottom-32 -left-[220px] w-[320px] h-[200px] z-0" viewBox="0 0 320 200">
+                       <path d="M 320 60 L 0 180 L 40 200 L 320 120 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
+                       <path d="M 320 60 L 0 180 L 20 185 L 320 90 Z" fill="#1e3a8a" fillOpacity="0.9" />
+                    </svg>
+
+                    {/* Right Stabilizer */}
+                    <svg className="absolute bottom-32 -right-[220px] w-[320px] h-[200px] z-0 transform scale-x-[-1]" viewBox="0 0 320 200">
+                       <path d="M 320 60 L 0 180 L 40 200 L 320 120 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
+                       <path d="M 320 60 L 0 180 L 20 185 L 320 90 Z" fill="#1e3a8a" fillOpacity="0.9" />
+                    </svg>
                   </div>
+
                 </div>
               </div>
             </div>
