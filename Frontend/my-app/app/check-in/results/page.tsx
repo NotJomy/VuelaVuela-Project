@@ -84,7 +84,8 @@ export default function CheckInResultsPage() {
   const handleFlightSelect = (flight: any) => {
     if (flight.checkInStatus === 'available') {
       // Redirigir al proceso de check-in
-      router.push(`/check-in/process/${flight.id}`);
+      sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
+      router.push(`/check-in/online/process?flightId=${flight.id}`);
     }
   };
 

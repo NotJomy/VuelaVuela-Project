@@ -127,7 +127,8 @@ export default function QuickCheckIn() {
           const flight = result.data;
           if (flight.checkInStatus === 'available') {
             // Redirigir directamente al proceso de check-in
-            router.push(`/check-in/process/${flight.id}`);
+            sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
+            router.push(`/check-in/online/process?flightId=${flight.id}`);
           } else {
             setError(`Check-in no disponible: ${flight.checkInWindow}`);
           }

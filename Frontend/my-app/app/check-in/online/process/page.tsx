@@ -18,6 +18,10 @@ import {
   Dialog,
   DialogContent,
   IconButton,
+  Divider,
+  Grid,
+  Card,
+  CardContent,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { Header, Icon } from "../../../../src/components";
@@ -92,15 +96,30 @@ interface FlightData {
   class: string;
   terminal: string;
   gate?: string;
+  codigoReserva?: string;
+  codigoCompra?: string;
 }
 
 interface PassengerData {
   name: string;
   email: string;
   phone: string;
+  documentNumber: string;
 }
 
-const steps = ["Pasajero", "Asiento", "Equipaje", "Confirmar"];
+interface SeatData {
+  seatNumber: string;
+  seatType: 'premium' | 'economy';
+  hasChanged: boolean;
+}
+
+interface BaggageData {
+  quantity: number;
+  cost: number;
+}
+}
+
+const steps = ["Verificación", "Asiento", "Equipaje", "Confirmación"];
 
 function CheckInProcessContent() {
   const router = useRouter();
@@ -114,76 +133,207 @@ function CheckInProcessContent() {
     name: "",
     email: "",
     phone: "",
+    documentNumber: "",
   });
+  const [seatData, setSeatData] = useState<SeatData>({
+    seatNumber: "",
+    seatType: "economy",
+    hasChanged: false,
+  });
+  const [baggageData, setBaggageData] = useState<BaggageData>({
+    quantity: 0,
+    cost: 0,
+  });
+  const [ticketCode, setTicketCode] = useState("");
   const [error, setError] = useState("");
   const [processing, setProcessing] = useState(false);
+  const [showPDF, setShowPDF] = useState(false);
 
   const flightId = searchParams.get("flightId");
 
   useEffect(() => {
     const loadFlightData = async () => {
       try {
+        setLoading(true);
         await new Promise(resolve => setTimeout(resolve, 1000));
         
-        // Mock flight data based on flightId
-        const mockFlightData: FlightData = {
-          id: flightId || "1",
-          flightNumber: "VV-4521",
-          route: "Pereira → Frankfurt",
-          origin: "Pereira",
-          destination: "Frankfurt",
-          date: "05 de Septiembre de 2024",
-          departureTime: "13:10",
-          duration: "11h 45m",
-          aircraft: "Boeing 787",
-          class: "Estándar",
-          terminal: "T2",
-          gate: "A12",
-        };
+        // Obtener datos del vuelo desde sessionStorage o API
+        const storedFlights = sessionStorage.getItem('checkInFlights');
+        let foundFlight = null;
+        
+        if (storedFlights) {
+          const flights = JSON.parse(storedFlights);
+          foundFlight = flights.find((f: any) => f.id === flightId);
+        }
+        
+        if (foundFlight) {
+          const flightInfo: FlightData = {
+            id: foundFlight.id,
+            flightNumber: foundFlight.flightNumber || `VV-${foundFlight.id}`,
+            route: foundFlight.route || `${foundFlight.origen} → ${foundFlight.destino}`,
+            origin: foundFlight.origen || foundFlight.origin,
+            destination: foundFlight.destino || foundFlight.destination,
+            date: foundFlight.fecha || foundFlight.date,
+            departureTime: foundFlight.horaSalida || foundFlight.departureTime,
+            duration: foundFlight.duration || "2h 30m",
+            aircraft: "Boeing 737",
+            class: foundFlight.clase || "Económica", 
+            terminal: "Terminal 1",
+            gate: "A12",
+            codigoReserva: foundFlight.codigoReserva,
+            codigoCompra: foundFlight.codigoCompra,
+          };
+          setFlightData(flightInfo);
+        } else {
+          // Mock data si no se encuentra
+          const mockFlightData: FlightData = {
+            id: flightId || "1",
+            flightNumber: "VV-4521", 
+            route: "Pereira → Frankfurt",
+            origin: "Pereira",
+            destination: "Frankfurt",
+            date: "27 de noviembre de 2025",
+            departureTime: "21:00",
+            duration: "11h 45m",
+            aircraft: "Boeing 787",
+            class: "Económica",
+            terminal: "T2",
+            gate: "A12",
+          };
+          setFlightData(mockFlightData);
+        }
 
+        // Datos del pasajero
         const mockPassengerData: PassengerData = {
-          name: user?.nombre || "Juan Pérez García",
-          email: user?.email || "juan.perez@email.com",
+          name: user?.nombre || user?.usuario || "Pasajero",
+          email: user?.email || "pasajero@email.com",
           phone: "+57 300 123 4567",
+          documentNumber: "12345678",
         };
-
-        setFlightData(mockFlightData);
         setPassengerData(mockPassengerData);
+        
       } catch (err) {
+        console.error('Error cargando datos del vuelo:', err);
         setError("Error al cargar los datos del vuelo");
       } finally {
         setLoading(false);
       }
     };
 
-    if (flightId && user) {
+    if (flightId) {
       loadFlightData();
-    } else if (!flightId) {
-      router.push("/check-in/online");
-    } else if (!user) {
-      router.push("/password/login");
+    } else {
+      router.push("/check-in/main");
     }
   }, [flightId, user, router]);
 
-  const handleNext = async () => {
-    if (activeStep === steps.length - 1) {
-      // Final step - complete check-in
-      setProcessing(true);
-      try {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        router.push(`/check-in/confirmation?flightId=${flightId}`);
-      } catch (err) {
-        setError("Error al completar el check-in");
-        setProcessing(false);
+  const verifyTicketCode = async () => {
+    if (!ticketCode.trim()) {
+      setError("Por favor ingrese el código del tiquete");
+      return false;
+    }
+
+    setProcessing(true);
+    setError("");
+    
+    try {
+      // Simular validación del código
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      // Verificar contra los códigos de reserva/compra del vuelo
+      const validCodes = [
+        flightData?.codigoReserva,
+        flightData?.codigoCompra,
+        // Códigos adicionales para testing
+        "CMP-3VCYPXXYHS",
+        "RES-ABC123",
+        "TICKET-" + flightId
+      ].filter(Boolean);
+      
+      const isValid = validCodes.some(code => 
+        code?.toUpperCase() === ticketCode.toUpperCase()
+      );
+      
+      if (!isValid) {
+        setError("Código de tiquete inválido. Verifique e intente nuevamente.");
+        return false;
       }
-    } else {
-      setActiveStep(prevStep => prevStep + 1);
+      
+      return true;
+    } catch (err) {
+      setError("Error al verificar el código. Intente nuevamente.");
+      return false;
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleSeatSelection = () => {
+    // Redirigir a la página de selección de asientos
+    const currentUrl = window.location.href;
+    sessionStorage.setItem('checkInReturnUrl', currentUrl);
+    sessionStorage.setItem('checkInFlightId', flightId || '');
+    router.push('/seleccion-asiento');
+  };
+
+  const handleBaggageSelection = () => {
+    // Redirigir a la página de equipaje
+    const currentUrl = window.location.href;
+    sessionStorage.setItem('checkInReturnUrl', currentUrl);
+    sessionStorage.setItem('checkInFlightId', flightId || '');
+    router.push('/equipaje');
+  };
+
+  const generatePDF = async () => {
+    setProcessing(true);
+    try {
+      // Simular generación de PDF
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // En una implementación real, aquí se generaría el PDF
+      console.log('Generando pasabordo PDF para:', {
+        flight: flightData,
+        passenger: passengerData,
+        seat: seatData,
+        baggage: baggageData
+      });
+      
+      setShowPDF(true);
+    } catch (err) {
+      setError("Error al generar el pasabordo");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleNext = async () => {
+    setError("");
+
+    if (activeStep === 0) {
+      // Verificar código del tiquete
+      const isValid = await verifyTicketCode();
+      if (isValid) {
+        setActiveStep(1);
+      }
+    } else if (activeStep === 1) {
+      // Paso de asiento - validar que se haya seleccionado
+      if (!seatData.seatNumber) {
+        setError("Debe seleccionar un asiento antes de continuar");
+        return;
+      }
+      setActiveStep(2);
+    } else if (activeStep === 2) {
+      // Paso de equipaje - continuar al resumen
+      setActiveStep(3);
+    } else if (activeStep === 3) {
+      // Paso final - generar PDF y completar check-in
+      await generatePDF();
     }
   };
 
   const handleBack = () => {
     if (activeStep === 0) {
-      router.push("/check-in/online");
+      router.push("/check-in/main");
     } else {
       setActiveStep(prevStep => prevStep - 1);
     }
@@ -198,26 +348,71 @@ function CheckInProcessContent() {
     }));
   };
 
+  // Manejar el retorno de las páginas de selección
+  useEffect(() => {
+    const handleReturnFromSelection = () => {
+      // Verificar si volvemos de selección de asiento
+      const selectedSeat = sessionStorage.getItem('selectedSeat');
+      if (selectedSeat) {
+        setSeatData({
+          seatNumber: selectedSeat,
+          seatType: selectedSeat.charAt(0) <= 'F' && parseInt(selectedSeat.slice(1)) <= 5 ? 'premium' : 'economy',
+          hasChanged: true
+        });
+        sessionStorage.removeItem('selectedSeat');
+      }
+
+      // Verificar si volvemos de selección de equipaje
+      const selectedBaggage = sessionStorage.getItem('selectedBaggage');
+      if (selectedBaggage) {
+        const baggage = JSON.parse(selectedBaggage);
+        setBaggageData({
+          quantity: baggage.quantity || 0,
+          cost: baggage.cost || 0
+        });
+        sessionStorage.removeItem('selectedBaggage');
+      }
+    };
+
+    handleReturnFromSelection();
+  }, []);
+
+  const canProceed = () => {
+    switch (activeStep) {
+      case 0:
+        return ticketCode.trim().length >= 6; // Mínimo 6 caracteres para el código
+      case 1:
+        return seatData.seatNumber !== "";
+      case 2:
+        return true; // El equipaje es opcional
+      case 3:
+        return seatData.seatNumber !== ""; // Debe tener asiento seleccionado
+      default:
+        return false;
+    }
+  };
+
   const renderStepContent = (step: number) => {
     switch (step) {
       case 0:
         return (
           <StepContent>
             <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1e40af", mb: 2 }}>
-              Información del Pasajero
+              Verificación del Tiquete
             </Typography>
             <Typography variant="body2" sx={{ color: "#64748b", mb: 3 }}>
-              Verifica que tus datos sean correctos antes de continuar
+              Ingresa el código de tu tiquete para continuar con el check-in
             </Typography>
             
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <TextField
-                label="Nombre Completo"
-                value={passengerData.name}
-                onChange={handlePassengerDataChange("name")}
+                label="Código del Tiquete"
+                value={ticketCode}
+                onChange={(e) => setTicketCode(e.target.value)}
                 fullWidth
+                placeholder="Ej: VV123456789"
                 InputProps={{
-                  startAdornment: <Icon name="Person" sx={{ color: "#64748b", mr: 1 }} />,
+                  startAdornment: <Icon name="Key" sx={{ color: "#64748b", mr: 1 }} />,
                 }}
                 sx={{
                   "& .MuiOutlinedInput-root": {
@@ -226,36 +421,25 @@ function CheckInProcessContent() {
                 }}
               />
               
-              <TextField
-                label="Correo Electrónico"
-                value={passengerData.email}
-                onChange={handlePassengerDataChange("email")}
-                fullWidth
-                type="email"
-                InputProps={{
-                  startAdornment: <Icon name="Email" sx={{ color: "#64748b", mr: 1 }} />,
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "8px",
-                  },
-                }}
-              />
+              {flightData?.codigoReserva && (
+                <Alert severity="info" sx={{ borderRadius: "8px" }}>
+                  <Typography variant="body2">
+                    <strong>Código de Reserva:</strong> {flightData.codigoReserva}
+                  </Typography>
+                </Alert>
+              )}
               
-              <TextField
-                label="Teléfono"
-                value={passengerData.phone}
-                onChange={handlePassengerDataChange("phone")}
-                fullWidth
-                InputProps={{
-                  startAdornment: <Icon name="LocationOn" sx={{ color: "#64748b", mr: 1 }} />,
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "8px",
-                  },
-                }}
-              />
+              {flightData?.codigoCompra && (
+                <Alert severity="info" sx={{ borderRadius: "8px" }}>
+                  <Typography variant="body2">
+                    <strong>Código de Compra:</strong> {flightData.codigoCompra}
+                  </Typography>
+                </Alert>
+              )}
+              
+              <Typography variant="caption" sx={{ color: "#64748b", mt: 1 }}>
+                Puedes encontrar el código en tu confirmación de compra o reserva
+              </Typography>
             </Box>
           </StepContent>
         );
@@ -267,31 +451,85 @@ function CheckInProcessContent() {
               Selección de Asiento
             </Typography>
             <Typography variant="body2" sx={{ color: "#64748b", mb: 3 }}>
-              Tu asiento ha sido asignado automáticamente
+              {seatData.seatNumber 
+                ? "Asiento seleccionado correctamente" 
+                : "Selecciona tu asiento preferido para el vuelo"
+              }
             </Typography>
             
-            <Box sx={{ 
-              backgroundColor: "white", 
-              borderRadius: "8px", 
-              p: 3, 
-              border: "2px solid #e5e7eb",
-              textAlign: "center"
-            }}>
-              <Icon name="FlightTakeoff" sx={{ fontSize: "3rem", color: "#1e40af", mb: 2 }} />
-              <Typography variant="h4" sx={{ fontWeight: "bold", color: "#1e40af", mb: 1 }}>
-                12A
-              </Typography>
-              <Typography variant="body2" sx={{ color: "#64748b" }}>
-                Asiento asignado automáticamente
-              </Typography>
-              <Typography variant="caption" sx={{ color: "#64748b", display: "block", mt: 1 }}>
-                Ventana • Clase Estándar
-              </Typography>
-            </Box>
+            {seatData.seatNumber ? (
+              <Box sx={{ 
+                backgroundColor: "white", 
+                borderRadius: "8px", 
+                p: 3, 
+                border: "2px solid #22c55e",
+                textAlign: "center"
+              }}>
+                <Icon name="Person" sx={{ fontSize: "3rem", color: "#22c55e", mb: 2 }} />
+                <Typography variant="h4" sx={{ fontWeight: "bold", color: "#1e40af", mb: 1 }}>
+                  {seatData.seatNumber}
+                </Typography>
+                <Typography variant="body2" sx={{ color: "#64748b" }}>
+                  Asiento {seatData.seatType === 'premium' ? 'Premium' : 'Económico'} seleccionado
+                </Typography>
+                <Typography variant="caption" sx={{ color: "#64748b", display: "block", mt: 1 }}>
+                  {seatData.seatNumber.charAt(0) >= 'A' && seatData.seatNumber.charAt(0) <= 'C' ? 'Ventana' : 
+                   seatData.seatNumber.charAt(0) >= 'D' && seatData.seatNumber.charAt(0) <= 'F' ? 'Pasillo' : 'Centro'}
+                </Typography>
+                
+                <Button
+                  variant="outlined"
+                  onClick={() => {
+                    // Guardar estado actual y navegar a selección de asientos
+                    sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
+                    sessionStorage.setItem('checkInStep', '1');
+                    router.push(`/seat-selection?flightId=${flightData?.id}&returnTo=checkin`);
+                  }}
+                  sx={{ mt: 2, borderRadius: "8px", textTransform: "none" }}
+                >
+                  Cambiar asiento
+                </Button>
+              </Box>
+            ) : (
+              <Box sx={{ 
+                backgroundColor: "white", 
+                borderRadius: "8px", 
+                p: 3, 
+                border: "2px dashed #e5e7eb",
+                textAlign: "center"
+              }}>
+                <Icon name="Person" sx={{ fontSize: "3rem", color: "#94a3b8", mb: 2 }} />
+                <Typography variant="h6" sx={{ color: "#64748b", mb: 2 }}>
+                  Sin asiento asignado
+                </Typography>
+                <Typography variant="body2" sx={{ color: "#64748b", mb: 3 }}>
+                  Selecciona tu asiento preferido
+                </Typography>
+                
+                <Button
+                  variant="contained"
+                  onClick={() => {
+                    // Guardar estado actual y navegar a selección de asientos
+                    sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
+                    sessionStorage.setItem('checkInStep', '1');
+                    router.push(`/seat-selection?flightId=${flightData?.id}&returnTo=checkin`);
+                  }}
+                  sx={{ 
+                    backgroundColor: "#1e40af",
+                    borderRadius: "8px", 
+                    textTransform: "none",
+                    px: 4,
+                    py: 1.5
+                  }}
+                >
+                  Seleccionar Asiento
+                </Button>
+              </Box>
+            )}
             
             <Alert severity="info" sx={{ mt: 2, borderRadius: "8px" }}>
               <Typography variant="body2">
-                Si deseas cambiar tu asiento, puedes hacerlo en el aeropuerto o contactar a nuestro servicio al cliente.
+                Puedes cambiar tu asiento seleccionado antes de completar el check-in.
               </Typography>
             </Alert>
           </StepContent>
@@ -304,14 +542,15 @@ function CheckInProcessContent() {
               Equipaje
             </Typography>
             <Typography variant="body2" sx={{ color: "#64748b", mb: 3 }}>
-              Confirma tu equipaje para este vuelo
+              Gestiona tu equipaje para este vuelo
             </Typography>
             
             <Box sx={{ 
               backgroundColor: "white", 
               borderRadius: "8px", 
               p: 3, 
-              border: "2px solid #e5e7eb" 
+              border: "2px solid #e5e7eb",
+              mb: 2
             }}>
               <Typography variant="subtitle1" sx={{ fontWeight: "600", mb: 2 }}>
                 Equipaje incluido:
@@ -330,11 +569,59 @@ function CheckInProcessContent() {
                   1 equipaje facturado (23kg)
                 </Typography>
               </Box>
-              
-              <Typography variant="caption" sx={{ color: "#64748b", display: "block", mt: 2 }}>
-                * Equipaje adicional puede ser añadido en el aeropuerto
-              </Typography>
             </Box>
+
+            {baggageData.quantity > 0 && (
+              <Box sx={{ 
+                backgroundColor: "#f0f9ff", 
+                borderRadius: "8px", 
+                p: 3, 
+                border: "2px solid #0ea5e9",
+                mb: 2
+              }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: "600", mb: 1, color: "#0ea5e9" }}>
+                  Equipaje adicional seleccionado:
+                </Typography>
+                
+                <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
+                  <Icon name="Luggage" sx={{ color: "#0ea5e9", mr: 1 }} />
+                  <Typography variant="body2">
+                    {baggageData.quantity} maleta{baggageData.quantity > 1 ? 's' : ''} adicional{baggageData.quantity > 1 ? 'es' : ''}
+                  </Typography>
+                </Box>
+                
+                <Typography variant="body2" sx={{ fontWeight: "600", color: "#1e40af" }}>
+                  Costo adicional: ${baggageData.cost.toLocaleString('es-CO')} COP
+                </Typography>
+              </Box>
+            )}
+
+            <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+              <Button
+                variant="outlined"
+                onClick={() => {
+                  // Guardar estado actual y navegar a selección de equipaje
+                  sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
+                  sessionStorage.setItem('checkInStep', '2');
+                  router.push(`/baggage?flightId=${flightData?.id}&returnTo=checkin`);
+                }}
+                sx={{ 
+                  borderRadius: "8px", 
+                  textTransform: "none",
+                  flex: 1,
+                  minWidth: "150px"
+                }}
+                startIcon={<Icon name="Add" />}
+              >
+                {baggageData.quantity > 0 ? 'Modificar Equipaje' : 'Añadir Equipaje'}
+              </Button>
+            </Box>
+              
+            <Alert severity="info" sx={{ mt: 2, borderRadius: "8px" }}>
+              <Typography variant="body2">
+                El equipaje adicional también puede ser añadido y pagado en el aeropuerto.
+              </Typography>
+            </Alert>
           </StepContent>
         );
       
@@ -345,26 +632,76 @@ function CheckInProcessContent() {
               Confirmar Check-in
             </Typography>
             <Typography variant="body2" sx={{ color: "#64748b", mb: 3 }}>
-              Revisa todos los detalles antes de confirmar
+              Revisa todos los detalles antes de generar tu pase de abordar
             </Typography>
             
+            {/* Información del vuelo */}
             <Box sx={{ 
               backgroundColor: "white", 
               borderRadius: "8px", 
               p: 3, 
-              border: "2px solid #e5e7eb" 
+              border: "2px solid #e5e7eb",
+              mb: 2
             }}>
               <Typography variant="subtitle1" sx={{ fontWeight: "600", mb: 2 }}>
-                Resumen del check-in:
+                Información del vuelo:
               </Typography>
               
               <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2 }}>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b" }}>
-                    Pasajero
+                    Vuelo
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                    {passengerData.name}
+                    {flightData?.flightNumber}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" sx={{ color: "#64748b" }}>
+                    Ruta
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                    {flightData?.route}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" sx={{ color: "#64748b" }}>
+                    Fecha y Hora
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                    {flightData?.date} - {flightData?.departureTime}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography variant="caption" sx={{ color: "#64748b" }}>
+                    Terminal
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                    {flightData?.terminal} - Puerta {flightData?.gate}
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+
+            {/* Resumen del check-in */}
+            <Box sx={{ 
+              backgroundColor: "white", 
+              borderRadius: "8px", 
+              p: 3, 
+              border: "2px solid #e5e7eb",
+              mb: 2
+            }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: "600", mb: 2 }}>
+                Resumen del check-in:
+              </Typography>
+              
+              <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+                <Box>
+                  <Typography variant="caption" sx={{ color: "#64748b" }}>
+                    Código de Tiquete
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                    {ticketCode}
                   </Typography>
                 </Box>
                 <Box>
@@ -372,31 +709,39 @@ function CheckInProcessContent() {
                     Asiento
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                    12A
+                    {seatData.seatNumber || "No seleccionado"}
                   </Typography>
                 </Box>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b" }}>
-                    Email
+                    Tipo de Asiento
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                    {passengerData.email}
+                    {seatData.seatType === 'premium' ? 'Premium' : 'Económico'}
                   </Typography>
                 </Box>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b" }}>
-                    Equipaje
+                    Equipaje Adicional
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                    Incluido
+                    {baggageData.quantity > 0 ? `${baggageData.quantity} maleta(s)` : "Ninguno"}
                   </Typography>
                 </Box>
               </Box>
+
+              {baggageData.cost > 0 && (
+                <Box sx={{ mt: 2, p: 2, backgroundColor: "#f0f9ff", borderRadius: "8px" }}>
+                  <Typography variant="body2" sx={{ color: "#1e40af", fontWeight: "600" }}>
+                    Costo adicional por equipaje: ${baggageData.cost.toLocaleString('es-CO')} COP
+                  </Typography>
+                </Box>
+              )}
             </Box>
             
-            <Alert severity="success" sx={{ mt: 2, borderRadius: "8px" }}>
+            <Alert severity="success" sx={{ borderRadius: "8px" }}>
               <Typography variant="body2">
-                <strong>¡Todo listo!</strong> Al confirmar, recibirás tu pase de abordar por email.
+                <strong>¡Todo listo!</strong> Al confirmar se generará tu pase de abordar en PDF.
               </Typography>
             </Alert>
           </StepContent>
@@ -449,9 +794,122 @@ function CheckInProcessContent() {
     );
   }
 
+  // Modal para mostrar el PDF generado
+  const PDFModal = () => (
+    <Dialog 
+      open={showPDF} 
+      onClose={() => setShowPDF(false)}
+      maxWidth="md"
+      fullWidth
+      sx={{
+        "& .MuiDialog-paper": {
+          borderRadius: "16px",
+          backgroundColor: "rgba(255, 255, 255, 0.98)",
+          backdropFilter: "blur(20px)",
+        }
+      }}
+    >
+      <DialogContent sx={{ p: 4, textAlign: "center" }}>
+        <Icon name="CheckCircle" sx={{ fontSize: "4rem", color: "#22c55e", mb: 2 }} />
+        
+        <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1e40af", mb: 2 }}>
+          ¡Check-in Completado!
+        </Typography>
+        
+        <Typography variant="body1" sx={{ color: "#64748b", mb: 3 }}>
+          Tu pase de abordar ha sido generado exitosamente
+        </Typography>
+
+        <Box sx={{ 
+          backgroundColor: "#f8fafc", 
+          borderRadius: "12px", 
+          p: 3, 
+          mb: 3,
+          border: "1px solid #e2e8f0"
+        }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: "600", mb: 2 }}>
+            Detalles del pase de abordar:
+          </Typography>
+          
+          <Grid container spacing={2}>
+            <Grid item xs={6}>
+              <Typography variant="caption" sx={{ color: "#64748b" }}>
+                Vuelo
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                {flightData?.flightNumber}
+              </Typography>
+            </Grid>
+            <Grid item xs={6}>
+              <Typography variant="caption" sx={{ color: "#64748b" }}>
+                Asiento
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                {seatData.seatNumber}
+              </Typography>
+            </Grid>
+            <Grid item xs={6}>
+              <Typography variant="caption" sx={{ color: "#64748b" }}>
+                Embarque
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                {flightData?.terminal} - Puerta {flightData?.gate}
+              </Typography>
+            </Grid>
+            <Grid item xs={6}>
+              <Typography variant="caption" sx={{ color: "#64748b" }}>
+                Fecha
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: "500" }}>
+                {flightData?.date}
+              </Typography>
+            </Grid>
+          </Grid>
+        </Box>
+
+        <Box sx={{ display: "flex", gap: 2, justifyContent: "center" }}>
+          <Button
+            variant="contained"
+            onClick={() => {
+              // Simular descarga del PDF
+              const element = document.createElement('a');
+              element.setAttribute('href', 'data:text/plain;charset=utf-8,' + 
+                encodeURIComponent(`PASE DE ABORDAR\n\nVuelo: ${flightData?.flightNumber}\nAsiento: ${seatData.seatNumber}\nCódigo: ${ticketCode}`));
+              element.setAttribute('download', `pase-abordar-${flightData?.flightNumber}.txt`);
+              element.style.display = 'none';
+              document.body.appendChild(element);
+              element.click();
+              document.body.removeChild(element);
+            }}
+            sx={{
+              backgroundColor: "#1e40af",
+              borderRadius: "8px",
+              textTransform: "none"
+            }}
+            startIcon={<Icon name="Download" />}
+          >
+            Descargar PDF
+          </Button>
+          
+          <Button
+            variant="outlined"
+            onClick={() => {
+              setShowPDF(false);
+              router.push("/flights");
+            }}
+            sx={{ borderRadius: "8px", textTransform: "none" }}
+          >
+            Ver mis vuelos
+          </Button>
+        </Box>
+      </DialogContent>
+    </Dialog>
+  );
+
   return (
     <GradientBackground>
       <Header showCartButton={false} />
+      <PDFModal />
       
       <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
         <Fade in timeout={800}>
@@ -461,8 +919,8 @@ function CheckInProcessContent() {
               <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1e40af" }}>
                 Check-In - Vuelo {flightData?.flightNumber}
               </Typography>
-              <IconButton onClick={() => router.push("/check-in/online")}>
-                <Icon name="X" />
+              <IconButton onClick={() => router.push("/check-in/main")}>
+                <Icon name="Close" />
               </IconButton>
             </Box>
 
@@ -517,21 +975,25 @@ function CheckInProcessContent() {
               
               <NextButton
                 onClick={handleNext}
-                disabled={processing}
+                disabled={!canProceed() || processing}
                 startIcon={
                   processing ? (
                     <CircularProgress size={20} color="inherit" />
                   ) : activeStep === steps.length - 1 ? (
-                    <Icon name="CheckCircle" />
+                    <Icon name="Download" />
                   ) : (
                     <Icon name="ArrowRight" />
                   )
                 }
               >
                 {processing 
-                  ? "Procesando..." 
+                  ? activeStep === steps.length - 1 
+                    ? "Generando PDF..." 
+                    : "Verificando..."
                   : activeStep === steps.length - 1 
-                    ? "Continuar a Selección de Asiento"
+                    ? "Generar Pase de Abordar"
+                    : activeStep === 0
+                    ? "Verificar Código"
                     : "Siguiente"
                 }
               </NextButton>

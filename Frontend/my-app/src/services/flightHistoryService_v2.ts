@@ -285,8 +285,24 @@ export const getUserFlightHistory = async (clientId: string): Promise<FlightHist
 const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
   console.log('🔄 Transformando compra:', compra);
   
-  const fechaSalida = new Date(compra.fechasalida);
+  // Combinar fecha y hora para obtener el momento exacto de salida
+  const fechaCompleta = compra.fechasalida.split('T')[0]; // Obtener solo la fecha YYYY-MM-DD
+  const horaSalida = compra.horasalida || '00:00:00';
+  
+  // Normalizar la hora para que sea HH:MM
+  let horaNormalizada = horaSalida;
+  if (horaSalida.length === 8 && horaSalida.includes(':')) {
+    // Si viene como HH:MM:SS, tomar solo HH:MM
+    horaNormalizada = horaSalida.substring(0, 5);
+  }
+  
+  // Crear fecha completa con hora en zona horaria de Colombia
+  const fechaHoraSalidaStr = `${fechaCompleta}T${horaNormalizada}:00-05:00`;
+  const fechaSalida = new Date(fechaHoraSalidaStr);
   const fechaActual = new Date();
+  
+  console.log('📅 Fecha salida completa:', fechaSalida.toISOString());
+  console.log('⏰ Fecha actual:', fechaActual.toISOString());
   
   let estado: "proximo" | "completado" | "cancelado" = "proximo";
   if (fechaSalida < fechaActual) {
@@ -335,9 +351,25 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
 
 // Transformar reserva a FlightHistoryItem
 const transformReservaToHistoryItem = (reserva: any): FlightHistoryItem => {
-  const fechaSalida = new Date(reserva.fechasalida);
+  // Combinar fecha y hora para obtener el momento exacto de salida
+  const fechaCompleta = reserva.fechasalida.split('T')[0]; // Obtener solo la fecha YYYY-MM-DD
+  const horaSalida = reserva.horasalida || '00:00:00';
+  
+  // Normalizar la hora para que sea HH:MM
+  let horaNormalizada = horaSalida;
+  if (horaSalida.length === 8 && horaSalida.includes(':')) {
+    // Si viene como HH:MM:SS, tomar solo HH:MM
+    horaNormalizada = horaSalida.substring(0, 5);
+  }
+  
+  // Crear fechas completas con hora en zona horaria de Colombia
+  const fechaHoraSalidaStr = `${fechaCompleta}T${horaNormalizada}:00-05:00`;
+  const fechaSalida = new Date(fechaHoraSalidaStr);
   const fechaActual = new Date();
   const fechaExpiracion = new Date(reserva.fechaexpiracion);
+  
+  console.log('📅 Reserva - Fecha salida completa:', fechaSalida.toISOString());
+  console.log('⏰ Reserva - Fecha actual:', fechaActual.toISOString());
   
   let estado: "proximo" | "completado" | "cancelado" = "proximo";
   

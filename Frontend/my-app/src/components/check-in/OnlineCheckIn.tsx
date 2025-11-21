@@ -67,9 +67,65 @@ export default function OnlineCheckIn() {
 
   // Función para transformar FlightHistoryItem a Flight para compatibilidad con la UI
   const transformHistoryToFlight = (historyItem: FlightHistoryItem): Flight => {
-    const fechaSalida = new Date(historyItem.fechaCompleta);
+    console.log('🔄 Transformando historyItem:', historyItem);
+    
+    // Función para parsear y combinar fecha y hora correctamente
+    const parseFlightDateTime = (fechaCompleta: string, horaSalida: string): Date => {
+      try {
+        // Limpiar y normalizar la hora
+        let hora = horaSalida || '00:00';
+        
+        // Si la hora no tiene formato HH:MM, agregarle :00
+        if (hora.length === 2) {
+          hora = `${hora}:00`;
+        } else if (hora.length === 5 && !hora.includes(':')) {
+          // Si viene en formato HHMM, convertir a HH:MM
+          hora = `${hora.substring(0, 2)}:${hora.substring(2)}`;
+        } else if (hora.length === 8 && /^\d{2}:\d{2}:\d{2}$/.test(hora)) {
+          // Si viene en formato HH:MM:SS, tomar solo HH:MM
+          hora = hora.substring(0, 5);
+        }
+        
+        // Asegurar formato HH:MM (acepta tanto HH:MM como HH:MM:SS)
+        if (!/^\d{2}:\d{2}(:\d{2})?$/.test(hora)) {
+          console.warn('⚠️ Formato de hora inválido:', hora, 'usando 00:00');
+          hora = '00:00';
+        } else if (hora.length === 8) {
+          // Si aún tiene segundos, quitarlos
+          hora = hora.substring(0, 5);
+        }
+        
+        // Crear fecha ISO válida en zona horaria local de Colombia (UTC-5)
+        const fechaISO = `${fechaCompleta}T${hora}:00-05:00`;
+        console.log('📅 Fecha ISO creada (COT):', fechaISO);
+        
+        const fecha = new Date(fechaISO);
+        
+        // Verificar si la fecha es válida
+        if (isNaN(fecha.getTime())) {
+          console.error('❌ Fecha inválida generada:', fechaISO);
+          return new Date(); // Retornar fecha actual como fallback
+        }
+        
+        return fecha;
+      } catch (error) {
+        console.error('💥 Error parseando fecha:', error);
+        return new Date(); // Retornar fecha actual como fallback
+      }
+    };
+    
+    // Obtener fecha y hora actuales
     const fechaActual = new Date();
-    const horasHastaVuelo = (fechaSalida.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+    const fechaSalida = parseFlightDateTime(historyItem.fechaCompleta, historyItem.horaSalida);
+    
+    console.log('⏰ Fecha actual:', fechaActual.toISOString());
+    console.log('✈️ Fecha salida:', fechaSalida.toISOString());
+    
+    // Calcular diferencia en milisegundos y convertir a horas
+    const millisHastaVuelo = fechaSalida.getTime() - fechaActual.getTime();
+    const horasHastaVuelo = millisHastaVuelo / (1000 * 60 * 60);
+    
+    console.log('🕒 Horas hasta vuelo:', horasHastaVuelo);
     
     // Determinar estado del check-in basado en el tiempo hasta el vuelo
     let checkInStatus: Flight['checkInStatus'] = 'pending';
@@ -81,15 +137,18 @@ export default function OnlineCheckIn() {
     } else if (historyItem.estado === 'completado') {
       checkInStatus = 'completed';
       checkInWindow = 'Vuelo ya realizado';
-    } else if (horasHastaVuelo <= 24 && horasHastaVuelo > 1) {
-      checkInStatus = 'available';
-      checkInWindow = `Check-in disponible (${Math.ceil(horasHastaVuelo)}h hasta el vuelo)`;
+    } else if (horasHastaVuelo <= 0) {
+      checkInStatus = 'closed';
+      checkInWindow = 'Vuelo perdido';
     } else if (horasHastaVuelo <= 1) {
       checkInStatus = 'closed';
-      checkInWindow = 'Check-in cerrado';
+      checkInWindow = 'Check-in cerrado (menos de 1 hora)';
+    } else if (horasHastaVuelo <= 24) {
+      checkInStatus = 'available';
+      checkInWindow = `Check-in disponible (${Math.floor(horasHastaVuelo)} horas hasta el vuelo)`;
     } else {
       checkInStatus = 'pending';
-      checkInWindow = `Check-in disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
+      checkInWindow = `Check-in disponible en ${Math.floor(horasHastaVuelo)} horas`;
     }
 
     return {
@@ -170,65 +229,136 @@ export default function OnlineCheckIn() {
     loadUserFlights();
   }, [user]);
 
+  // Helper function to calculate check-in status dynamically
+  const calculateCheckInStatus = (dateStr: string, timeStr: string) => {
+    try {
+      console.log('📅 Calculando estado para:', dateStr, timeStr);
+      
+      // Parse date from "DD de Month de YYYY" format to ISO date
+      const months = {
+        'enero': '01', 'febrero': '02', 'marzo': '03', 'abril': '04',
+        'mayo': '05', 'junio': '06', 'julio': '07', 'agosto': '08',
+        'septiembre': '09', 'octubre': '10', 'noviembre': '11', 'diciembre': '12'
+      };
+      
+      const dateParts = dateStr.split(' ');
+      if (dateParts.length < 5) {
+        console.error('❌ Formato de fecha inválido:', dateStr);
+        return {
+          checkInStatus: 'pending' as const,
+          checkInWindow: 'Error en fecha',
+          timeUntilCheckIn: "No disponible"
+        };
+      }
+      
+      const day = dateParts[0];
+      const monthName = dateParts[2].toLowerCase();
+      const year = dateParts[4];
+      const month = months[monthName as keyof typeof months] || '01';
+      
+      // Asegurar formato de día y mes con ceros a la izquierda
+      const formattedDay = day.padStart(2, '0');
+      const formattedMonth = month.padStart(2, '0');
+      
+      // Validar y normalizar la hora
+      let normalizedTime = timeStr || '00:00';
+      
+      // Si viene con segundos, quitarlos
+      if (normalizedTime.length === 8 && /^\d{2}:\d{2}:\d{2}$/.test(normalizedTime)) {
+        normalizedTime = normalizedTime.substring(0, 5);
+      }
+      
+      if (!/^\d{2}:\d{2}$/.test(normalizedTime)) {
+        console.warn('⚠️ Formato de hora inválido:', timeStr, 'usando 00:00');
+        normalizedTime = '00:00';
+      }
+      
+      const isoDate = `${year}-${formattedMonth}-${formattedDay}`;
+      const fechaSalidaStr = `${isoDate}T${normalizedTime}:00-05:00`;
+      
+      console.log('🔧 Fecha ISO generada (COT):', fechaSalidaStr);
+      
+      const fechaSalida = new Date(fechaSalidaStr);
+      const fechaActual = new Date();
+      
+      // Verificar si la fecha es válida
+      if (isNaN(fechaSalida.getTime())) {
+        console.error('❌ Fecha inválida:', fechaSalidaStr);
+        return {
+          checkInStatus: 'pending' as const,
+          checkInWindow: 'Error en fecha del vuelo',
+          timeUntilCheckIn: "No disponible"
+        };
+      }
+      
+      const millisHastaVuelo = fechaSalida.getTime() - fechaActual.getTime();
+      const horasHastaVuelo = millisHastaVuelo / (1000 * 60 * 60);
+      
+      console.log('⏰ Horas hasta vuelo (mock):', horasHastaVuelo);
+      
+      if (horasHastaVuelo <= 0) {
+        return {
+          checkInStatus: 'closed' as const,
+          checkInWindow: 'Vuelo perdido',
+          timeUntilCheckIn: "No disponible"
+        };
+      } else if (horasHastaVuelo <= 1) {
+        return {
+          checkInStatus: 'closed' as const,
+          checkInWindow: 'Check-in cerrado (menos de 1 hora)',
+          timeUntilCheckIn: "No disponible"
+        };
+      } else if (horasHastaVuelo <= 24) {
+        return {
+          checkInStatus: 'available' as const,
+          checkInWindow: `Check-in disponible (${Math.floor(horasHastaVuelo)} horas hasta el vuelo)`,
+          timeUntilCheckIn: "Disponible"
+        };
+      } else {
+        return {
+          checkInStatus: 'pending' as const,
+          checkInWindow: `Check-in disponible en ${Math.floor(horasHastaVuelo)} horas`,
+          timeUntilCheckIn: "No disponible"
+        };
+      }
+    } catch (error) {
+      console.error('💥 Error calculando estado de check-in:', error);
+      return {
+        checkInStatus: 'pending' as const,
+        checkInWindow: 'Error en cálculo',
+        timeUntilCheckIn: "No disponible"
+      };
+    }
+  };
+
   // Mock data para demo si no hay usuario
   useEffect(() => {
     if (!user) {
+      const createMockFlight = (id: string, flightNumber: string, route: string, origin: string, destination: string, date: string, departureTime: string, duration: string, aircraft: string, flightClass: string, terminal: string, gate?: string) => {
+        const checkInData = calculateCheckInStatus(date, departureTime);
+        return {
+          id,
+          flightNumber,
+          route,
+          origin,
+          destination,
+          date,
+          departureTime,
+          duration,
+          aircraft,
+          class: flightClass,
+          terminal,
+          gate,
+          status: checkInData.checkInStatus === 'available' ? 'available' as const : 'not_available' as const,
+          ...checkInData
+        };
+      };
+
       const mockFlights: Flight[] = [
-          {
-            id: "1",
-            flightNumber: "VV-4521",
-            route: "Pereira → Frankfurt",
-            origin: "Pereira",
-            destination: "Frankfurt",
-            date: "20 de Noviembre de 2025",
-            departureTime: "13:10",
-            duration: "11h 45m",
-            aircraft: "Boeing 787",
-            class: "Económica",
-            terminal: "T2",
-            gate: "A12",
-            status: "available",
-            checkInStatus: "available",
-            checkInWindow: "23h hasta el vuelo",
-            timeUntilCheckIn: "Disponible"
-          },
-          {
-            id: "2",
-            flightNumber: "VV-4522",
-            route: "Frankfurt → Pereira",
-            origin: "Frankfurt",
-            destination: "Pereira",
-            date: "25 de Noviembre de 2025",
-            departureTime: "06:50",
-            duration: "12h 30m",
-            aircraft: "Boeing 787",
-            class: "Económica",
-            terminal: "T1",
-            gate: "B08",
-            status: "not_available",
-            checkInStatus: "closed",
-            checkInWindow: "Faltan más de 24h para el check-in",
-            timeUntilCheckIn: "No Disponible"
-          },
-          {
-            id: "3",
-            flightNumber: "VV-7834",
-            route: "Pereira → Madrid",
-            origin: "Pereira",
-            destination: "Madrid",
-            date: "18 de Noviembre de 2025",
-            departureTime: "18:30",
-            duration: "10h 20m",
-            aircraft: "Airbus A350",
-            class: "Primera",
-            terminal: "T1",
-            gate: "C15",
-            status: "available",
-            checkInStatus: "available",
-            checkInWindow: "18h hasta el vuelo",
-            timeUntilCheckIn: "Disponible"
-          }
-        ];
+        createMockFlight("1", "VV-4521", "Pereira → Frankfurt", "Pereira", "Frankfurt", "20 de noviembre de 2025", "13:10", "11h 45m", "Boeing 787", "Económica", "T2", "A12"),
+        createMockFlight("2", "VV-4522", "Frankfurt → Pereira", "Frankfurt", "Pereira", "25 de noviembre de 2025", "06:50", "12h 30m", "Boeing 787", "Económica", "T1", "B08"),
+        createMockFlight("3", "VV-7834", "Pereira → Madrid", "Pereira", "Madrid", "18 de noviembre de 2025", "18:30", "10h 20m", "Airbus A350", "Primera", "T1", "C15")
+      ];
         
         setFlights(mockFlights);
         setLoading(false);
@@ -237,7 +367,9 @@ export default function OnlineCheckIn() {
 
   const handleCheckIn = (flight: Flight) => {
     if (flight.checkInStatus === "available") {
-      router.push(`/check-in/process?flightId=${flight.id}`);
+      // Guardar datos del vuelo en sessionStorage para el proceso de check-in
+      sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
+      router.push(`/check-in/online/process?flightId=${flight.id}`);
     }
   };
 
