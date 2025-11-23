@@ -436,24 +436,213 @@ export default function ManageFlightsPage() {
     setNewPrice(formatPrice(selectedFlight?.costo || 0));
   };
 
+  // Función para verificar si un vuelo tiene reservas o compras
+  const checkFlightReservations = async (flightId: string): Promise<{ hasReservations: boolean, hasCompras: boolean, count: number, error?: string }> => {
+    console.log('🔍 Verificando restricciones para el vuelo:', flightId);
+    
+    try {
+      const token = localStorage.getItem('vuelavuela_token');
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      
+      console.log('🌐 API URL:', apiUrl);
+      console.log('🔑 Token disponible:', !!token);
+      
+      let hasReservations = false;
+      let hasCompras = false;
+      let totalCount = 0;
+      let errors = [];
+      
+      // Intentar múltiples rutas para reservas
+      const reservasUrls = [
+        `${apiUrl}/reservas/vuelo/${flightId}`,
+        `${apiUrl}/reservas?idvuelo=${flightId}`,
+        `${apiUrl}/reserva/vuelo/${flightId}`
+      ];
+      
+      for (const url of reservasUrls) {
+        try {
+          console.log('🔍 Intentando verificar reservas en:', url);
+          const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          console.log('📡 Respuesta reservas:', response.status, response.statusText);
+          
+          if (response.ok) {
+            const data = await response.json();
+            console.log('📊 Datos de reservas recibidos:', data);
+            
+            if (Array.isArray(data) && data.length > 0) {
+              hasReservations = true;
+              totalCount += data.length;
+              console.log('✅ Encontradas', data.length, 'reservas');
+              break;
+            } else if (data && typeof data === 'object' && (data.reservas || data.data)) {
+              const reservasList = data.reservas || data.data;
+              if (Array.isArray(reservasList) && reservasList.length > 0) {
+                hasReservations = true;
+                totalCount += reservasList.length;
+                console.log('✅ Encontradas', reservasList.length, 'reservas en objeto anidado');
+                break;
+              }
+            }
+          } else if (response.status === 404) {
+            console.log('📭 No se encontraron reservas (404) - esto es normal');
+            // 404 es normal, significa que no hay reservas
+            continue;
+          } else {
+            console.warn('⚠️ Error en verificación de reservas:', response.status, await response.text());
+            errors.push(`Reservas: ${response.status}`);
+          }
+        } catch (error) {
+          console.warn('⚠️ Error en URL de reservas:', url, error);
+          errors.push(`Reservas URL error: ${error}`);
+        }
+      }
+      
+      // Intentar múltiples rutas para compras
+      const comprasUrls = [
+        `${apiUrl}/compras/vuelo/${flightId}`,
+        `${apiUrl}/compras?idvuelo=${flightId}`,
+        `${apiUrl}/compra/vuelo/${flightId}`
+      ];
+      
+      for (const url of comprasUrls) {
+        try {
+          console.log('🔍 Intentando verificar compras en:', url);
+          const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          console.log('📡 Respuesta compras:', response.status, response.statusText);
+          
+          if (response.ok) {
+            const data = await response.json();
+            console.log('📊 Datos de compras recibidos:', data);
+            
+            if (Array.isArray(data) && data.length > 0) {
+              hasCompras = true;
+              totalCount += data.length;
+              console.log('✅ Encontradas', data.length, 'compras');
+              break;
+            } else if (data && typeof data === 'object' && (data.compras || data.data)) {
+              const comprasList = data.compras || data.data;
+              if (Array.isArray(comprasList) && comprasList.length > 0) {
+                hasCompras = true;
+                totalCount += comprasList.length;
+                console.log('✅ Encontradas', comprasList.length, 'compras en objeto anidado');
+                break;
+              }
+            }
+          } else if (response.status === 404) {
+            console.log('📭 No se encontraron compras (404) - esto es normal');
+            // 404 es normal, significa que no hay compras
+            continue;
+          } else {
+            console.warn('⚠️ Error en verificación de compras:', response.status, await response.text());
+            errors.push(`Compras: ${response.status}`);
+          }
+        } catch (error) {
+          console.warn('⚠️ Error en URL de compras:', url, error);
+          errors.push(`Compras URL error: ${error}`);
+        }
+      }
+      
+      const result = { hasReservations, hasCompras, count: totalCount };
+      console.log('📋 Resultado final de verificación:', result);
+      
+      return result;
+      
+    } catch (error) {
+      console.error('❌ Error general verificando reservas/compras del vuelo:', error);
+      
+      // Si hay errores de red o API, mostrar una advertencia pero permitir continuar
+      // solo si el usuario confirma explícitamente
+      return { 
+        hasReservations: false, 
+        hasCompras: false, 
+        count: 0, 
+        error: `Error de verificación: ${error instanceof Error ? error.message : 'Error desconocido'}. No se pudo verificar si existen reservas o compras asociadas.`
+      };
+    }
+  };
+
   const handleDeleteFlight = async () => {
     if (!selectedFlight) return;
 
     try {
       setLoading(true);
+      console.log('🗑️ Iniciando proceso de eliminación para vuelo:', selectedFlight.codigovuelo);
       
-      // Usar fetch directamente para eliminar el vuelo
+      // Verificar si el vuelo tiene reservas o compras
+      const reservationCheck = await checkFlightReservations(selectedFlight.id);
+      
+      // Si hubo error en la verificación, mostrar advertencia
+      if (reservationCheck.error) {
+        setLoading(false);
+        setDeleteDialogOpen(false);
+        setShowError(true);
+        setErrorMessage(`⚠️ ${reservationCheck.error} Se recomienda verificar manualmente en la base de datos antes de eliminar el vuelo.`);
+        return;
+      }
+      
+      // Si tiene reservas o compras, bloquear eliminación
+      if (reservationCheck.hasReservations || reservationCheck.hasCompras) {
+        setLoading(false);
+        setDeleteDialogOpen(false);
+        setShowError(true);
+        
+        let errorMsg = `🚫 No se puede eliminar el vuelo ${selectedFlight.codigovuelo} porque tiene `;
+        const details = [];
+        
+        if (reservationCheck.hasReservations) details.push('reservas');
+        if (reservationCheck.hasCompras) details.push('compras');
+        
+        errorMsg += details.join(' y ') + ' asociadas';
+        
+        if (reservationCheck.count > 0) {
+          errorMsg += ` (${reservationCheck.count} registro${reservationCheck.count > 1 ? 's' : ''})`;
+        }
+        
+        errorMsg += '. Cancele primero todas las reservas y compras antes de eliminar el vuelo.';
+        
+        setErrorMessage(errorMsg);
+        return;
+      }
+      
+      console.log('✅ Verificación completada - no hay restricciones, procediendo con eliminación');
+      
+      // Si no hay reservas ni compras, proceder con la eliminación
       const token = localStorage.getItem('vuelavuela_token');
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/vuelos/${selectedFlight.id}`, {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      
+      console.log('🔗 Enviando solicitud DELETE a:', `${apiUrl}/vuelos/${selectedFlight.id}`);
+      
+      const response = await fetch(`${apiUrl}/vuelos/${selectedFlight.id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
         }
       });
 
+      console.log('📡 Respuesta DELETE:', response.status, response.statusText);
+
       if (!response.ok) {
-        throw new Error('Error al eliminar el vuelo');
+        const errorText = await response.text();
+        console.error('❌ Error en eliminación:', response.status, errorText);
+        throw new Error(`Error al eliminar el vuelo (${response.status}): ${errorText}`);
       }
+      
+      console.log('✅ Vuelo eliminado exitosamente del servidor');
       
       // Remover el vuelo de la lista
       setFlights(prev => prev.filter(flight => flight.id !== selectedFlight.id));
@@ -461,11 +650,27 @@ export default function ManageFlightsPage() {
       setDeleteDialogOpen(false);
       
       setShowSuccess(true);
-      setErrorMessage("Vuelo eliminado exitosamente");
-    } catch (error) {
-      console.error("Error al eliminar vuelo:", error);
+      setErrorMessage("✅ Vuelo eliminado exitosamente");
+    } catch (error: any) {
+      console.error("❌ Error al eliminar vuelo:", error);
+      setDeleteDialogOpen(false);
       setShowError(true);
-      setErrorMessage("Error al eliminar el vuelo");
+      
+      // Mensaje de error más específico
+      let errorMsg = "❌ Error al eliminar el vuelo";
+      if (error instanceof Error) {
+        if (error.message.includes('NetworkError') || error.message.includes('fetch')) {
+          errorMsg += ": Error de conexión con el servidor";
+        } else if (error.message.includes('401') || error.message.includes('403')) {
+          errorMsg += ": Sin permisos para eliminar el vuelo";
+        } else if (error.message.includes('404')) {
+          errorMsg += ": El vuelo no existe o ya fue eliminado";
+        } else {
+          errorMsg += `: ${error.message}`;
+        }
+      }
+      
+      setErrorMessage(errorMsg);
     } finally {
       setLoading(false);
     }

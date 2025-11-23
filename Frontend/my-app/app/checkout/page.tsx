@@ -217,9 +217,10 @@ function CheckoutContent() {
         });
         setPassengerCounts(initialPassengerCounts);
 
-        // Inicializar viajeros vacíos
-        const totalPassengers = flightsWithPassengers.reduce((sum, f) => sum + f.passengers, 0);
-        const initialTravelers = Array(totalPassengers).fill(null).map(() => ({
+        // Calcular el máximo de pasajeros por vuelo (no la suma total)
+        // Esto permite que el mismo viajero use múltiples vuelos
+        const maxPassengersPerFlight = Math.max(...flightsWithPassengers.map(f => f.passengers));
+        const initialTravelers = Array(maxPassengersPerFlight).fill(null).map(() => ({
           documento: '',
           nombres: '',
           apellidos: '',
@@ -233,7 +234,7 @@ function CheckoutContent() {
         setTravelers(initialTravelers);
         
         // Inicializar clases de viajeros (todos empiezan en económica)
-        const initialClasses = Array(totalPassengers).fill('economica' as FlightClass);
+        const initialClasses = Array(maxPassengersPerFlight).fill('economica' as FlightClass);
         setTravelerClasses(initialClasses);
       } catch (error) {
         console.error('Error cargando vuelos:', error);
@@ -609,11 +610,11 @@ function CheckoutContent() {
     );
     setFlights(updatedFlights);
     
-    // Recalcular el total de pasajeros y ajustar la lista de viajeros
-    const totalPassengers = updatedFlights.reduce((sum, f) => sum + f.passengers, 0);
+    // Recalcular el máximo de pasajeros por vuelo (no la suma total)
+    const maxPassengersPerFlight = Math.max(...updatedFlights.map(f => f.passengers));
     
     // Crear nueva lista de viajeros manteniendo los datos existentes
-    const newTravelers = Array(totalPassengers).fill(null).map((_, index) => {
+    const newTravelers = Array(maxPassengersPerFlight).fill(null).map((_, index) => {
       if (index < travelers.length) {
         return travelers[index]; // Mantener datos existentes
       } else {
@@ -635,7 +636,7 @@ function CheckoutContent() {
     setTravelers(newTravelers);
     
     // Ajustar también las clases de viajeros
-    const newTravelerClasses = Array(totalPassengers).fill(null).map((_, index) => {
+    const newTravelerClasses = Array(maxPassengersPerFlight).fill(null).map((_, index) => {
       if (index < travelerClasses.length) {
         return travelerClasses[index]; // Mantener clases existentes
       } else {
@@ -835,15 +836,13 @@ function CheckoutContent() {
     setProcessing(true);
 
     try {
-      // Aquí procesaríamos cada vuelo del carrito
-      let globalTravelerIndex = 0; // Índice global de viajeros
-      
+      // Procesar cada vuelo del carrito con los mismos viajeros
       for (const [flightIndex, flight] of flights.entries()) {
         const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
         
-        // Obtener viajeros para este vuelo con sus clases individuales
-        const flightTravelers = travelers.slice(globalTravelerIndex, globalTravelerIndex + passengers);
-        const flightTravelerClasses = travelerClasses.slice(globalTravelerIndex, globalTravelerIndex + passengers);
+        // Usar los mismos viajeros para todos los vuelos (tomar solo la cantidad necesaria)
+        const flightTravelers = travelers.slice(0, passengers);
+        const flightTravelerClasses = travelerClasses.slice(0, passengers);
         
         // Calcular total para este vuelo considerando las clases individuales
         const total = calcularCostoVuelo(flight, flightIndex);
@@ -856,7 +855,7 @@ function CheckoutContent() {
           const result = await BookingService.createCompra(
             user.idcliente,
             flight.idVuelo,
-            flightTravelers, // Viajeros para este vuelo
+            flightTravelers, // Los mismos viajeros para cada vuelo
             flightTravelerClasses[0] || flightClass, // Usar primera clase del grupo o clase por defecto
             total,
             selectedCard
@@ -878,8 +877,6 @@ function CheckoutContent() {
             throw new Error(result.message || "Error procesando reserva");
           }
         }
-        
-        globalTravelerIndex += passengers; // Avanzar el índice global
       }
 
       // Limpiar el carrito después de la compra/reserva exitosa
@@ -922,20 +919,13 @@ function CheckoutContent() {
   const calcularTotal = () => {
     let total = 0;
     
-    flights.forEach((flight, flightIndex) => {
+    flights.forEach((flight) => {
       const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
       
-      // Calcular costo por pasajero según la clase
-      let travelerIndex = 0;
-      // Sumar índice de pasajeros de vuelos anteriores
-      for (let i = 0; i < flightIndex; i++) {
-        travelerIndex += passengerCounts[flights[i].idVuelo] || flights[i].passengers;
-      }
-      
       // Calcular costo para cada pasajero de este vuelo
+      // Los mismos viajeros se aplican a todos los vuelos
       for (let i = 0; i < passengers; i++) {
-        const currentTravelerIndex = travelerIndex + i;
-        const travelerClass = getTravelerClass(currentTravelerIndex);
+        const travelerClass = getTravelerClass(i);
         let passengerCost = flight.costo;
         
         // Agregar 70% si es primera clase
@@ -955,16 +945,10 @@ function CheckoutContent() {
     const passengers = passengerCounts[flight.idVuelo] || flight.passengers;
     let total = 0;
     
-    // Calcular índice base de viajeros
-    let travelerIndex = 0;
-    for (let i = 0; i < flightIndex; i++) {
-      travelerIndex += passengerCounts[flights[i].idVuelo] || flights[i].passengers;
-    }
-    
     // Calcular costo para cada pasajero de este vuelo
+    // Los mismos viajeros se aplican a todos los vuelos
     for (let i = 0; i < passengers; i++) {
-      const currentTravelerIndex = travelerIndex + i;
-      const travelerClass = getTravelerClass(currentTravelerIndex);
+      const travelerClass = getTravelerClass(i);
       let passengerCost = flight.costo;
       
       if (travelerClass === 'primera') {
@@ -1352,7 +1336,7 @@ function CheckoutContent() {
                                         <StyledTextField
                                           {...validProps}
                                           error={!!validationErrors[`traveler_${index}_fechaNacimiento`]}
-                                          helperText={validationErrors[`traveler_${index}_fechaNacimiento`] || "Debe ser mayor de edad"}
+                                          helperText={validationErrors[`traveler_${index}_fechaNacimiento`] || ""}
                                           InputProps={{
                                             ...validProps.InputProps,
                                             endAdornment: (

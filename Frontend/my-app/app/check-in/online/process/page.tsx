@@ -117,7 +117,6 @@ interface BaggageData {
   quantity: number;
   cost: number;
 }
-}
 
 const steps = ["Verificación", "Asiento", "Equipaje", "Confirmación"];
 
@@ -483,7 +482,7 @@ function CheckInProcessContent() {
                     // Guardar estado actual y navegar a selección de asientos
                     sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
                     sessionStorage.setItem('checkInStep', '1');
-                    router.push(`/seat-selection?flightId=${flightData?.id}&returnTo=checkin`);
+                    router.push(`/seleccion-asiento?flightId=${flightData?.id}&returnTo=checkin`);
                   }}
                   sx={{ mt: 2, borderRadius: "8px", textTransform: "none" }}
                 >
@@ -512,7 +511,7 @@ function CheckInProcessContent() {
                     // Guardar estado actual y navegar a selección de asientos
                     sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
                     sessionStorage.setItem('checkInStep', '1');
-                    router.push(`/seat-selection?flightId=${flightData?.id}&returnTo=checkin`);
+                    router.push(`/seleccion-asiento?flightId=${flightData?.id}&returnTo=checkin`);
                   }}
                   sx={{ 
                     backgroundColor: "#1e40af",
@@ -603,7 +602,7 @@ function CheckInProcessContent() {
                   // Guardar estado actual y navegar a selección de equipaje
                   sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
                   sessionStorage.setItem('checkInStep', '2');
-                  router.push(`/baggage?flightId=${flightData?.id}&returnTo=checkin`);
+                  router.push(`/equipaje?flightId=${flightData?.id}&returnTo=checkin`);
                 }}
                 sx={{ 
                   borderRadius: "8px", 

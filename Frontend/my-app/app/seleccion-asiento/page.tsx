@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Seat, SeatStatus, SeatType } from '../../src/components/Seat';
+import { useAuth } from '../../src/contexts/AuthContext';
 
 interface SeatData {
   nombre: string;
@@ -52,7 +53,7 @@ const FLIGHT_CONFIG = {
   internacional: {
     totalRows: 42,
     premiumRows: 8,
-    width: 'w-[440px]', // Ancho fijo un poco mayor
+    width: 'w-[600px]', // Ancho fijo un poco mayor
     label: 'Avión Internacional (Boeing 787)'
   }
 };
@@ -66,6 +67,7 @@ const mapBackendToFrontend = (backendStatus: string): SeatStatus => {
     case 'reservado': return 'reserved';
     case 'ocupado': return 'occupied';
     case 'selected': return 'selected';
+    case 'blocked': return 'blocked';
     default: return 'available';
   }
 };
@@ -76,12 +78,15 @@ const mapFrontendToBackend = (frontendStatus: SeatStatus): string => {
     case 'reserved': return 'reservado';
     case 'occupied': return 'ocupado';
     case 'selected': return 'selected';
+    case 'blocked': return 'disponible'; // Los bloqueados son técnicamente disponibles en el backend
     default: return 'disponible';
   }
 };
 
-export default function SeleccionAsientoPage() {
+function SeleccionAsientoContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, token } = useAuth();
   const [flights, setFlights] = useState<Flight[]>([]);
   const [selectedFlight, setSelectedFlight] = useState<Flight | null>(null);
   const [seats, setSeats] = useState<SeatData[]>([]);
@@ -89,6 +94,106 @@ export default function SeleccionAsientoPage() {
   const [loading, setLoading] = useState(true);
   const [loadingSeats, setLoadingSeats] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  // Obtener parámetros de URL del check-in
+  const flightIdParam = searchParams.get('flightId');
+  const returnTo = searchParams.get('returnTo');
+  
+  // Estado para la clase del usuario (se actualiza después del montaje)
+  const [userClass, setUserClass] = useState<string>(() => {
+    // Inicialización segura que no accede a sessionStorage durante SSR
+    if (typeof window === 'undefined') {
+      return 'Económica'; // Valor por defecto durante SSR
+    }
+    return 'Económica'; // Valor inicial, se actualizará en useEffect
+  });
+  
+  // Función para obtener la clase del usuario (completamente segura para SSR/CSR)
+  const getUserClass = () => {
+    // Verificar que estemos en el cliente y el componente esté montado
+    if (typeof window === 'undefined' || !mounted) {
+      // Si estamos en el servidor o no está montado, usar valores por defecto basados en rol
+      if (user?.rol === 'admin' || user?.rol === 'root') {
+        return 'Premium';
+      }
+      return 'Económica';
+    }
+    
+    // Lógica del cliente (solo después del montaje)
+    try {
+      const checkInFlightData = sessionStorage.getItem('checkInFlightData');
+      if (checkInFlightData && returnTo === 'checkin') {
+        const flightData = JSON.parse(checkInFlightData);
+        return flightData.class || flightData.clase || 'Económica';
+      }
+    } catch (e) {
+      console.error('Error parsing check-in flight data:', e);
+    }
+    
+    // Fallback: por defecto económica, pero los admin/root pueden acceder a premium
+    if (user?.rol === 'admin' || user?.rol === 'root') {
+      return 'Premium'; // Admin y root pueden acceder a cualquier clase
+    }
+    return 'Económica'; // Por defecto económica para clientes
+  };
+  
+  // Marcar el componente como montado y actualizar la clase del usuario
+  useEffect(() => {
+    setMounted(true);
+    setUserClass(getUserClass());
+  }, [user, returnTo]);
+  
+  // Manejar el retorno de las páginas de selección (solo en el cliente)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    
+    const handleReturnFromSelection = () => {
+      // Verificar si volvemos de selección de asiento
+      const selectedSeat = sessionStorage.getItem('selectedSeat');
+      if (selectedSeat) {
+        // Actualizar el estado con el asiento seleccionado
+        setSelectedSeat(selectedSeat);
+        sessionStorage.removeItem('selectedSeat');
+      }
+
+      // Verificar si volvemos de selección de equipaje
+      const selectedBaggage = sessionStorage.getItem('selectedBaggage');
+      if (selectedBaggage) {
+        try {
+          const baggage = JSON.parse(selectedBaggage);
+          // Aquí podrías manejar el equipaje si fuera necesario
+          console.log('Equipaje seleccionado:', baggage);
+          sessionStorage.removeItem('selectedBaggage');
+        } catch (e) {
+          console.error('Error parsing selected baggage:', e);
+        }
+      }
+    };
+
+    handleReturnFromSelection();
+  }, []);
+  
+  // Función para verificar si un asiento está disponible según la clase del usuario
+  const canSelectSeat = (seatType: SeatType, seatStatus: string) => {
+    // Si el asiento no está disponible, no se puede seleccionar
+    if (seatStatus !== 'disponible') {
+      return false;
+    }
+    
+    // Si es admin o root, puede seleccionar cualquier asiento
+    if (user?.rol === 'admin' || user?.rol === 'root') {
+      return true;
+    }
+    
+    // Si la clase del usuario es Premium, puede seleccionar ambos tipos
+    if (userClass === 'Premium') {
+      return true;
+    }
+    
+    // Si la clase del usuario es Económica, solo puede seleccionar asientos económicos
+    return seatType === 'economy';
+  };
 
   // Cargar vuelos disponibles al montar el componente
   useEffect(() => {
@@ -121,8 +226,17 @@ export default function SeleccionAsientoPage() {
       
       setFlights(availableFlights);
       
-      // Si hay vuelos, seleccionar el primero por defecto
-      if (availableFlights.length > 0) {
+      // Si viene del check-in con un flightId específico, seleccionar ese vuelo
+      if (flightIdParam && availableFlights.length > 0) {
+        const targetFlight = availableFlights.find((f: Flight) => f.idvuelo.toString() === flightIdParam);
+        if (targetFlight) {
+          setSelectedFlight(targetFlight);
+        } else {
+          // Si no se encuentra el vuelo específico, usar el primero
+          setSelectedFlight(availableFlights[0]);
+        }
+      } else if (availableFlights.length > 0) {
+        // Si no hay flightId específico, seleccionar el primero por defecto
         setSelectedFlight(availableFlights[0]);
       }
     } catch (error) {
@@ -198,21 +312,36 @@ export default function SeleccionAsientoPage() {
 
   const handleSeatSelect = (row: number, column: string) => {
     const seatId = `${column}${row}`;
+    const seat = getSeatByPosition(row, column);
+    
+    if (!seat) return;
+    
+    // Verificar si el usuario puede seleccionar este asiento
+    if (!canSelectSeat(seat.type, seat.estado)) {
+      if (seat.type === 'premium' && userClass === 'Económica') {
+        alert('No tienes acceso a asientos de clase Premium. Para acceder a estos asientos, necesitas tener una reserva de clase Premium.');
+        return;
+      }
+      if (seat.estado !== 'disponible') {
+        alert('Este asiento no está disponible.');
+        return;
+      }
+    }
     
     setSeats(prevSeats =>
-      prevSeats.map(seat => {
-        if (seat.row === row && seat.column === column) {
-          if (seat.estado === 'selected') {
+      prevSeats.map(seatItem => {
+        if (seatItem.row === row && seatItem.column === column) {
+          if (seatItem.estado === 'selected') {
             setSelectedSeat(null);
-            return { ...seat, estado: 'disponible' };
-          } else if (seat.estado === 'disponible') {
+            return { ...seatItem, estado: 'disponible' };
+          } else if (seatItem.estado === 'disponible') {
             setSelectedSeat(seatId);
-            return { ...seat, estado: 'selected' };
+            return { ...seatItem, estado: 'selected' };
           }
-        } else if (seat.estado === 'selected') {
-          return { ...seat, estado: 'disponible' };
+        } else if (seatItem.estado === 'selected') {
+          return { ...seatItem, estado: 'disponible' };
         }
-        return seat;
+        return seatItem;
       })
     );
   };
@@ -228,6 +357,14 @@ export default function SeleccionAsientoPage() {
 
   const getSeatByPosition = (row: number, column: string) => {
     return seats.find(seat => seat.row === row && seat.column === column);
+  };
+
+  // Función auxiliar para determinar el estado visual de un asiento
+  const getSeatDisplayStatus = (seat: SeatData): SeatStatus => {
+    if (seat.estado === 'disponible' && !canSelectSeat(seat.type, seat.estado)) {
+      return 'blocked';
+    }
+    return mapBackendToFrontend(seat.estado);
   };
 
   const getStats = (type: SeatType) => {
@@ -249,11 +386,18 @@ export default function SeleccionAsientoPage() {
   const handleConfirm = async () => {
     if (selectedSeat && selectedFlight) {
       try {
+        // Verificar que tenemos token de autenticación
+        if (!token) {
+          alert('Necesitas estar autenticado para reservar asientos. Por favor, inicia sesión.');
+          return;
+        }
+
         // Enviar la selección al backend
         const response = await fetch(`${API_BASE_URL}/vuelos/${selectedFlight.idvuelo}/asientos`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`, // Agregar token de autenticación
           },
           body: JSON.stringify({
             nombreAsiento: selectedSeat,
@@ -262,16 +406,27 @@ export default function SeleccionAsientoPage() {
         });
 
         if (!response.ok) {
-          throw new Error('Error al reservar el asiento');
+          const errorData = await response.json().catch(() => ({}));
+          const errorMessage = errorData.error || `Error ${response.status}: ${response.statusText}`;
+          throw new Error(errorMessage);
         }
 
         const result = await response.json();
         console.log('Asiento reservado exitosamente:', result);
-        alert(`¡Asiento ${selectedSeat} reservado exitosamente!`);
         
-        // Recargar los asientos para mostrar el estado actualizado
-        fetchSeats(selectedFlight.idvuelo.toString());
-        setSelectedSeat(null);
+        // Si viene del check-in, guardar la selección y regresar
+        if (returnTo === 'checkin') {
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('selectedSeat', selectedSeat);
+          }
+          alert(`¡Asiento ${selectedSeat} seleccionado para el check-in!`);
+          router.back(); // Regresar al proceso de check-in
+        } else {
+          alert(`¡Asiento ${selectedSeat} reservado exitosamente!`);
+          // Recargar los asientos para mostrar el estado actualizado
+          fetchSeats(selectedFlight.idvuelo.toString());
+          setSelectedSeat(null);
+        }
       } catch (error) {
         console.error('Error:', error);
         alert('Error al reservar el asiento. Por favor, intenta de nuevo.');
@@ -279,12 +434,14 @@ export default function SeleccionAsientoPage() {
     }
   };
 
-  if (loading) {
+  if (loading || !mounted) {
     return (
       <div className="min-h-screen bg-gray-200 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[#051438] mx-auto"></div>
-          <p className="mt-4 text-lg text-gray-600">Cargando vuelos...</p>
+          <p className="mt-4 text-lg text-gray-600">
+            {!mounted ? "Inicializando..." : "Cargando vuelos..."}
+          </p>
         </div>
       </div>
     );
@@ -371,28 +528,68 @@ export default function SeleccionAsientoPage() {
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Mapa de asientos */}
           <div className="lg:col-span-2">
-            <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <div className="bg-white rounded-3xl shadow-2xl overflow-visible">
               {/* Airplane silhouette container */}
-              <div className="relative bg-slate-200 px-4 py-20 flex justify-center overflow-hidden min-h-[800px]">
+              <div className="relative bg-slate-200 px-4 py-20 flex justify-center min-h-[1200px]">
                 {/* Airplane shape - Improved Model based on reference */}
                 <div className={`relative transition-all duration-500 ${config.width}`}>
                   
-                  {/* Main Wings - Triangular Open Shape */}
+                  {/* Main Wings - Massive Scale based on reference image */}
                   {/* Left Wing */}
-                  <svg className="absolute top-[30%] -left-[260px] w-[260px] h-[400px] z-0 drop-shadow-md" viewBox="0 0 260 400">
-                    <path d="M 260 80 L 0 320 L 40 340 L 260 240 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
-                    <path d="M 260 80 L 0 320 L 15 328 L 260 110 Z" fill="#1e3a8a" fillOpacity="0.9" />
+                  <svg className="absolute top-[30%] -left-[680px] w-[700px] h-[900px] z-0 drop-shadow-md" viewBox="0 0 700 900">
+                    {/* Wing Surface - Much wider root and longer span */}
+                    <path d="M 700 150 L 0 750 L 100 800 L 700 500 Z" fill="white" stroke="#9ca3af" strokeWidth="1.5" />
+                    {/* Blue Stripe */}
+                    <path d="M 450 400 L 50 720 L 80 735 L 550 350 Z" fill="#003366" fillOpacity="0.9" />
+                    {/* Flap Fairings - Adjusted for new scale */}
+                    <path d="M 550 550 L 560 590 L 580 580 L 570 540 Z" fill="#d1d5db" />
+                    <path d="M 400 630 L 410 670 L 430 660 L 420 620 Z" fill="#d1d5db" />
+                    <path d="M 250 710 L 260 750 L 280 740 L 270 700 Z" fill="#d1d5db" />
+                    {/* Winglet - Larger */}
+                    <path d="M 0 750 L 10 700 L 35 710 L 100 800 Z" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1.5" />
+                    <path d="M 10 700 L 15 680 L 25 685 L 20 705 Z" fill="#1e3a8a" fillOpacity="0.8" />
                   </svg>
 
                   {/* Right Wing */}
-                  <svg className="absolute top-[30%] -right-[260px] w-[260px] h-[400px] z-0 drop-shadow-md transform scale-x-[-1]" viewBox="0 0 260 400">
-                    <path d="M 260 80 L 0 320 L 40 340 L 260 240 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
-                    <path d="M 260 80 L 0 320 L 15 328 L 260 110 Z" fill="#1e3a8a" fillOpacity="0.9" />
+                  <svg className="absolute top-[30%] -right-[680px] w-[700px] h-[900px] z-0 drop-shadow-md transform scale-x-[-1]" viewBox="0 0 700 900">
+                    {/* Wing Surface - Much wider root and longer span */}
+                    <path d="M 700 150 L 0 750 L 100 800 L 700 500 Z" fill="white" stroke="#9ca3af" strokeWidth="1.5" />
+                    {/* Blue Stripe */}
+                    <path d="M 450 400 L 50 720 L 80 735 L 550 350 Z" fill="#003366" fillOpacity="0.9" />
+                    {/* Flap Fairings - Adjusted for new scale */}
+                    <path d="M 550 550 L 560 590 L 580 580 L 570 540 Z" fill="#d1d5db" />
+                    <path d="M 400 630 L 410 670 L 430 660 L 420 620 Z" fill="#d1d5db" />
+                    <path d="M 250 710 L 260 750 L 280 740 L 270 700 Z" fill="#d1d5db" />
+                    {/* Winglet - Larger */}
+                    <path d="M 0 750 L 10 700 L 35 710 L 100 800 Z" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1.5" />
+                    <path d="M 10 700 L 15 680 L 25 685 L 20 705 Z" fill="#1e3a8a" fillOpacity="0.8" />
                   </svg>
 
-                  {/* Engines */}
-                  <div className="absolute top-[42%] -left-[60px] w-12 h-20 bg-gray-200 border border-gray-400 rounded-full z-0 shadow-inner"></div>
-                  <div className="absolute top-[42%] -right-[60px] w-12 h-20 bg-gray-200 border border-gray-400 rounded-full z-0 shadow-inner"></div>
+                  {/* Engines - Realistic Turbofan Design (Quad Layout) */}
+                  {/* Left Inner Engine */}
+                  <div className="absolute top-[42%] -left-[180px] z-20">
+                    <svg width="100" height="250" viewBox="0 -30 70 150" className="drop-shadow-xl">
+                       {/* Pylon extended */}
+                       <path d="M 35 50 L 35 -30" stroke="#cbd5e1" strokeWidth="10" />
+                       {/* Nacelle */}
+                       <path d="M 5 25 C -5 25 -5 90 10 105 L 20 115 L 50 115 L 60 105 C 75 90 75 25 65 25 Z" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1" />
+                       {/* Intake */}
+                       <ellipse cx="35" cy="25" rx="28" ry="10" fill="#1e293b" stroke="#e2e8f0" strokeWidth="2" />
+                       <circle cx="35" cy="25" r="4" fill="#94a3b8" />
+                    </svg>
+                  </div>
+                  
+
+                  {/* Right Inner Engine */}
+                  <div className="absolute top-[42%] -right-[180px] z-20">
+                    <svg width="100" height="250" viewBox="0 -30 70 150" className="drop-shadow-xl transform scale-x-[-1]">
+                       <path d="M 35 50 L 35 -30" stroke="#cbd5e1" strokeWidth="10" />
+                       <path d="M 5 25 C -5 25 -5 90 10 105 L 20 115 L 50 115 L 60 105 C 75 90 75 25 65 25 Z" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1" />
+                       <ellipse cx="35" cy="25" rx="28" ry="10" fill="#1e293b" stroke="#e2e8f0" strokeWidth="2" />
+                       <circle cx="35" cy="25" r="4" fill="#94a3b8" />
+                    </svg>
+                  </div>
+                  
 
                   {/* Nose Section - Sharper Pointed Shape (Ogive) */}
                   <div className="w-full h-80 bg-white border-x-2 border-t-2 border-gray-300 rounded-t-[50%_100%] relative z-10 flex flex-col items-center justify-end pb-12 shadow-xl overflow-hidden">
@@ -418,7 +615,7 @@ export default function SeleccionAsientoPage() {
                   </div>
                   
                   {/* Main Fuselage - Constant width */}
-                  <div className="bg-white border-x-2 border-gray-300 relative z-10 min-h-[600px] max-h-[70vh] overflow-y-auto scrollbar-hide shadow-xl">
+                  <div className="bg-white border-x-2 border-gray-300 relative z-10 min-h-[600px] shadow-xl">
                     {/* Decorative side lines */}
                     <div className="absolute top-0 bottom-0 left-2 w-0.5 bg-gray-100 border-l border-dashed border-gray-300"></div>
                     <div className="absolute top-0 bottom-0 right-2 w-0.5 bg-gray-100 border-r border-dashed border-gray-300"></div>
@@ -460,7 +657,7 @@ export default function SeleccionAsientoPage() {
                                     key={`${row}-${column}`}
                                     row={row}
                                     column={column}
-                                    status={mapBackendToFrontend(seat.estado)}
+                                    status={getSeatDisplayStatus(seat)}
                                     type={seat.type}
                                     onSelect={() => handleSeatSelect(row, column)}
                                   />
@@ -476,7 +673,7 @@ export default function SeleccionAsientoPage() {
                                     key={`${row}-${column}`}
                                     row={row}
                                     column={column}
-                                    status={mapBackendToFrontend(seat.estado)}
+                                    status={getSeatDisplayStatus(seat)}
                                     type={seat.type}
                                     onSelect={() => handleSeatSelect(row, column)}
                                   />
@@ -502,7 +699,7 @@ export default function SeleccionAsientoPage() {
                                   key={`${row}-${column}`}
                                   row={row}
                                   column={column}
-                                  status={mapBackendToFrontend(seat.estado)}
+                                  status={getSeatDisplayStatus(seat)}
                                   type={seat.type}
                                   onSelect={() => handleSeatSelect(row, column)}
                                 />
@@ -518,7 +715,7 @@ export default function SeleccionAsientoPage() {
                                   key={`${row}-${column}`}
                                   row={row}
                                   column={column}
-                                  status={mapBackendToFrontend(seat.estado)}
+                                  status={getSeatDisplayStatus(seat)}
                                   type={seat.type}
                                   onSelect={() => handleSeatSelect(row, column)}
                                 />
@@ -531,12 +728,12 @@ export default function SeleccionAsientoPage() {
                     )}
                   </div>
                   
-                  {/* Tail Section - Rocket-like Tapered Design */}
+                  {/* Tail Section - Smoother Aerodynamic Design */}
                   <div className="relative w-full h-[450px] z-10 flex justify-center -mt-1">
                     {/* Tail Cone Shape (SVG for precise tapering) */}
                     <svg className="absolute top-0 w-full h-full z-10 drop-shadow-xl" viewBox="0 0 400 450" preserveAspectRatio="none">
-                      {/* Main Cone Body - Tapers from full width to narrow tip */}
-                      <path d="M 0 0 L 140 450 L 260 450 L 400 0 Z" fill="white" stroke="#d1d5db" strokeWidth="2" />
+                      {/* Main Cone Body - Smooth curve tapering */}
+                      <path d="M 0 0 C 20 150 130 380 180 450 L 220 450 C 270 380 380 150 400 0 Z" fill="white" stroke="#d1d5db" strokeWidth="2" />
                     </svg>
 
                     {/* Vertical Stabilizer (Spine) - Extending into void */}
@@ -544,13 +741,13 @@ export default function SeleccionAsientoPage() {
                     
                     {/* Horizontal Stabilizers (Longer and Swept) */}
                     {/* Left Stabilizer */}
-                    <svg className="absolute bottom-32 -left-[220px] w-[320px] h-[200px] z-0" viewBox="0 0 320 200">
+                    <svg className="absolute bottom-32 -left-[180px] w-[320px] h-[200px] z-0" viewBox="0 0 320 200">
                        <path d="M 320 60 L 0 180 L 40 200 L 320 120 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
                        <path d="M 320 60 L 0 180 L 20 185 L 320 90 Z" fill="#1e3a8a" fillOpacity="0.9" />
                     </svg>
 
                     {/* Right Stabilizer */}
-                    <svg className="absolute bottom-32 -right-[220px] w-[320px] h-[200px] z-0 transform scale-x-[-1]" viewBox="0 0 320 200">
+                    <svg className="absolute bottom-32 -right-[180px] w-[320px] h-[200px] z-0 transform scale-x-[-1]" viewBox="0 0 320 200">
                        <path d="M 320 60 L 0 180 L 40 200 L 320 120 Z" fill="white" stroke="#9ca3af" strokeWidth="2" />
                        <path d="M 320 60 L 0 180 L 20 185 L 320 90 Z" fill="#1e3a8a" fillOpacity="0.9" />
                     </svg>
@@ -587,7 +784,7 @@ export default function SeleccionAsientoPage() {
               </div>
 
               {/* Economy Legend */}
-              <div>
+              <div className="mb-6">
                 <h4 className="font-semibold text-blue-900 mb-3">Clase Económica</h4>
                 <div className="space-y-3">
                   <div key="economy-available" className="flex items-center gap-3">
@@ -603,6 +800,32 @@ export default function SeleccionAsientoPage() {
                     <span className="text-sm">Ocupado ({economyStats.occupied})</span>
                   </div>
                 </div>
+              </div>
+
+              {/* Estados Generales */}
+              <div className="mb-4">
+                <h4 className="font-semibold text-gray-900 mb-3">Estados</h4>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-gray-300 rounded-lg opacity-50 relative flex items-center justify-center">
+                      <svg className="w-4 h-4 text-red-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M13.477 14.89A6 6 0 015.11 6.524l8.367 8.368zm1.414-1.414L6.524 5.11a6 6 0 018.367 8.367zM18 10a8 8 0 11-16 0 8 8 0 0116 0z" clipRule="evenodd" />
+                      </svg>
+                    </div>
+                    <span className="text-sm">Bloqueado por clase</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Información del usuario */}
+              <div className="bg-gray-50 rounded-lg p-3">
+                <div className="text-sm text-gray-600 mb-1">Tu clase actual:</div>
+                <div className="text-lg font-semibold text-gray-900">{userClass}</div>
+                {userClass === 'Económica' && (
+                  <div className="text-xs text-gray-500 mt-1">
+                    Los asientos Premium requieren una reserva de clase Premium
+                  </div>
+                )}
               </div>
             </div>
 
@@ -621,7 +844,7 @@ export default function SeleccionAsientoPage() {
                     onClick={handleConfirm}
                     className="w-full bg-[#051438] text-white py-3 rounded-xl font-semibold text-lg hover:bg-[#0a2654] transition-colors transform hover:scale-105 active:scale-95"
                   >
-                    Confirmar Selección
+                    {returnTo === 'checkin' ? 'Seleccionar para Check-In' : 'Confirmar Selección'}
                   </button>
                 </div>
               ) : (
@@ -647,5 +870,20 @@ export default function SeleccionAsientoPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function SeleccionAsientoPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-200 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[#051438] mx-auto"></div>
+          <p className="mt-4 text-lg text-gray-600">Cargando selección de asientos...</p>
+        </div>
+      </div>
+    }>
+      <SeleccionAsientoContent />
+    </Suspense>
   );
 }

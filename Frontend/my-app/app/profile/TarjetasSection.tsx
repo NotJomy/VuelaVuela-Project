@@ -569,6 +569,19 @@ export default function TarjetasSection({ userId, onSuccess, onError }: Tarjetas
           <Icon name="Add" sx={{ fontSize: 20 }} />
           Agregar Tarjeta
         </button>
+        <button
+          onClick={() => router.push('/agregar-saldo')}
+          className={cn(
+            "w-full px-4 py-3 bg-green-600",
+            "hover:bg-green-700",
+            "text-white font-medium rounded-xl",
+            "transition-colors duration-200",
+            "flex items-center justify-center gap-2"
+          )}
+        >
+          <Icon name="AttachMoney" sx={{ fontSize: 20 }} />
+          Agregar Saldo
+        </button>
       </div>
 
       {/* Dialog de confirmación para eliminar */}
