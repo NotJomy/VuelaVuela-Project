@@ -19,6 +19,7 @@ const formatearFecha = (fecha) => {
 // Función para generar noticias automáticas basadas en compras del cliente
 const generarNoticiasAutomaticas = async (idcliente) => {
   const noticias = [];
+  console.log(`🔔 Generando noticias automáticas para cliente: ${idcliente}`);
 
   try {
     // 1. Obtener compras activas del cliente (próximos vuelos)
@@ -40,16 +41,24 @@ const generarNoticiasAutomaticas = async (idcliente) => {
       ORDER BY v.fechasalida ASC
     `, [idcliente]);
 
-    // 2. Generar noticias para cada compra
+    console.log(`✈️ Encontradas ${comprasResult.rows.length} compras activas para cliente ${idcliente}`);
+
+    // 2. Generar noticias para cada compra según los requerimientos específicos
     for (const compra of comprasResult.rows) {
-      const horasHastaVuelo = calcularHorasHastaVuelo(compra.fechasalida, compra.horasalida);
+      const ahora = new Date();
+      const fechaHoraVuelo = new Date(`${compra.fechasalida}T${compra.horasalida}`);
+      const horasHastaVuelo = (fechaHoraVuelo.getTime() - ahora.getTime()) / (1000 * 60 * 60);
+      const diasDesdeCompra = (ahora.getTime() - new Date(compra.fechacompra).getTime()) / (1000 * 60 * 60 * 24);
       
-      // Check-in disponible (entre 24 horas y 1 hora antes del vuelo)
+      console.log(`📊 Vuelo ${compra.codigovuelo}: ${horasHastaVuelo.toFixed(1)} horas hasta salida, ${diasDesdeCompra.toFixed(1)} días desde compra`);
+
+      // REQUERIMIENTO 1: Check-in disponible (vuelos que ya están listos para check-in - 24 horas antes)
       if (horasHastaVuelo <= 24 && horasHastaVuelo > 1) {
+        console.log(`✅ Generando notificación de check-in para vuelo ${compra.codigovuelo}`);
         noticias.push({
           tipo: "Check-in",
           titulo: "Check-in Disponible",
-          descripcion: `Ya puedes hacer check-in para tu vuelo a ${compra.destino}`,
+          descripcion: `Ya puedes hacer check-in para tu vuelo a ${compra.destino}. Hazlo ahora y evita las colas en el aeropuerto.`,
           ubicacion: `${compra.origen} → ${compra.destino}`,
           codigoVuelo: compra.codigovuelo || `VV-${compra.idvuelo}`,
           fecha: formatearFecha(new Date()),
@@ -59,35 +68,18 @@ const generarNoticiasAutomaticas = async (idcliente) => {
           icon: "🎫",
           fechaSalida: compra.fechasalida,
           horaSalida: compra.horasalida,
-          prioridad: 1
+          prioridad: 1,
+          horasRestantes: Math.ceil(horasHastaVuelo)
         });
       }
-      
-      // Recordatorio de vuelo próximo (menos de 6 horas)
-      if (horasHastaVuelo <= 6 && horasHastaVuelo > 0) {
-        noticias.push({
-          tipo: "Recordatorio",
-          titulo: "Vuelo Próximo",
-          descripcion: `Tu vuelo sale en aproximadamente ${Math.ceil(horasHastaVuelo)} horas`,
-          ubicacion: `${compra.origen} → ${compra.destino}`,
-          codigoVuelo: compra.codigovuelo || `VV-${compra.idvuelo}`,
-          fecha: formatearFecha(new Date()),
-          color: "#dc2626",
-          bgColor: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
-          imageStyle: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
-          icon: "⚠️",
-          fechaSalida: compra.fechasalida,
-          horaSalida: compra.horasalida,
-          prioridad: 0
-        });
-      }
-      
-      // Confirmación de vuelo
-      if (horasHastaVuelo > 24 && horasHastaVuelo <= 168) { // Entre 1 día y 1 semana
+
+      // REQUERIMIENTO 2: Vuelos confirmados recientemente (comprados en los últimos 3 días)
+      if (diasDesdeCompra <= 3) {
+        console.log(`✅ Generando notificación de confirmación reciente para vuelo ${compra.codigovuelo}`);
         noticias.push({
           tipo: "Confirmación",
-          titulo: "Vuelo Confirmado",
-          descripcion: `Tu vuelo a ${compra.destino} está confirmado para el ${formatearFecha(compra.fechasalida)}`,
+          titulo: "Vuelo Confirmado Recientemente",
+          descripcion: `Tu vuelo a ${compra.destino} fue confirmado exitosamente. Todos los detalles han sido enviados a tu correo electrónico.`,
           ubicacion: `${compra.origen} → ${compra.destino}`,
           codigoVuelo: compra.codigovuelo || `VV-${compra.idvuelo}`,
           fecha: formatearFecha(compra.fechacompra),
@@ -97,55 +89,148 @@ const generarNoticiasAutomaticas = async (idcliente) => {
           icon: "✅",
           fechaSalida: compra.fechasalida,
           horaSalida: compra.horasalida,
-          prioridad: 3
+          prioridad: 2,
+          diasDesdeCompra: Math.floor(diasDesdeCompra)
+        });
+      }
+
+      // REQUERIMIENTO 3: Recordatorios de vuelos que salen en 1 día (mañana)
+      if (horasHastaVuelo <= 24 && horasHastaVuelo > 12) {
+        console.log(`✅ Generando recordatorio de vuelo para mañana ${compra.codigovuelo}`);
+        noticias.push({
+          tipo: "Recordatorio",
+          titulo: "Vuelo Mañana",
+          descripcion: `No olvides tu vuelo mañana a las ${compra.horasalida}. Te recomendamos llegar al aeropuerto 2 horas antes del vuelo.`,
+          ubicacion: `${compra.origen} → ${compra.destino}`,
+          codigoVuelo: compra.codigovuelo || `VV-${compra.idvuelo}`,
+          fecha: formatearFecha(new Date()),
+          color: "#dc2626",
+          bgColor: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
+          imageStyle: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
+          icon: "⚠️",
+          fechaSalida: compra.fechasalida,
+          horaSalida: compra.horasalida,
+          prioridad: 0,
+          horasRestantes: Math.ceil(horasHastaVuelo)
+        });
+      }
+
+      // Recordatorio urgente (vuelo sale en menos de 6 horas)
+      if (horasHastaVuelo <= 6 && horasHastaVuelo > 0) {
+        console.log(`🚨 Generando recordatorio urgente para vuelo ${compra.codigovuelo}`);
+        noticias.push({
+          tipo: "Urgente",
+          titulo: "¡Vuelo Muy Próximo!",
+          descripcion: `Tu vuelo sale en ${Math.ceil(horasHastaVuelo)} horas. Dirígete al aeropuerto ahora para evitar retrasos.`,
+          ubicacion: `${compra.origen} → ${compra.destino}`,
+          codigoVuelo: compra.codigovuelo || `VV-${compra.idvuelo}`,
+          fecha: formatearFecha(new Date()),
+          color: "#dc2626",
+          bgColor: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
+          imageStyle: "linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)",
+          icon: "🚨",
+          fechaSalida: compra.fechasalida,
+          horaSalida: compra.horasalida,
+          prioridad: 0,
+          horasRestantes: Math.ceil(horasHastaVuelo)
         });
       }
     }
 
-    // 3. Obtener ofertas generales (vuelos con descuento)
-    const ofertasResult = await pool.query(`
-      SELECT *
-      FROM vuelo 
-      WHERE fechasalida >= CURRENT_DATE 
-      AND precio_original > 0 
-      AND costo < precio_original * 0.8
-      ORDER BY fechasalida ASC
-      LIMIT 3
-    `);
+    // 3. Obtener reservas pendientes próximas a vencer (24 horas)
+    const reservasResult = await pool.query(`
+      SELECT 
+        r.*,
+        v.origen,
+        v.destino,
+        v.fechasalida,
+        v.horasalida,
+        v.codigovuelo
+      FROM reserva r
+      INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
+      WHERE r.idcliente = $1 
+      AND r.estado = 'activa'
+      AND r.fecha_vencimiento >= CURRENT_TIMESTAMP
+      AND r.fecha_vencimiento <= CURRENT_TIMESTAMP + INTERVAL '24 hours'
+      ORDER BY r.fecha_vencimiento ASC
+    `, [idcliente]);
 
-    // 4. Generar noticias de ofertas
-    for (const oferta of ofertasResult.rows) {
-      const descuento = Math.round(((oferta.precio_original - oferta.costo) / oferta.precio_original) * 100);
+    console.log(`📋 Encontradas ${reservasResult.rows.length} reservas próximas a vencer para cliente ${idcliente}`);
+
+    // 4. Generar noticias para reservas próximas a vencer
+    for (const reserva of reservasResult.rows) {
+      const horasHastaVencimiento = (new Date(reserva.fecha_vencimiento).getTime() - new Date().getTime()) / (1000 * 60 * 60);
       
       noticias.push({
-        tipo: "Oferta",
-        titulo: `${oferta.destino} en Oferta`,
-        descripcion: `Vuela a ${oferta.destino} con ${descuento}% de descuento`,
-        ubicacion: `${oferta.origen} → ${oferta.destino}`,
-        codigoVuelo: `$${oferta.costo.toLocaleString('es-CO')}`,
+        tipo: "Reserva",
+        titulo: "Reserva Próxima a Vencer",
+        descripcion: `Tu reserva vence en ${Math.ceil(horasHastaVencimiento)} horas. Completa el pago para confirmar tu vuelo.`,
+        ubicacion: `${reserva.origen} → ${reserva.destino}`,
+        codigoVuelo: reserva.codigovuelo || `VV-${reserva.idvuelo}`,
         fecha: formatearFecha(new Date()),
-        color: "#7c3aed",
-        bgColor: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)",
-        imageStyle: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)",
-        icon: "💰",
-        discount: `${descuento}% OFF`,
-        priceButton: "Ver Oferta",
-        fechaSalida: oferta.fechasalida,
-        horaSalida: oferta.horasalida,
-        prioridad: 4
+        color: "#f97316",
+        bgColor: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
+        imageStyle: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
+        icon: "⏰",
+        fechaSalida: reserva.fechasalida,
+        horaSalida: reserva.horasalida,
+        prioridad: 0.5,
+        horasHastaVencimiento: Math.ceil(horasHastaVencimiento)
       });
     }
 
-    // 5. Ordenar por prioridad y fecha
-    return noticias.sort((a, b) => {
+    // 5. Obtener ofertas generales (vuelos con descuento) - solo si no hay muchas noticias personales
+    if (noticias.length < 3) {
+      console.log(`💰 Buscando ofertas generales para completar noticias`);
+      const ofertasResult = await pool.query(`
+        SELECT *
+        FROM vuelo 
+        WHERE fechasalida >= CURRENT_DATE 
+        AND precio_original > 0 
+        AND costo < precio_original * 0.8
+        ORDER BY fechasalida ASC
+        LIMIT 3
+      `);
+
+      console.log(`💰 Encontradas ${ofertasResult.rows.length} ofertas disponibles`);
+
+      // 6. Generar noticias de ofertas
+      for (const oferta of ofertasResult.rows) {
+        const descuento = Math.round(((oferta.precio_original - oferta.costo) / oferta.precio_original) * 100);
+        
+        noticias.push({
+          tipo: "Oferta",
+          titulo: `${oferta.destino} en Oferta`,
+          descripcion: `Vuela a ${oferta.destino} con ${descuento}% de descuento. Oferta válida por tiempo limitado.`,
+          ubicacion: `${oferta.origen} → ${oferta.destino}`,
+          codigoVuelo: `$${oferta.costo.toLocaleString('es-CO')}`,
+          fecha: formatearFecha(new Date()),
+          color: "#7c3aed",
+          bgColor: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)",
+          imageStyle: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)",
+          icon: "💰",
+          discount: `${descuento}% OFF`,
+          priceButton: "Ver Oferta",
+          fechaSalida: oferta.fechasalida,
+          horaSalida: oferta.horasalida,
+          prioridad: 4
+        });
+      }
+    }
+
+    // 7. Ordenar por prioridad (menor número = mayor prioridad) y fecha
+    const noticiasOrdenadas = noticias.sort((a, b) => {
       if (a.prioridad !== b.prioridad) {
         return a.prioridad - b.prioridad;
       }
       return new Date(b.fechaSalida) - new Date(a.fechaSalida);
     });
 
+    console.log(`📰 Generadas ${noticiasOrdenadas.length} noticias totales para cliente ${idcliente}`);
+    return noticiasOrdenadas;
+
   } catch (error) {
-    console.error('Error generando noticias automáticas:', error);
+    console.error('❌ Error generando noticias automáticas:', error);
     return [];
   }
 };

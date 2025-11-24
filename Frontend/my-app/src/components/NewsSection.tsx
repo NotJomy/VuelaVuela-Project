@@ -31,6 +31,9 @@ interface NewsItem {
   icon: string;
   discount?: string;
   priceButton?: string;
+  priority?: number;
+  flightDate?: string;
+  flightTime?: string;
 }
 
 // Noticias de demostración para usuarios no suscritos
@@ -101,6 +104,65 @@ export const NewsSection = () => {
   const [isLoadingNews, setIsLoadingNews] = useState(false);
   const [newsError, setNewsError] = useState<string | null>(null);
 
+  // Tipos de noticias con sus colores - expandido para nuevos tipos
+  const newsTypeColors = {
+    'Check-in': { color: '#f59e0b', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', icon: '🎫' },
+    'Recordatorio': { color: '#dc2626', bg: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', icon: '⚠️' },
+    'Confirmación': { color: '#16a34a', bg: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', icon: '✅' },
+    'Oferta': { color: '#7c3aed', bg: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)', icon: '💰' },
+    'Información': { color: '#0ea5e9', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)', icon: 'ℹ️' },
+    'Urgente': { color: '#dc2626', bg: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', icon: '🚨' },
+    'Reserva': { color: '#f97316', bg: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)', icon: '📝' },
+    // Backwards compatibility
+    'Oferta Especial': { color: '#7c3aed', bg: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)', icon: '💰' },
+    'Promoción': { color: '#0ea5e9', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)', icon: '🎉' },
+    'Destino Popular': { color: '#16a34a', bg: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', icon: '🌸' },
+    'Nuevo Destino': { color: '#0ea5e9', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)', icon: '🎭' }
+  };
+
+  // Función para seleccionar 4 noticias aleatorias
+  const selectRandomNews = (allNews: any[], maxItems = 4): NewsItem[] => {
+    if (allNews.length <= maxItems) {
+      return allNews.map(mapNewsItem);
+    }
+    
+    // Crear una copia del array para no modificar el original
+    const shuffled = [...allNews];
+    
+    // Algoritmo Fisher-Yates para mezclar el array
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    
+    return shuffled.slice(0, maxItems).map(mapNewsItem);
+  };
+
+  // Función para mapear noticias del backend al formato del componente
+  const mapNewsItem = (backendNews: any): NewsItem => {
+    const typeInfo = newsTypeColors[backendNews.type as keyof typeof newsTypeColors] || 
+                    newsTypeColors['Información'];
+    
+    return {
+      id: backendNews.id,
+      type: backendNews.type,
+      date: backendNews.date,
+      title: backendNews.title,
+      description: backendNews.description,
+      location: backendNews.location,
+      flightCode: backendNews.flightCode,
+      color: typeInfo.color,
+      bgColor: typeInfo.bg,
+      imageStyle: typeInfo.bg,
+      icon: backendNews.icon || typeInfo.icon,
+      discount: backendNews.discount,
+      priceButton: backendNews.priceButton,
+      priority: backendNews.priority || 2,
+      flightDate: backendNews.flightDate,
+      flightTime: backendNews.flightTime
+    };
+  };
+
   // Función para obtener noticias del backend
   const fetchMainPageNews = async () => {
     if (!isAuthenticated || !user?.idcliente) {
@@ -146,7 +208,17 @@ export const NewsSection = () => {
 
       if (data.success && data.subscribed) {
         console.log('🔔 NewsSection: Usuario suscrito, cargando noticias reales:', data.data?.length || 0);
-        setNewsData(data.data?.length > 0 ? data.data : demoNews);
+        
+        if (data.data && data.data.length > 0) {
+          // Seleccionar 4 noticias aleatorias de las noticias reales del usuario
+          const randomNews = selectRandomNews(data.data, 4);
+          console.log(`🔔 NewsSection: Seleccionadas ${randomNews.length} noticias aleatorias para el carrusel`);
+          setNewsData(randomNews);
+        } else {
+          // Si no hay noticias reales, mostrar demo limitado
+          console.log('🔔 NewsSection: No hay noticias reales, mostrando demo');
+          setNewsData(demoNews);
+        }
         setIsUnlocked(true);
         localStorage.setItem('newsUnlocked', 'true');
       } else {
@@ -657,8 +729,94 @@ export const NewsSection = () => {
                             </Typography>
                           </Box>
 
+                          {/* Información adicional para noticias reales */}
+                          {news.flightDate && news.flightTime && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
+                              <Typography variant="body2" sx={{ color: '#9ca3af', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                📅 {new Date(news.flightDate).toLocaleDateString('es-CO', {
+                                  weekday: 'short',
+                                  month: 'short', 
+                                  day: 'numeric'
+                                })} a las {news.flightTime}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {/* Información específica por tipo de notificación */}
+                          {news.type === 'Check-in' && (news as any).horasRestantes && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
+                              <Typography variant="caption" sx={{ 
+                                color: '#f59e0b', 
+                                fontWeight: 'bold',
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: 0.5,
+                                backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                                px: 1,
+                                py: 0.5,
+                                borderRadius: 1
+                              }}>
+                                ⏰ Faltan {(news as any).horasRestantes}h para el vuelo
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {news.type === 'Confirmación' && (news as any).diasDesdeCompra !== undefined && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
+                              <Typography variant="caption" sx={{ 
+                                color: '#16a34a', 
+                                fontWeight: 'bold',
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: 0.5,
+                                backgroundColor: 'rgba(22, 163, 74, 0.1)',
+                                px: 1,
+                                py: 0.5,
+                                borderRadius: 1
+                              }}>
+                                🕒 Comprado {(news as any).diasDesdeCompra === 0 ? 'hoy' : `hace ${(news as any).diasDesdeCompra} días`}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {(news.type === 'Recordatorio' || news.type === 'Urgente') && (news as any).horasRestantes && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
+                              <Typography variant="caption" sx={{ 
+                                color: '#dc2626', 
+                                fontWeight: 'bold',
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: 0.5,
+                                backgroundColor: 'rgba(220, 38, 38, 0.1)',
+                                px: 1,
+                                py: 0.5,
+                                borderRadius: 1
+                              }}>
+                                🚨 ¡Faltan {(news as any).horasRestantes}h!
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {news.type === 'Reserva' && (news as any).horasHastaVencimiento && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
+                              <Typography variant="caption" sx={{ 
+                                color: '#f97316', 
+                                fontWeight: 'bold',
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: 0.5,
+                                backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                                px: 1,
+                                py: 0.5,
+                                borderRadius: 1
+                              }}>
+                                ⏰ Vence en {(news as any).horasHastaVencimiento}h
+                              </Typography>
+                            </Box>
+                          )}
+
                           {/* Precio destacado para ofertas */}
-                          {news.type === "Oferta" && (
+                          {(news.type === "Oferta" || news.type === "Oferta Especial") && (
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <Typography variant="h4" sx={{ color: '#0ea5e9', fontWeight: 'bold' }}>
                                 {news.flightCode}
@@ -679,6 +837,104 @@ export const NewsSection = () => {
                                 }}
                               >
                                 {news.priceButton || "Ver Detalles"}
+                              </Button>
+                            </Box>
+                          )}
+
+                          {/* Botones de acción para otros tipos de noticias */}
+                          {news.type === 'Check-in' && (
+                            <Box sx={{ mt: 2 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                onClick={() => console.log('Redirigir a check-in')}
+                                sx={{
+                                  backgroundColor: '#f59e0b',
+                                  color: 'white',
+                                  fontWeight: 'bold',
+                                  textTransform: 'none',
+                                  fontSize: '12px',
+                                  py: 0.5,
+                                  px: 2,
+                                  '&:hover': {
+                                    backgroundColor: '#d97706',
+                                  }
+                                }}
+                              >
+                                Hacer Check-in
+                              </Button>
+                            </Box>
+                          )}
+
+                          {news.type === 'Confirmación' && (
+                            <Box sx={{ mt: 2 }}>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={() => console.log('Ver detalles del vuelo')}
+                                sx={{
+                                  borderColor: '#16a34a',
+                                  color: '#16a34a',
+                                  fontWeight: 'bold',
+                                  textTransform: 'none',
+                                  fontSize: '12px',
+                                  py: 0.5,
+                                  px: 2,
+                                  '&:hover': {
+                                    backgroundColor: 'rgba(22, 163, 74, 0.04)',
+                                    borderColor: '#15803d'
+                                  }
+                                }}
+                              >
+                                Ver Detalles
+                              </Button>
+                            </Box>
+                          )}
+
+                          {(news.type === 'Recordatorio' || news.type === 'Urgente') && (
+                            <Box sx={{ mt: 2 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                onClick={() => console.log('Ver información de vuelo')}
+                                sx={{
+                                  backgroundColor: '#dc2626',
+                                  color: 'white',
+                                  fontWeight: 'bold',
+                                  textTransform: 'none',
+                                  fontSize: '12px',
+                                  py: 0.5,
+                                  px: 2,
+                                  '&:hover': {
+                                    backgroundColor: '#b91c1c',
+                                  }
+                                }}
+                              >
+                                Ver Info
+                              </Button>
+                            </Box>
+                          )}
+
+                          {news.type === 'Reserva' && (
+                            <Box sx={{ mt: 2 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                onClick={() => console.log('Completar pago de reserva')}
+                                sx={{
+                                  backgroundColor: '#f97316',
+                                  color: 'white',
+                                  fontWeight: 'bold',
+                                  textTransform: 'none',
+                                  fontSize: '12px',
+                                  py: 0.5,
+                                  px: 2,
+                                  '&:hover': {
+                                    backgroundColor: '#ea580c',
+                                  }
+                                }}
+                              >
+                                Completar Pago
                               </Button>
                             </Box>
                           )}

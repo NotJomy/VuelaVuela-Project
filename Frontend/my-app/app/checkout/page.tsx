@@ -894,7 +894,7 @@ function CheckoutContent() {
       // Redirigir según el tipo de transacción
       setTimeout(() => {
         if (transactionType === 'compra') {
-          router.push('/historial-compras');
+          router.push('/historial-vuelos');
         } else {
           router.push('/cart'); // Reserva -> volver al carrito
         }

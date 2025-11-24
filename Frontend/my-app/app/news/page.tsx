@@ -25,13 +25,18 @@ import {
 import { ArrowBack, Sort, FilterList } from '@mui/icons-material';
 import { Header } from '../../src/components';
 
-// Tipos de noticias con sus colores
+// Tipos de noticias con sus colores - expandido para nuevos tipos
 const newsTypeColors = {
   'Check-in': { color: '#f59e0b', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' },
   'Recordatorio': { color: '#dc2626', bg: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)' },
   'Confirmación': { color: '#16a34a', bg: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)' },
   'Oferta': { color: '#7c3aed', bg: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)' },
-  'Información': { color: '#0ea5e9', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)' }
+  'Información': { color: '#0ea5e9', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)' },
+  'Urgente': { color: '#dc2626', bg: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)' },
+  'Reserva': { color: '#f97316', bg: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)' },
+  // Backwards compatibility
+  'Oferta Especial': { color: '#7c3aed', bg: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)' },
+  'Promoción': { color: '#0ea5e9', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)' }
 };
 
 interface NewsItem {
@@ -191,12 +196,14 @@ export default function NewsPage() {
       console.log('📰 NewsPage: Usuario no autenticado, mostrando noticias de demostración');
       setNews(demoNewsExpanded);
       setIsSubscribed(true);
+      setIsLoading(false);
       return;
     }
 
     try {
       setIsLoading(true);
       setError(null);
+      console.log(`📰 NewsPage: Cargando noticias reales para cliente ${user.idcliente}...`);
       
       // Intentar usar endpoint público primero
       const response = await fetch(
@@ -210,30 +217,47 @@ export default function NewsPage() {
       );
 
       const data = await response.json();
+      console.log('📰 NewsPage: Respuesta del servidor:', data);
       
       if (!response.ok) {
-        // Si hay error del backend, mostrar noticias de demostración
-        console.log('📰 NewsPage: Error del backend, mostrando noticias de demostración');
-        setNews(demoNewsExpanded);
-        setIsSubscribed(true);
-        return;
+        throw new Error(`Error del servidor: ${response.status}`);
       }
 
       if (data.success && data.subscribed) {
-        // Expandir las noticias reales con más datos si están disponibles
+        // Usuario está suscrito, mostrar noticias reales
         const realNews = data.data || [];
-        const combinedNews = realNews.length > 0 ? realNews : demoNewsExpanded;
-        setNews(combinedNews);
+        console.log(`📰 NewsPage: Recibidas ${realNews.length} noticias reales del servidor`);
+        
+        if (realNews.length > 0) {
+          setNews(realNews);
+          setIsSubscribed(true);
+          console.log('✅ NewsPage: Mostrando noticias reales basadas en datos del usuario');
+        } else {
+          // No hay noticias reales, mostrar mensaje personalizado
+          console.log('📰 NewsPage: No hay noticias reales disponibles');
+          setNews([]);
+          setIsSubscribed(true);
+        }
+      } else {
+        // Usuario no está suscrito
+        console.log('📰 NewsPage: Usuario no está suscrito a notificaciones');
+        setIsSubscribed(false);
+        setNews([]);
+      }
+    } catch (err: any) {
+      console.error('❌ NewsPage: Error cargando noticias reales:', err);
+      setError('No se pudieron cargar las noticias. Por favor, intenta de nuevo más tarde.');
+      
+      // Fallback: mostrar noticias de demostración solo si hay un error de red
+      const message = err && typeof err === 'object' && 'message' in err ? String((err as any).message) : String(err);
+      if (message.toLowerCase().includes('fetch') || message.toLowerCase().includes('network')) {
+        console.log('📰 NewsPage: Error de conexión, mostrando noticias de demostración como fallback');
+        setNews(demoNewsExpanded);
         setIsSubscribed(true);
       } else {
+        setNews([]);
         setIsSubscribed(false);
       }
-    } catch (error) {
-      console.error('📰 NewsPage: Error cargando noticias:', error);
-      // En caso de error, mostrar noticias de demostración
-      console.log('📰 NewsPage: Fallback a noticias de demostración por error');
-      setNews(demoNewsExpanded);
-      setIsSubscribed(true);
     } finally {
       setIsLoading(false);
     }
@@ -250,13 +274,14 @@ export default function NewsPage() {
 
   const handleSubscribe = async () => {
     if (!isAuthenticated || !user?.idcliente) {
-      console.log('📰 NewsPage: Usuario no autenticado, mostrando noticias de demostración');
-      setIsSubscribed(true);
-      setNews(demoNewsExpanded);
+      console.log('📰 NewsPage: Usuario no autenticado para suscripción');
       return;
     }
 
     try {
+      setIsLoading(true);
+      console.log(`📰 NewsPage: Suscribiendo usuario ${user.idcliente} a notificaciones...`);
+      
       const response = await fetch(
         `http://localhost:4000/api/notifications/subscribe-public/${user.idcliente}`,
         {
@@ -268,20 +293,22 @@ export default function NewsPage() {
       );
 
       const data = await response.json();
+      console.log('📰 NewsPage: Respuesta de suscripción:', data);
       
       if (response.ok && data.success) {
+        console.log('✅ NewsPage: Usuario suscrito exitosamente');
         setIsSubscribed(true);
+        // Recargar noticias después de suscribirse
         await fetchAllNews();
       } else {
-        // En caso de error, permitir acceso a noticias demo
-        setIsSubscribed(true);
-        setNews(demoNewsExpanded);
+        console.error('❌ NewsPage: Error en la respuesta de suscripción:', data);
+        setError('Error al suscribirse a las notificaciones. Por favor, intenta de nuevo.');
       }
     } catch (error) {
-      console.error('📰 NewsPage: Error suscribiéndose:', error);
-      // Fallback a noticias demo
-      setIsSubscribed(true);
-      setNews(demoNewsExpanded);
+      console.error('❌ NewsPage: Error de conexión durante suscripción:', error);
+      setError('Error de conexión al suscribirse. Verifica tu conexión a internet.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -487,12 +514,67 @@ export default function NewsPage() {
               </Alert>
             ) : currentNews.length === 0 ? (
               <Card sx={{ textAlign: 'center', p: 6 }}>
+                <Box
+                  sx={{
+                    backgroundColor: '#e2e8f0',
+                    borderRadius: '50%',
+                    width: 80,
+                    height: 80,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    mx: 'auto',
+                    mb: 3
+                  }}
+                >
+                  <Typography sx={{ fontSize: '36px' }}>
+                    {filterType !== 'all' ? '🔍' : '📰'}
+                  </Typography>
+                </Box>
+
                 <Typography variant="h6" sx={{ color: '#6b7280', mb: 2 }}>
-                  No hay noticias disponibles
+                  {filterType !== 'all' ? 'No hay noticias del tipo seleccionado' : 'No hay noticias disponibles'}
                 </Typography>
-                <Typography variant="body2" sx={{ color: '#9ca3af' }}>
-                  {filterType !== 'all' ? 'Intenta cambiar el filtro' : 'Las noticias aparecerán cuando tengas vuelos programados'}
+                
+                <Typography variant="body2" sx={{ color: '#9ca3af', mb: 4 }}>
+                  {filterType !== 'all' 
+                    ? 'Intenta cambiar el filtro para ver otras noticias'
+                    : 'Las noticias aparecerán cuando tengas vuelos programados, ofertas disponibles, o check-ins pendientes'
+                  }
                 </Typography>
+
+                {filterType === 'all' && (
+                  <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <Button
+                      variant="outlined"
+                      onClick={() => router.push('/search')}
+                      sx={{
+                        borderColor: '#0ea5e9',
+                        color: '#0ea5e9',
+                        '&:hover': { 
+                          backgroundColor: 'rgba(14, 165, 233, 0.04)',
+                          borderColor: '#0284c7'
+                        }
+                      }}
+                    >
+                      Buscar Vuelos
+                    </Button>
+                    
+                    <Button
+                      variant="outlined"
+                      onClick={() => router.push('/')}
+                      sx={{
+                        borderColor: '#6b7280',
+                        color: '#6b7280',
+                        '&:hover': { 
+                          backgroundColor: 'rgba(107, 114, 128, 0.04)'
+                        }
+                      }}
+                    >
+                      Ir al Inicio
+                    </Button>
+                  </Box>
+                )}
               </Card>
             ) : (
               <Grid container spacing={3}>
@@ -594,39 +676,189 @@ export default function NewsPage() {
                               })} a las {newsItem.flightTime}
                             </Typography>
                           )}
+
+                          {/* Mostrar información adicional para diferentes tipos de notificaciones */}
+                          {newsItem.type === 'Check-in' && (newsItem as any).horasRestantes && (
+                            <Typography variant="body2" sx={{ 
+                              color: '#f59e0b',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5
+                            }}>
+                              <span>⏰</span> Faltan {(newsItem as any).horasRestantes} horas para el vuelo
+                            </Typography>
+                          )}
+
+                          {newsItem.type === 'Confirmación' && (newsItem as any).diasDesdeCompra !== undefined && (
+                            <Typography variant="body2" sx={{ 
+                              color: '#16a34a',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5
+                            }}>
+                              <span>🕒</span> Comprado hace {(newsItem as any).diasDesdeCompra === 0 ? 'hoy' : `${(newsItem as any).diasDesdeCompra} días`}
+                            </Typography>
+                          )}
+
+                          {(newsItem.type === 'Recordatorio' || newsItem.type === 'Urgente') && (newsItem as any).horasRestantes && (
+                            <Typography variant="body2" sx={{ 
+                              color: '#dc2626',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5
+                            }}>
+                              <span>🚨</span> ¡Faltan {(newsItem as any).horasRestantes} horas!
+                            </Typography>
+                          )}
+
+                          {newsItem.type === 'Reserva' && (newsItem as any).horasHastaVencimiento && (
+                            <Typography variant="body2" sx={{ 
+                              color: '#f97316',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5
+                            }}>
+                              <span>⏰</span> Vence en {(newsItem as any).horasHastaVencimiento} horas
+                            </Typography>
+                          )}
                         </Box>
                         
-                        {/* Descuento y botón para ofertas */}
-                        {newsItem.type === 'Oferta' && newsItem.discount && (
-                          <Box sx={{ 
-                            mt: 3, 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'space-between' 
-                          }}>
-                            <Chip
-                              label={newsItem.discount}
-                              sx={{
-                                backgroundColor: '#fef3c7',
-                                color: '#92400e',
-                                fontWeight: 'bold'
-                              }}
-                            />
-                            <Button
-                              variant="contained"
-                              size="small"
-                              sx={{
-                                backgroundColor: newsItem.color,
-                                '&:hover': {
+                        {/* Botones de acción para diferentes tipos de notificaciones */}
+                        <Box sx={{ mt: 3 }}>
+                          {newsItem.type === 'Check-in' && (
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                sx={{
                                   backgroundColor: newsItem.color,
-                                  filter: 'brightness(0.9)'
-                                }
-                              }}
-                            >
-                              {newsItem.priceButton || 'Ver Detalles'}
-                            </Button>
-                          </Box>
-                        )}
+                                  '&:hover': {
+                                    backgroundColor: newsItem.color,
+                                    filter: 'brightness(0.9)'
+                                  }
+                                }}
+                                startIcon={<span>🎫</span>}
+                              >
+                                Hacer Check-in
+                              </Button>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                sx={{ borderColor: newsItem.color, color: newsItem.color }}
+                              >
+                                Ver Vuelo
+                              </Button>
+                            </Box>
+                          )}
+
+                          {newsItem.type === 'Confirmación' && (
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                sx={{
+                                  backgroundColor: newsItem.color,
+                                  '&:hover': {
+                                    backgroundColor: newsItem.color,
+                                    filter: 'brightness(0.9)'
+                                  }
+                                }}
+                                startIcon={<span>📋</span>}
+                              >
+                                Ver Detalles
+                              </Button>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                sx={{ borderColor: newsItem.color, color: newsItem.color }}
+                              >
+                                Descargar Ticket
+                              </Button>
+                            </Box>
+                          )}
+
+                          {(newsItem.type === 'Recordatorio' || newsItem.type === 'Urgente') && (
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                sx={{
+                                  backgroundColor: newsItem.color,
+                                  '&:hover': {
+                                    backgroundColor: newsItem.color,
+                                    filter: 'brightness(0.9)'
+                                  }
+                                }}
+                                startIcon={<span>🚗</span>}
+                              >
+                                Cómo Llegar
+                              </Button>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                sx={{ borderColor: newsItem.color, color: newsItem.color }}
+                              >
+                                Ver Vuelo
+                              </Button>
+                            </Box>
+                          )}
+
+                          {newsItem.type === 'Reserva' && (
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                              <Button
+                                variant="contained"
+                                size="small"
+                                sx={{
+                                  backgroundColor: newsItem.color,
+                                  '&:hover': {
+                                    backgroundColor: newsItem.color,
+                                    filter: 'brightness(0.9)'
+                                  }
+                                }}
+                                startIcon={<span>💳</span>}
+                              >
+                                Completar Pago
+                              </Button>
+                            </Box>
+                          )}
+
+                          {(newsItem.type === 'Oferta' || newsItem.type === 'Oferta Especial') && (
+                            <Box sx={{ 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              justifyContent: 'space-between' 
+                            }}>
+                              {newsItem.discount && (
+                                <Chip
+                                  label={newsItem.discount}
+                                  sx={{
+                                    backgroundColor: '#fef3c7',
+                                    color: '#92400e',
+                                    fontWeight: 'bold'
+                                  }}
+                                />
+                              )}
+                              <Button
+                                variant="contained"
+                                size="small"
+                                sx={{
+                                  backgroundColor: newsItem.color,
+                                  '&:hover': {
+                                    backgroundColor: newsItem.color,
+                                    filter: 'brightness(0.9)'
+                                  }
+                                }}
+                                startIcon={<span>💰</span>}
+                              >
+                                {newsItem.priceButton || 'Ver Oferta'}
+                              </Button>
+                            </Box>
+                          )}
+                        </Box>
                       </CardContent>
                     </Card>
                   </Grid>
