@@ -11,10 +11,8 @@ export interface Flight {
   departureTime: string;
   arrivalTime?: string;
   duration: string;
-  aircraft: string;
   class: string;
-  terminal: string;
-  gate?: string;
+  seat?: string;
   status: "available" | "not_available" | "completed";
   checkInStatus: "pending" | "available" | "closed" | "completed";
   checkInWindow?: string;

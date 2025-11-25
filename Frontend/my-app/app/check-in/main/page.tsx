@@ -66,15 +66,15 @@ export default function CheckInMainPage() {
       {/* Header */}
       <Header showCartButton={false} />
       
-      <Container maxWidth="xl" className="py-6 px-4">
+      <Container maxWidth="xl" className="py-6 px-4 pt-24">
         {/* Back Button */}
         <Fade in timeout={600}>
           <button
             onClick={handleBackClick}
-            className="flex items-center gap-2 mb-6 py-2.5 px-4 rounded-xl bg-white shadow-sm border border-gray-200 transition-all duration-300 hover:shadow-md hover:-translate-x-1 group"
+            className="flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-6 py-2 px-3 rounded-lg hover:bg-blue-50 transition-all duration-300 font-medium hover:scale-105 active:scale-95"
           >
-            <Icon name="ArrowBack" sx={{ fontSize: '1.25rem', color: '#2563eb' }} className="group-hover:scale-110 transition-transform" />
-            <span className="text-blue-600 font-medium text-sm">Volver a inicio</span>
+            <Icon name="ArrowBack" className="w-5 h-5" />
+            <span>Volver a inicio</span>
           </button>
         </Fade>
 
@@ -186,7 +186,7 @@ export default function CheckInMainPage() {
                   border: '1px solid #e5e7eb',
                   p: 3,
                   position: 'sticky',
-                  top: '1.5rem',
+                  top: 'calc(80px + 1.5rem)',
                 }}
               >
                 {/* Title */}

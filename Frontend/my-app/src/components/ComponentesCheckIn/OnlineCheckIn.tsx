@@ -118,6 +118,35 @@ export default function OnlineCheckIn() {
       checkInWindow = `Check-in disponible en ${Math.floor(horasHastaVuelo)} horas`;
     }
 
+    // Calcular duración del vuelo
+    const calcularDuracion = (horaSalida: string, horaLlegada: string): string => {
+      try {
+        const [horaSal, minSal] = horaSalida.split(':').map(Number);
+        const [horaLleg, minLleg] = horaLlegada.split(':').map(Number);
+        
+        let totalMinutos = (horaLleg * 60 + minLleg) - (horaSal * 60 + minSal);
+        
+        // Si el resultado es negativo, significa que llega al día siguiente
+        if (totalMinutos < 0) {
+          totalMinutos += 24 * 60;
+        }
+        
+        const horas = Math.floor(totalMinutos / 60);
+        const minutos = totalMinutos % 60;
+        
+        return `${horas}h ${minutos}m`;
+      } catch (error) {
+        return 'N/A';
+      }
+    };
+
+    // Obtener asiento del primer viajero si existe
+    console.log('🔍 Datos del viajero para asiento:', historyItem.viajeros?.[0]);
+    const asiento = historyItem.viajeros?.[0]?.numerosilla || 
+                    historyItem.viajeros?.[0]?.asiento || 
+                    'Por asignar';
+    console.log('💺 Asiento asignado:', asiento);
+
     return {
       id: historyItem.id.toString(),
       flightNumber: historyItem.codigoVuelo,
@@ -127,11 +156,9 @@ export default function OnlineCheckIn() {
       date: historyItem.fecha,
       departureTime: historyItem.horaSalida,
       arrivalTime: historyItem.horaLlegada,
-      duration: '2h 30m', // Valor por defecto, se puede calcular si hay datos
-      aircraft: 'Boeing 737', // Valor por defecto
+      duration: calcularDuracion(historyItem.horaSalida, historyItem.horaLlegada),
       class: historyItem.clase,
-      terminal: 'Terminal 1', // Valor por defecto
-      gate: undefined,
+      seat: asiento,
       status: historyItem.estado === 'proximo' ? 'available' : 'not_available',
       checkInStatus,
       checkInWindow,
@@ -388,15 +415,38 @@ export default function OnlineCheckIn() {
   // Transformar vuelos reales a formato de la UI
   const transformedFlights = realFlights.map(transformHistoryToFlight);
   
-  const filteredFlights = transformedFlights.filter(flight =>
+  // Filtrar vuelos: excluir vuelos pasados
+  const now = new Date();
+  const upcomingFlights = transformedFlights.filter(flight => {
+    // No mostrar vuelos completados o cancelados
+    if (flight.checkInStatus === 'completed' || flight.checkInStatus === 'closed') {
+      // Solo excluir si el vuelo ya pasó (closed por tiempo, no por cancelación)
+      if (flight.checkInWindow && (flight.checkInWindow.includes('perdido') || flight.checkInWindow.includes('realizado'))) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // Ordenar: primero los disponibles para check-in, luego los pendientes
+  const sortedFlights = [...upcomingFlights].sort((a, b) => {
+    // Prioridad 1: Check-in disponible
+    if (a.checkInStatus === 'available' && b.checkInStatus !== 'available') return -1;
+    if (b.checkInStatus === 'available' && a.checkInStatus !== 'available') return 1;
+    
+    // Prioridad 2: Por fecha (más próximos primero)
+    return 0; // Mantener orden actual si ambos tienen el mismo estado
+  });
+  
+  const filteredFlights = sortedFlights.filter(flight =>
     flight.flightNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
     flight.route.toLowerCase().includes(searchTerm.toLowerCase()) ||
     flight.origin.toLowerCase().includes(searchTerm.toLowerCase()) ||
     flight.destination.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const availableFlights = transformedFlights.filter(f => f.checkInStatus === "available").length;
-  const totalFlights = transformedFlights.length;
+  const availableFlights = sortedFlights.filter(f => f.checkInStatus === "available").length;
+  const totalFlights = sortedFlights.length;
 
   if (loading) {
     return (
@@ -523,7 +573,7 @@ export default function OnlineCheckIn() {
                           {getStatusChip(flight)}
                         </Box>
                         <Typography variant="body2" className="text-slate-600 mb-1">
-                          {flight.flightNumber} • {flight.aircraft}
+                          {flight.flightNumber} • {flight.class}
                         </Typography>
                         <Typography variant="body2" className="text-gray-700 font-medium">
                           {flight.date} a las {flight.departureTime}
@@ -537,13 +587,37 @@ export default function OnlineCheckIn() {
                         <Button
                           onClick={() => handleCheckIn(flight)}
                           startIcon={<Icon name="FlightTakeoff" />}
-                          className="bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg normal-case py-2.5 px-5 shadow-md hover:shadow-lg transition-all duration-300"
+                          sx={{
+                            py: 1.5,
+                            px: 3,
+                            fontSize: '0.9375rem',
+                            fontWeight: '600',
+                            borderRadius: '12px',
+                            textTransform: 'none',
+                            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                            background: '#16a34a',
+                            color: 'white',
+                            boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
+                            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                            '&:hover': {
+                              background: '#15803d',
+                              transform: 'translateY(-2px)',
+                              boxShadow: '0 8px 16px rgba(22, 163, 74, 0.4)',
+                            },
+                            '&:active': {
+                              transform: 'translateY(0)',
+                            },
+                          }}
                         >
                           Hacer Check-In
                         </Button>
                       ) : (
                         <Typography className="text-gray-400 text-sm font-medium">
-                          {flight.checkInStatus === "closed" ? "Check-in No Disponible" : "Check-in Completado"}
+                          {flight.checkInStatus === "closed" 
+                            ? "Check-in No Disponible" 
+                            : flight.checkInStatus === "pending"
+                            ? "Check-in Aún No Disponible"
+                            : "Check-in Completado"}
                         </Typography>
                       )}
                     </Box>
@@ -552,10 +626,10 @@ export default function OnlineCheckIn() {
                   <Divider className="my-4" />
 
                   {/* Flight Details */}
-                  <Box className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                  <Box className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4 py-3 bg-slate-50 rounded-lg">
                     <Box>
                       <Box className="flex items-center gap-1 mb-1">
-                        <Icon name="CheckCircle" className="text-sm text-slate-600" />
+                        <Icon name="Clock" className="text-sm text-slate-600" />
                         <Typography variant="caption" className="text-slate-600 font-medium">
                           Duración
                         </Typography>
@@ -579,37 +653,25 @@ export default function OnlineCheckIn() {
 
                     <Box>
                       <Box className="flex items-center gap-1 mb-1">
-                        <Icon name="LocationOn" className="text-sm text-slate-600" />
+                        <Icon name="CheckCircle" className="text-sm text-slate-600" />
                         <Typography variant="caption" className="text-slate-600 font-medium">
-                          Terminal
+                          Asiento
                         </Typography>
                       </Box>
                       <Typography variant="body2" className="font-medium text-gray-700">
-                        {flight.terminal}
-                      </Typography>
-                    </Box>
-
-                    <Box>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}>
-                        <Icon name="FlightLand" sx={{ fontSize: "1rem", color: "#64748b" }} />
-                        <Typography variant="caption" sx={{ color: "#64748b", fontWeight: "500" }}>
-                          Puerta
-                        </Typography>
-                      </Box>
-                      <Typography variant="body2" sx={{ fontWeight: "500", color: "#374151" }}>
-                        {flight.gate || "--"}
+                        {flight.seat || 'Por asignar'}
                       </Typography>
                     </Box>
 
                     <Box>
                       <Box className="flex items-center gap-1 mb-1">
-                        <Icon name="Dashboard" className="text-sm text-slate-600" />
+                        <Icon name="FlightTakeoff" className="text-sm text-slate-600" />
                         <Typography variant="caption" className="text-slate-600 font-medium">
-                          Puerta
+                          Hora de Salida
                         </Typography>
                       </Box>
                       <Typography variant="body2" className="font-medium text-gray-700">
-                        {flight.gate || "--"}
+                        {flight.departureTime}
                       </Typography>
                     </Box>
                   </Box>

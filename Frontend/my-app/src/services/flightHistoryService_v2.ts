@@ -333,11 +333,14 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
   // El precio viene directamente de totalpagado en la compra
   const precioTotal = compra.totalpagado || compra.precio || 0;
 
-  // Determinar clase basándose en metodopago si no hay viajeros específicos
+  // Determinar clase basándose en viajeros si existen
   let claseVuelo = 'Económica';
   if (compra.viajeros && compra.viajeros.length > 0) {
     claseVuelo = compra.viajeros[0].clase === 'primera' ? 'Primera Clase' : 'Económica';
   }
+
+  console.log('🎫 Información de viajeros:', compra.viajeros);
+  console.log('💺 Asiento del primer viajero:', compra.viajeros?.[0]?.numerosilla || compra.viajeros?.[0]?.asiento);
 
   return {
     id: compra.idcompra,

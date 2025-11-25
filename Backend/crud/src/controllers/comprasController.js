@@ -313,12 +313,32 @@ export const getComprasByCliente = async (req, res) => {
         v.horasalida,
         v.fechallegada,
         v.horallegada,
-        v.duracion
+        v.duracion,
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'documento', vc.documento,
+              'nombres', vc.nombres,
+              'apellidos', vc.apellidos,
+              'numerosilla', vc.numerosilla,
+              'clase', vc.clase,
+              'asiento', vc.numerosilla
+            )
+          ) FILTER (WHERE vc.documento IS NOT NULL),
+          '[]'::json
+        ) as viajeros
       FROM compra c
       INNER JOIN vuelo v ON c.idvuelo = v.idvuelo
+      LEFT JOIN viajeros_compra vc ON c.idcompra = vc.idcompra
       WHERE c.idcliente = $1
+      GROUP BY c.idcompra, v.idvuelo
       ORDER BY c.fechacompra DESC
     `, [idcliente]);
+
+    console.log('📊 Compras encontradas para cliente', idcliente, ':', result.rows.length);
+    result.rows.forEach((compra, idx) => {
+      console.log(`  Compra ${idx + 1}: ID ${compra.idcompra}, Viajeros:`, compra.viajeros);
+    });
 
     res.json({
       success: true,

@@ -18,41 +18,36 @@ import { styled } from "@mui/material/styles";
 import { Icon } from "../index";
 import { searchByCode, searchByDocument } from "../../services/checkInService";
 
-// Styled TextField mejorado con diseño profesional
+// Styled TextField con diseño de checkout
 const StyledTextField = styled(TextField)(({ error }) => ({
   '& .MuiOutlinedInput-root': {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backdropFilter: 'blur(10px)',
     borderRadius: '12px',
     fontSize: '0.95rem',
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+    transition: 'all 0.2s ease-in-out',
     '&:hover': {
+      backgroundColor: 'rgba(255, 255, 255, 0.9)',
       '& .MuiOutlinedInput-notchedOutline': {
-        borderColor: error ? '#ef4444' : '#2563eb',
-        borderWidth: '2px',
+        borderColor: error ? '#ef4444' : '#3b82f6',
       },
     },
     '&.Mui-focused': {
-      backgroundColor: '#ffffff',
-      boxShadow: error ? '0 0 0 3px rgba(239, 68, 68, 0.1)' : '0 0 0 3px rgba(37, 99, 235, 0.1)',
+      backgroundColor: 'rgba(255, 255, 255, 1)',
       '& .MuiOutlinedInput-notchedOutline': {
-        borderColor: error ? '#ef4444' : '#2563eb',
+        borderColor: error ? '#ef4444' : '#3b82f6',
         borderWidth: '2px',
       },
     },
     '& .MuiOutlinedInput-notchedOutline': {
-      borderColor: error ? '#ef4444' : '#e5e7eb',
-      borderWidth: '1.5px',
+      borderColor: error ? '#ef4444' : 'rgba(0, 0, 0, 0.23)',
     },
   },
   '& .MuiInputLabel-root': {
-    color: error ? '#ef4444' : '#6b7280',
-    fontSize: '0.875rem',
-    fontWeight: '500',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    color: error ? '#ef4444' : 'rgba(0, 0, 0, 0.6)',
     '&.Mui-focused': {
-      color: error ? '#ef4444' : '#2563eb',
-      fontWeight: '600',
+      color: error ? '#ef4444' : '#3b82f6',
     },
   },
 }));
@@ -240,11 +235,11 @@ export default function QuickCheckIn() {
                 <Paper 
                   elevation={checkInMethod === "codigo" ? 2 : 0}
                   sx={{
-                    p: 3.5,
-                    borderRadius: '14px',
+                    p: 2,
+                    borderRadius: '12px',
                     border: '2px solid',
                     borderColor: checkInMethod === "codigo" ? '#2563eb' : '#e5e7eb',
-                    mb: 2.5,
+                    mb: 2,
                     cursor: 'pointer',
                     transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                     background: checkInMethod === "codigo" 
@@ -262,8 +257,8 @@ export default function QuickCheckIn() {
                   <Box className="flex items-center">
                     <Box
                       sx={{
-                        width: '24px',
-                        height: '24px',
+                        width: '20px',
+                        height: '20px',
                         borderRadius: '50%',
                         border: '2px solid',
                         borderColor: checkInMethod === "codigo" ? '#2563eb' : '#d1d5db',
@@ -271,15 +266,15 @@ export default function QuickCheckIn() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        mr: 3,
+                        mr: 2.5,
                         transition: 'all 0.2s ease',
                       }}
                     >
                       {checkInMethod === "codigo" && (
                         <Box 
                           sx={{
-                            width: '10px',
-                            height: '10px',
+                            width: '8px',
+                            height: '8px',
                             borderRadius: '50%',
                             backgroundColor: 'white',
                           }}
@@ -321,11 +316,11 @@ export default function QuickCheckIn() {
                 <Paper 
                   elevation={checkInMethod === "documento" ? 2 : 0}
                   sx={{
-                    p: 3.5,
-                    borderRadius: '14px',
+                    p: 2,
+                    borderRadius: '12px',
                     border: '2px solid',
                     borderColor: checkInMethod === "documento" ? '#2563eb' : '#e5e7eb',
-                    mb: 2.5,
+                    mb: 2,
                     cursor: 'pointer',
                     transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                     background: checkInMethod === "documento" 
@@ -343,8 +338,8 @@ export default function QuickCheckIn() {
                   <Box className="flex items-center">
                     <Box
                       sx={{
-                        width: '24px',
-                        height: '24px',
+                        width: '20px',
+                        height: '20px',
                         borderRadius: '50%',
                         border: '2px solid',
                         borderColor: checkInMethod === "documento" ? '#2563eb' : '#d1d5db',
@@ -352,15 +347,15 @@ export default function QuickCheckIn() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        mr: 3,
+                        mr: 2.5,
                         transition: 'all 0.2s ease',
                       }}
                     >
                       {checkInMethod === "documento" && (
                         <Box 
                           sx={{
-                            width: '10px',
-                            height: '10px',
+                            width: '8px',
+                            height: '8px',
                             borderRadius: '50%',
                             backgroundColor: 'white',
                           }}
@@ -424,7 +419,7 @@ export default function QuickCheckIn() {
                 sx: {
                   fontSize: "0.9375rem",
                   fontWeight: "500",
-                  padding: "14px 16px",
+                  padding: "16px 18px",
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                   "& input": {
                     textAlign: "left",
