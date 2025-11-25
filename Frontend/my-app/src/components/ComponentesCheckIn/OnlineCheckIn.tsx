@@ -204,6 +204,7 @@ export default function OnlineCheckIn() {
         
         if (result.success && result.data) {
           console.log('✅ Vuelos cargados para check-in:', result.data.length);
+          console.log('🔍 Datos de viajeros del primer vuelo:', result.data[0]?.viajeros);
           setRealFlights(result.data);
           
           // Transformar a formato Flight para compatibilidad con la UI
@@ -413,8 +414,11 @@ export default function OnlineCheckIn() {
 
 
 
+  // Filtrar solo compras (excluir reservas)
+  const purchasedFlights = realFlights.filter(flight => flight.tipo === 'compra');
+  
   // Transformar vuelos reales a formato de la UI
-  const transformedFlights = realFlights.map(transformHistoryToFlight);
+  const transformedFlights = purchasedFlights.map(transformHistoryToFlight);
   
   // Filtrar vuelos: excluir vuelos pasados
   const now = new Date();
@@ -573,7 +577,7 @@ export default function OnlineCheckIn() {
                           </Typography>
                           {getStatusChip(flight)}
                         </Box>
-                        <Typography variant="body2" className="text-slate-600 mb-1">
+                        <Typography variant="body2" className="text-slate-600 mb-1 font-mono">
                           {flight.flightNumber} • {flight.class}
                         </Typography>
                         <Typography variant="body2" className="text-gray-700 font-medium">
@@ -625,6 +629,24 @@ export default function OnlineCheckIn() {
                   </Box>
 
                   <Divider className="my-4" />
+
+                  {/* Traveler Section - Solo el primer viajero */}
+                  {flight.viajeros && flight.viajeros.length > 0 && (
+                    <Box className="mb-4 px-4 py-3 bg-blue-50 rounded-lg border border-blue-100">
+                      <Box className="flex items-center gap-2 mb-2">
+                        <Icon name="Person" className="text-blue-700" />
+                        <Typography variant="body2" className="font-semibold text-blue-900">
+                          Pasajero
+                        </Typography>
+                      </Box>
+                      <Box className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-blue-200">
+                        <Icon name="Person" className="text-blue-600" />
+                        <Typography variant="body2" className="text-gray-700 font-medium">
+                          {flight.viajeros[0]?.nombre || flight.viajeros[0]?.nombres || 'Nombre'} {flight.viajeros[0]?.apellido || flight.viajeros[0]?.apellidos || 'Apellido'}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  )}
 
                   {/* Flight Details */}
                   <Box className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4 py-3 bg-slate-50 rounded-lg">
