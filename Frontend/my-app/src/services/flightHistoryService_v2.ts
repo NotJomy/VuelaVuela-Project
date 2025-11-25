@@ -2,7 +2,8 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
 export interface FlightHistoryItem {
-  id: number;
+  id: number; // ID de la compra o reserva
+  idvuelo: number; // ID del vuelo
   origen: string;
   destino: string;
   clase: string;
@@ -36,6 +37,7 @@ const createFallbackData = (clientId: string): FlightHistoryItem[] => {
   return [
     {
       id: parseInt(clientId) || 1,
+      idvuelo: 99, // ID de vuelo ficticio para fallback
       origen: "Bogotá",
       destino: "Madrid", 
       clase: "Económica",
@@ -344,6 +346,7 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
 
   return {
     id: compra.idcompra,
+    idvuelo: compra.idvuelo,
     origen: compra.origen,
     destino: compra.destino,
     clase: claseVuelo,
@@ -397,6 +400,7 @@ const transformReservaToHistoryItem = (reserva: any): FlightHistoryItem => {
 
   return {
     id: reserva.idreserva,
+    idvuelo: reserva.idvuelo,
     origen: reserva.origen,
     destino: reserva.destino,
     clase: reserva.viajeros?.[0]?.clase === 'primera' ? 'Primera Clase' : 'Económica',

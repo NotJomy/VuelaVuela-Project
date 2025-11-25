@@ -148,7 +148,8 @@ export default function OnlineCheckIn() {
     console.log('💺 Asiento asignado:', asiento);
 
     return {
-      id: historyItem.id.toString(),
+      id: historyItem.idvuelo.toString(), // Usar ID del vuelo, no de la compra
+      uniqueKey: `${historyItem.tipo}-${historyItem.id}`, // Key única para React
       flightNumber: historyItem.codigoVuelo,
       route: `${historyItem.origen} → ${historyItem.destino}`,
       origin: historyItem.origen,
@@ -556,7 +557,7 @@ export default function OnlineCheckIn() {
             </Typography>
 
             {filteredFlights.map((flight) => (
-              <Card key={flight.id} className="mb-4 border border-slate-200 rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:border-blue-500">
+              <Card key={flight.uniqueKey || flight.id} className="mb-4 border border-slate-200 rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:border-blue-500">
                 <CardContent className="p-6">
                   <Box className="flex flex-col md:flex-row items-start justify-between mb-4 gap-4">
                     {/* Flight Info */}

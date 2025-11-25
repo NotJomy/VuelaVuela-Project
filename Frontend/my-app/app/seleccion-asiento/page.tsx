@@ -149,20 +149,46 @@ function SeleccionAsientoContent() {
     if (returnTo === 'checkin' && typeof window !== 'undefined') {
       try {
         const checkInData = sessionStorage.getItem('checkInFlightData');
+        
         if (checkInData) {
           const flightData = JSON.parse(checkInData);
           setCheckInFlightData(flightData);
           
+          // Determinar el ID correcto del vuelo - PRIORIZAR flightIdParam de la URL
+          let vueloId;
+          
+          if (flightIdParam) {
+            vueloId = flightIdParam;
+          } else if (flightData.idvuelo) {
+            vueloId = flightData.idvuelo;
+          } else if (flightData.vueloId) {
+            vueloId = flightData.vueloId;
+          } else if (flightData.id) {
+            vueloId = flightData.id;
+          }
+          
+          // Convertir a número si es string
+          if (typeof vueloId === 'string') {
+            vueloId = parseInt(vueloId, 10);
+          }
+          
+          // Validar que el ID sea válido
+          if (!vueloId || vueloId === 0 || isNaN(vueloId)) {
+            setError('No se pudo identificar el vuelo. Por favor, vuelve a iniciar el check-in.');
+            setLoading(false);
+            return;
+          }
+          
           // Configurar el vuelo seleccionado desde el check-in
           const checkInFlight: Flight = {
-            idvuelo: flightData.id || parseInt(flightIdParam || '0'),
-            codigovuelo: flightData.flightNumber || flightData.codigo || 'N/A',
+            idvuelo: vueloId,
+            codigovuelo: flightData.flightNumber || flightData.codigo || flightData.codigoVuelo || 'N/A',
             origen: flightData.origin || flightData.origen || 'N/A',
             destino: flightData.destination || flightData.destino || 'N/A',
-            fechasalida: flightData.departureDate || flightData.fechaSalida || 'N/A',
-            horasalida: flightData.departureTime || flightData.horaSalida || 'N/A',
-            fechallegada: flightData.arrivalDate || flightData.fechaLlegada || 'N/A',
-            horallegada: flightData.arrivalTime || flightData.horaLlegada || 'N/A',
+            fechasalida: flightData.departureDate || flightData.fechaSalida || flightData.fechasalida || 'N/A',
+            horasalida: flightData.departureTime || flightData.horaSalida || flightData.horasalida || 'N/A',
+            fechallegada: flightData.arrivalDate || flightData.fechaLlegada || flightData.fechallegada || 'N/A',
+            horallegada: flightData.arrivalTime || flightData.horaLlegada || flightData.horallegada || 'N/A',
             costo: flightData.cost || flightData.costo || 0,
             tipo: flightData.type || flightData.tipo || 'nacional',
             estado: 'disponible'
@@ -175,13 +201,24 @@ function SeleccionAsientoContent() {
           if (flightData.viajeros && flightData.viajeros.length > 0) {
             const userSeat = flightData.viajeros[0].numerosilla;
             if (userSeat) {
+              console.log('🪑 Asiento actual del usuario desde check-in:', userSeat);
               setCurrentUserSeat(userSeat);
-              console.log('🎯 Asiento actual del usuario:', userSeat);
             }
           }
+          
+          console.log('✈️ Vuelo configurado para check-in:', { vueloId, userSeat: currentUserSeat });
+          
+          // IMPORTANTE: Marcar como cargado después de configurar el vuelo
+          setLoading(false);
+        } else {
+          // Si no hay datos de check-in, mostrar error
+          setError('No se encontraron datos del check-in. Por favor, vuelve a iniciar el proceso.');
+          setLoading(false);
         }
       } catch (e) {
         console.error('Error cargando datos del check-in:', e);
+        setError('Error al cargar los datos del check-in.');
+        setLoading(false);
       }
     }
   }, [user, returnTo, flightIdParam]);
@@ -298,21 +335,21 @@ function SeleccionAsientoContent() {
       setLoadingSeats(true);
       setError(null);
       
-      console.log(`🔍 Cargando asientos para vuelo ID: ${flightId} (desde ${returnTo === 'checkin' ? 'check-in' : 'selección normal'})`);
       const response = await fetch(`${API_BASE_URL}/vuelos/${flightId}/asientos`);
+      
       if (!response.ok) {
-        throw new Error('Error al cargar asientos');
+        const errorText = await response.text().catch(() => 'No se pudo leer el error');
+        throw new Error(`Error al cargar asientos: ${response.status} - ${errorText}`);
       }
       
       const data: AsientoResponse = await response.json();
-      console.log(`📊 Estadísticas recibidas:`, data.stats);
-      console.log(`📋 Total asientos en respuesta: ${data.asientos.length}`);
       
       // Convertir los asientos del backend al formato del frontend
       const formattedSeats: SeatData[] = [];
       
       // Determinar configuración según el tipo de vuelo
-      const flight = flights.find(f => f.idvuelo.toString() === flightId);
+      // Si viene del check-in, usar selectedFlight directamente, sino buscar en flights
+      const flight = returnTo === 'checkin' ? selectedFlight : flights.find(f => f.idvuelo.toString() === flightId);
       const isInternational = flight?.tipo?.toLowerCase() === 'internacional';
       const config = isInternational ? FLIGHT_CONFIG.internacional : FLIGHT_CONFIG.nacional;
       
@@ -345,7 +382,6 @@ function SeleccionAsientoContent() {
         reservado: formattedSeats.filter(s => s.estado === 'reservado').length,
         ocupado: formattedSeats.filter(s => s.estado === 'ocupado').length
       };
-      console.log(`🎨 Estados para rendering:`, estadosCount);
       
       setSeats(formattedSeats);
     } catch (error) {
@@ -360,44 +396,47 @@ function SeleccionAsientoContent() {
     const seatId = `${column}${row}`;
     const seat = getSeatByPosition(row, column);
     
+    console.log('🎯 handleSeatSelect:', { seatId, currentUserSeat, selectedSeat, seatEstado: seat?.estado });
+    
     if (!seat) return;
     
     // Si es el asiento actual del usuario, permitir seleccionarlo siempre
     const isCurrentUserSeat = currentUserSeat && seat.nombre === currentUserSeat;
     
-    // Verificar si el usuario puede seleccionar este asiento (excepto su asiento actual)
-    if (!isCurrentUserSeat && !canSelectSeat(seat.type, seat.estado)) {
-      if (seat.type === 'premium' && userClass === 'Económica') {
-        alert('No tienes acceso a asientos de clase Premium. Para acceder a estos asientos, necesitas tener una reserva de clase Premium.');
-        return;
-      }
-      if (seat.estado !== 'disponible') {
+    // Si el asiento ya está seleccionado, deseleccionarlo
+    if (selectedSeat === seatId) {
+      setSelectedSeat(null);
+      console.log('✅ Asiento deseleccionado');
+      return;
+    }
+    
+    // Verificar si el usuario puede seleccionar este asiento
+    // El asiento actual del usuario siempre se puede seleccionar
+    if (!isCurrentUserSeat) {
+      // Si el asiento no está disponible (ocupado por otro usuario), no permitir selección
+      if (seat.estado === 'ocupado') {
         alert('Este asiento no está disponible.');
         return;
       }
+      
+      // Si el asiento está reservado por OTRO usuario, no permitir
+      if (seat.estado === 'reservado') {
+        alert('Este asiento está reservado por otro pasajero.');
+        return;
+      }
+      
+      // Verificar restricciones de clase
+      if (!canSelectSeat(seat.type, 'disponible')) {
+        if (seat.type === 'premium' && userClass === 'Económica') {
+          alert('No tienes acceso a asientos de clase Premium. Para acceder a estos asientos, necesitas tener una reserva de clase Premium.');
+          return;
+        }
+      }
     }
     
-    setSeats(prevSeats =>
-      prevSeats.map(seatItem => {
-        if (seatItem.row === row && seatItem.column === column) {
-          if (selectedSeat === seatId) {
-            // Deseleccionar
-            setSelectedSeat(null);
-            return { ...seatItem, estado: seatItem.nombre === currentUserSeat ? 'reservado' : 'disponible' };
-          } else if (seatItem.estado === 'disponible' || seatItem.nombre === currentUserSeat) {
-            // Seleccionar (permitir seleccionar asiento actual también)
-            setSelectedSeat(seatId);
-            return { ...seatItem, estado: 'selected' };
-          }
-        } else if (selectedSeat && seatItem.nombre !== selectedSeat) {
-          // Limpiar otras selecciones
-          if (seatItem.estado === 'selected') {
-            return { ...seatItem, estado: seatItem.nombre === currentUserSeat ? 'reservado' : 'disponible' };
-          }
-        }
-        return seatItem;
-      })
-    );
+    // Seleccionar el nuevo asiento (esto automáticamente deselecciona el anterior)
+    setSelectedSeat(seatId);
+    console.log('✅ Nuevo asiento seleccionado:', seatId);
   };
 
   const handleFlightChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -415,19 +454,25 @@ function SeleccionAsientoContent() {
 
   // Función auxiliar para determinar el estado visual de un asiento
   const getSeatDisplayStatus = (seat: SeatData): SeatStatus => {
-    // Si hay un asiento seleccionado manualmente, mostrarlo
-    if (selectedSeat && seat.nombre === selectedSeat) {
+    const seatId = seat.nombre;
+    
+    // Si este asiento está actualmente seleccionado, mostrarlo como selected
+    if (selectedSeat === seatId) {
       return 'selected';
     }
     
-    // Si es el asiento actual del usuario y no hay selección manual, mostrarlo como reserved
-    if (currentUserSeat && seat.nombre === currentUserSeat && !selectedSeat) {
-      return 'reserved'; // Mostrar como reservado para indicar que es su asiento actual
+    // Si es el asiento actual del usuario, mostrarlo como reserved (siempre disponible para reselección)
+    if (currentUserSeat && seatId === currentUserSeat) {
+      console.log('🔵 Mostrando asiento actual como reserved:', seatId);
+      return 'reserved';
     }
     
+    // Bloquear asientos no accesibles por clase
     if (seat.estado === 'disponible' && !canSelectSeat(seat.type, seat.estado)) {
       return 'blocked';
     }
+    
+    // Para todos los demás casos, usar el estado del backend
     return mapBackendToFrontend(seat.estado);
   };
 
@@ -623,7 +668,6 @@ function SeleccionAsientoContent() {
               </div>
             )}
           </div>
-        </div>
 
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Mapa de asientos */}
@@ -860,6 +904,109 @@ function SeleccionAsientoContent() {
 
           {/* Sidebar with legends and confirmation */}
           <div className="space-y-6">
+            {/* Selected seat and confirmation */}
+            <div className="bg-white rounded-2xl shadow-xl p-6">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">Confirmación</h3>
+              
+              {/* Mostrar asiento actual si viene del check-in */}
+              {currentUserSeat && returnTo === 'checkin' && (
+                <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4 mb-4">
+                  <p className="text-sm text-blue-600 mb-1">Asiento actual:</p>
+                  <p className="text-lg font-bold text-blue-900">{currentUserSeat}</p>
+                  <p className="text-xs text-blue-500 mt-1">
+                    {selectedSeat && selectedSeat !== currentUserSeat 
+                      ? 'Selecciona otro asiento para cambiar' 
+                      : 'Puedes mantener este asiento o elegir uno diferente'}
+                  </p>
+                </div>
+              )}
+              
+              {selectedSeat ? (
+                <div className="space-y-4">
+                  <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4">
+                    <p className="text-sm text-blue-600 mb-1">Asiento seleccionado:</p>
+                    <p className="text-2xl font-bold text-blue-900">{selectedSeat}</p>
+                  </div>
+                  
+                  {/* Botón para volver al asiento inicial (solo si viene del check-in y hay asiento actual) */}
+                  {currentUserSeat && returnTo === 'checkin' && selectedSeat !== currentUserSeat && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        console.log('🔄 Deseleccionando asiento:', selectedSeat);
+                        setSelectedSeat(null);
+                      }}
+                      className="w-full bg-yellow-500 text-white py-3 rounded-xl font-semibold text-lg hover:bg-yellow-600 transition-colors transform hover:scale-105 active:scale-95"
+                    >
+                      Deseleccionar asiento
+                    </button>
+                  )}
+                  
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      console.log('✅ Confirmando asiento:', selectedSeat);
+                      handleConfirm();
+                    }}
+                    className="w-full bg-slate-900 text-white py-3 rounded-xl font-semibold text-lg hover:bg-slate-800 transition-colors transform hover:scale-105 active:scale-95"
+                  >
+                    {returnTo === 'checkin' 
+                      ? ((currentUserSeat && currentUserSeat === selectedSeat) 
+                          ? 'Mantener Asiento y Continuar' 
+                          : 'Cambiar Asiento y Continuar')
+                      : 'Confirmar Selección'}
+                  </button>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  {/* Si tiene asiento actual y viene del check-in, mostrar opción de mantener */}
+                  {currentUserSeat && returnTo === 'checkin' ? (
+                    <div className="space-y-4">
+                      <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <svg className="w-8 h-8 text-green-600" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15L5 12l1.41-1.41L10 14.17l7.59-7.59L19 8L12 17z"/>
+                        </svg>
+                      </div>
+                      <p className="text-gray-600 font-medium">¿Mantener tu asiento actual?</p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (currentUserSeat) {
+                            console.log('✅ Manteniendo asiento actual:', currentUserSeat);
+                            // Configurar el asiento actual como seleccionado
+                            setSelectedSeat(currentUserSeat);
+                            // Llamar a handleConfirm después de un pequeño delay para asegurar el estado
+                            setTimeout(() => {
+                              handleConfirm();
+                            }, 100);
+                          }
+                        }}
+                        className="w-full bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors"
+                      >
+                        Mantener Asiento {currentUserSeat}
+                      </button>
+                      <p className="text-sm text-gray-500">O selecciona un asiento diferente del mapa</p>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                      </div>
+                      <p className="text-gray-500">Selecciona un asiento del mapa</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Legends */}
             <div className="bg-white rounded-2xl shadow-xl p-6">
               <h3 className="text-xl font-bold text-gray-800 mb-6">Leyenda</h3>
@@ -938,91 +1085,6 @@ function SeleccionAsientoContent() {
                 )}
               </div>
             </div>
-
-            {/* Selected seat and confirmation */}
-            <div className="bg-white rounded-2xl shadow-xl p-6">
-              <h3 className="text-xl font-bold text-gray-800 mb-4">Confirmación</h3>
-              
-              {/* Mostrar asiento actual si viene del check-in */}
-              {currentUserSeat && returnTo === 'checkin' && (
-                <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4 mb-4">
-                  <p className="text-sm text-blue-600 mb-1">Asiento actual:</p>
-                  <p className="text-lg font-bold text-blue-900">{currentUserSeat}</p>
-                  <p className="text-xs text-blue-500 mt-1">
-                    {selectedSeat && selectedSeat !== currentUserSeat 
-                      ? 'Selecciona otro asiento para cambiar' 
-                      : 'Puedes mantener este asiento o elegir uno diferente'}
-                  </p>
-                </div>
-              )}
-              
-              {selectedSeat ? (
-                <div className="space-y-4">
-                  <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-4">
-                    <p className="text-sm text-blue-600 mb-1">Asiento seleccionado:</p>
-                    <p className="text-2xl font-bold text-blue-900">{selectedSeat}</p>
-                  </div>
-                  
-                  <button
-                    onClick={handleConfirm}
-                    className="w-full bg-slate-900 text-white py-3 rounded-xl font-semibold text-lg hover:bg-slate-800 transition-colors transform hover:scale-105 active:scale-95"
-                  >
-                    {returnTo === 'checkin' 
-                      ? (currentUserSeat && currentUserSeat === selectedSeat 
-                          ? 'Mantener Asiento y Continuar' 
-                          : 'Cambiar Asiento y Continuar')
-                      : 'Confirmar Selección'}
-                  </button>
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  {/* Si tiene asiento actual y viene del check-in, mostrar opción de mantener */}
-                  {currentUserSeat && returnTo === 'checkin' ? (
-                    <div className="space-y-4">
-                      <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                        <svg className="w-8 h-8 text-green-600" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15L5 12l1.41-1.41L10 14.17l7.59-7.59L19 8L12 17z"/>
-                        </svg>
-                      </div>
-                      <p className="text-gray-600 font-medium">¿Mantener tu asiento actual?</p>
-                      <button
-                        onClick={() => {
-                          if (currentUserSeat) {
-                            // Configurar el asiento actual como seleccionado
-                            setSelectedSeat(currentUserSeat);
-                            // Llamar a handleConfirm después de un pequeño delay para asegurar el estado
-                            setTimeout(() => {
-                              handleConfirm();
-                            }, 100);
-                          }
-                        }}
-                        className="w-full bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors"
-                      >
-                        Mantener Asiento {currentUserSeat}
-                      </button>
-                      <p className="text-sm text-gray-500">O selecciona un asiento diferente del mapa</p>
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                        <svg className="w-8 h-8 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15L5 12l1.41-1.41L10 14.17l7.59-7.59L19 8L12 17z"/>
-                        </svg>
-                      </div>
-                      <p className="text-gray-500">Selecciona un asiento para continuar</p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Back button */}
-            <button
-              onClick={() => router.back()}
-              className="w-full bg-gray-100 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-200 transition-colors"
-            >
-              ← Volver
-            </button>
           </div>
         </div>
       </div>

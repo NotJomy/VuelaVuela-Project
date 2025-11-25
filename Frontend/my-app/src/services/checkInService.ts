@@ -3,6 +3,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/a
 
 export interface Flight {
   id: string;
+  uniqueKey?: string; // Key única para React (tipo-id)
   flightNumber: string;
   route: string;
   origin: string;

@@ -16,7 +16,7 @@ import {
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { Icon } from "../index";
-import { searchByCode, searchByDocument } from "../../services/checkInService";
+import { searchByCode, searchByDocument, type Flight } from "../../services/checkInService";
 
 // Styled TextField con diseño de checkout
 const StyledTextField = styled(TextField)(({ error }) => ({
@@ -160,7 +160,7 @@ export default function QuickCheckIn() {
             setError('No se encontraron vuelos asociados a este documento. Verifique que el número de documento sea correcto.');
           } else {
             // Verificar si hay vuelos con check-in disponible
-            const vuelosDisponibles = flights.filter(f => f.checkInStatus === 'available');
+            const vuelosDisponibles = flights.filter((f: Flight) => f.checkInStatus === 'available');
             if (vuelosDisponibles.length === 0) {
               setError(`Se encontraron ${flights.length} vuelo(s) pero ninguno tiene check-in disponible en este momento.`);
             } else {
