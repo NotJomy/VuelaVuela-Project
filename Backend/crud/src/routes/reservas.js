@@ -4,7 +4,11 @@ import { verifyToken } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Todas las rutas requieren autenticación
+// Rutas públicas para check-in (sin autenticación)
+router.get('/codigo/:codigo', reservasController.getReservaByCodigo);
+router.get('/documento/:documento', reservasController.getReservasByDocumento);
+
+// Todas las demás rutas requieren autenticación
 router.use(verifyToken);
 
 // Crear una reserva

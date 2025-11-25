@@ -45,7 +45,7 @@ export const crearReserva = async (req, res) => {
 
     // 1. Verificar disponibilidad de asientos
     const vueloResult = await client.query(
-      'SELECT * FROM vuelo WHERE idvuelo = $1',
+      'SELECT * FROM Vuelo WHERE idVuelo = $1',
       [idvuelo]
     );
 
@@ -80,7 +80,7 @@ export const crearReserva = async (req, res) => {
 
     // 3. Asignar asientos temporalmente desde JSON
     const vueloAsientosResult = await client.query(
-      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      'SELECT asientos FROM Vuelo WHERE idVuelo = $1',
       [idvuelo]
     );
     
@@ -318,7 +318,7 @@ export const cancelarReserva = async (req, res) => {
     
     // Obtener JSON actual de asientos
     const vueloAsientosResult = await client.query(
-      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      'SELECT asientos FROM Vuelo WHERE idVuelo = $1',
       [reserva.idvuelo]
     );
     
@@ -471,7 +471,7 @@ export const confirmarReserva = async (req, res) => {
     
     // Obtener JSON actual de asientos
     const vueloAsientosResult = await client.query(
-      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      'SELECT asientos FROM Vuelo WHERE idVuelo = $1',
       [reserva.idvuelo]
     );
     
@@ -526,7 +526,7 @@ export const confirmarReserva = async (req, res) => {
     console.log('✅ Reserva confirmada y convertida a compra');
 
     // Enviar emails de confirmación
-    const vueloResult = await pool.query('SELECT * FROM vuelo WHERE idvuelo = $1', [reserva.idvuelo]);
+    const vueloResult = await pool.query('SELECT * FROM Vuelo WHERE idVuelo = $1', [reserva.idvuelo]);
     const vuelo = vueloResult.rows[0];
 
     for (const viajero of viajeros) {
@@ -575,6 +575,231 @@ export const confirmarReserva = async (req, res) => {
     });
   } finally {
     client.release();
+  }
+};
+
+// Buscar reserva por código (para check-in)
+export const getReservaByCodigo = async (req, res) => {
+  try {
+    const { codigo } = req.params;
+    console.log(`🔍 Buscando reserva por código: ${codigo}`);
+
+    const query = `
+      SELECT 
+        r.*,
+        v.origen,
+        v.destino,
+        v.fechasalida,
+        v.horasalida,
+        v.fechallegada,
+        v.horallegada,
+        v.duracion,
+        cl.nombre as cliente_nombre,
+        cl.apellido as cliente_apellido,
+        vr.documento,
+        vr.nombres,
+        vr.apellidos,
+        vr.numerosilla,
+        vr.clase,
+        vr.telefono,
+        vr.correo
+      FROM reserva r
+      INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
+      INNER JOIN cliente cl ON r.idcliente = cl.idcliente
+      LEFT JOIN viajeros_reserva vr ON r.idreserva = vr.idreserva
+      WHERE r.codigoreserva = $1 AND r.estado IN ('activa', 'pendiente')
+    `;
+    
+    console.log('📝 Ejecutando query:', query);
+    console.log('📊 Parámetros:', [codigo]);
+    
+    const result = await pool.query(query, [codigo]);
+
+    console.log(`✅ Query ejecutado exitosamente. Filas encontradas: ${result.rows.length}`);
+    
+    if (result.rows.length === 0) {
+      console.log('❌ No se encontró reserva con ese código');
+      return res.status(404).json({
+        success: false,
+        message: 'No se encontró ninguna reserva activa con ese código'
+      });
+    }
+
+    // Agrupar viajeros si hay múltiples
+    const reserva = result.rows[0];
+    console.log('📋 Datos de reserva encontrada:', reserva);
+    
+    const viajeros = result.rows.map(row => ({
+      documento: row.documento,
+      nombres: row.nombres,
+      apellidos: row.apellidos,
+      numerosilla: row.numerosilla,
+      clase: row.clase,
+      telefono: row.telefono,
+      correo: row.correo
+    })).filter(v => v.documento);
+
+    // Verificar si la reserva ha expirado
+    const fechaExpiracion = new Date(reserva.fechaexpiracion);
+    const fechaActual = new Date();
+    
+    let checkInStatus = 'closed';
+    let checkInWindow = 'Reserva debe ser confirmada con pago';
+    
+    if (fechaActual > fechaExpiracion) {
+      checkInStatus = 'closed';
+      checkInWindow = 'Reserva expirada';
+    } else if (reserva.estado === 'pendiente') {
+      checkInStatus = 'closed';
+      checkInWindow = 'Pendiente de pago';
+    }
+
+    const responseData = {
+      ...reserva,
+      viajeros,
+      checkInStatus,
+      checkInWindow,
+      flightNumber: `VV-${reserva.idvuelo}`,
+      route: `${reserva.origen} → ${reserva.destino}`,
+      aerolinea: 'VuelaVuela' // Valor por defecto ya que no está en la BD
+    };
+    
+    console.log('✅ Enviando respuesta:', responseData);
+    
+    res.json({
+      success: true,
+      data: responseData
+    });
+  } catch (error) {
+    console.error('❌ Error buscando reserva por código:', error);
+    console.error('📊 Detalles del error:', {
+      message: error.message,
+      code: error.code,
+      detail: error.detail,
+      hint: error.hint,
+      position: error.position
+    });
+    res.status(500).json({
+      success: false,
+      error: error.message || 'Error al buscar la reserva'
+    });
+  }
+};
+
+// Buscar reservas por documento (para check-in)
+export const getReservasByDocumento = async (req, res) => {
+  try {
+    const { documento } = req.params;
+    console.log(`🔍 Buscando cliente con DNI: ${documento}`);
+
+    // Primero buscar el cliente por su cédula
+    const clienteQuery = 'SELECT * FROM cliente WHERE cedula = $1';
+    console.log('📝 Ejecutando query cliente:', clienteQuery, [documento]);
+    
+    const clienteResult = await pool.query(clienteQuery, [documento]);
+    
+    if (clienteResult.rows.length === 0) {
+      console.log(`❌ No se encontró cliente con DNI: ${documento}`);
+      return res.json({
+        success: true,
+        data: []
+      });
+    }
+
+    const cliente = clienteResult.rows[0];
+    console.log(`✅ Cliente encontrado: ${cliente.nombre} ${cliente.apellido} (ID: ${cliente.idcliente})`);
+
+    // Buscar reservas activas del cliente
+    const reservasQuery = `
+      SELECT 
+        r.*,
+        v.origen,
+        v.destino,
+        v.fechasalida,
+        v.horasalida,
+        v.fechallegada,
+        v.horallegada,
+        v.duracion,
+        v.codigovuelo,
+        cl.nombre as nombres,
+        cl.apellido as apellidos,
+        cl.cedula as documento
+      FROM reserva r
+      INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
+      INNER JOIN cliente cl ON r.idcliente = cl.idcliente
+      WHERE r.idcliente = $1 AND r.estado IN ('activa', 'pendiente')
+      ORDER BY r.fechareserva DESC
+    `;
+    
+    console.log('📝 Ejecutando query reservas:', reservasQuery);
+    console.log('📊 Parámetros:', [cliente.idcliente]);
+    
+    const result = await pool.query(reservasQuery, [cliente.idcliente]);
+
+    console.log(`✅ Reservas encontradas: ${result.rows.length}`);
+
+    const reservasConEstado = result.rows.map(reserva => {
+      // Construir fecha y hora completa del vuelo para las reservas también
+      const fechaVuelo = new Date(reserva.fechasalida);
+      const horaVuelo = reserva.horasalida || '00:00';
+      
+      // Parsear hora y agregarla a la fecha
+      const [horas, minutos] = horaVuelo.split(':').map(Number);
+      fechaVuelo.setHours(horas, minutos, 0, 0);
+      
+      const fechaExpiracion = new Date(reserva.fechaexpiracion);
+      const fechaActual = new Date();
+      const horasHastaVuelo = (fechaVuelo.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+      
+      console.log(`📅 Reserva ${reserva.codigoreserva}: Vuelo ${fechaVuelo.toLocaleString('es-CO')} (en ${horasHastaVuelo.toFixed(2)}h)`);
+      
+      let checkInStatus = 'closed';
+      let checkInWindow = '';
+      
+      if (fechaActual > fechaExpiracion) {
+        checkInStatus = 'closed';
+        checkInWindow = 'Reserva expirada';
+      } else if (reserva.estado === 'pendiente' || reserva.estado === 'activa') {
+        checkInStatus = 'closed';
+        checkInWindow = 'Debe completar el pago para hacer check-in';
+      } else {
+        checkInStatus = 'closed';
+        checkInWindow = 'Debe completar el pago para hacer check-in';
+      }
+
+      return {
+        ...reserva,
+        checkInStatus,
+        flightNumber: `VV-${reserva.idvuelo}`,
+        numeroVuelo: reserva.codigovuelo,
+        codigoVuelo: reserva.codigovuelo,
+        route: `${reserva.origen} → ${reserva.destino}`,
+        checkInWindow,
+        numerosilla: null, // Las reservas no tienen asiento asignado aún
+        clase: 'economica' // Valor por defecto
+      };
+    });
+
+    console.log('✅ Enviando respuesta con reservas:', reservasConEstado);
+
+    res.json({
+      success: true,
+      data: reservasConEstado
+    });
+  } catch (error) {
+    console.error('❌ Error buscando reservas por documento:', error);
+    console.error('📊 Detalles del error:', {
+      message: error.message,
+      code: error.code,
+      detail: error.detail,
+      hint: error.hint,
+      position: error.position
+    });
+    res.status(500).json({
+      success: false,
+      error: error.message || 'Error al buscar reservas',
+      details: error.message
+    });
   }
 };
 

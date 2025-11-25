@@ -32,7 +32,11 @@ export interface CheckInResponse {
 // Buscar reserva o compra por código
 export const searchByCode = async (code: string): Promise<CheckInResponse> => {
   try {
+    console.log(`🔍 searchByCode: Buscando código ${code}`);
+    console.log(`🌐 API Base URL: ${API_BASE_URL}`);
+    
     // Intentar buscar primero como código de compra
+    console.log(`📞 Intentando buscar como compra: ${API_BASE_URL}/compras/codigo/${code}`);
     let response = await fetch(`${API_BASE_URL}/compras/codigo/${code}`, {
       method: 'GET',
       headers: {
@@ -40,15 +44,30 @@ export const searchByCode = async (code: string): Promise<CheckInResponse> => {
       },
     });
 
+    console.log(`📊 Respuesta compras - Status: ${response.status}, OK: ${response.ok}`);
+    
     if (response.ok) {
       const data = await response.json();
-      return {
-        success: true,
-        data: transformCompraToFlight(data.data)
-      };
+      console.log('📆 Datos de compra encontrados:', data);
+      if (data.success && data.data) {
+        const transformedFlight = transformCompraToFlight(data.data);
+        console.log('✈️ Vuelo transformado desde compra:', transformedFlight);
+        return {
+          success: true,
+          data: transformedFlight
+        };
+      } else if (data.success === false) {
+        console.log('❌ Búsqueda de compra sin resultados:', data.message);
+      }
+    } else if (response.status === 404) {
+      console.log('🔍 Compra no encontrada (404)');
+    } else {
+      const errorText = await response.text();
+      console.log(`❌ Error en respuesta de compras: ${response.status} - ${errorText}`);
     }
 
     // Si no se encuentra como compra, buscar como reserva
+    console.log(`📞 Intentando buscar como reserva: ${API_BASE_URL}/reservas/codigo/${code}`);
     response = await fetch(`${API_BASE_URL}/reservas/codigo/${code}`, {
       method: 'GET',
       headers: {
@@ -56,22 +75,37 @@ export const searchByCode = async (code: string): Promise<CheckInResponse> => {
       },
     });
 
+    console.log(`📊 Respuesta reservas - Status: ${response.status}, OK: ${response.ok}`);
+    
     if (response.ok) {
       const data = await response.json();
-      return {
-        success: true,
-        data: transformReservaToFlight(data)
-      };
+      console.log('📅 Datos de reserva encontrados:', data);
+      if (data.success && data.data) {
+        const transformedFlight = transformReservaToFlight(data.data);
+        console.log('✈️ Vuelo transformado desde reserva:', transformedFlight);
+        return {
+          success: true,
+          data: transformedFlight
+        };
+      } else if (data.success === false) {
+        console.log('❌ Búsqueda de reserva sin resultados:', data.message);
+      }
+    } else if (response.status === 404) {
+      console.log('🔍 Reserva no encontrada (404)');
+    } else {
+      const errorText = await response.text();
+      console.log(`❌ Error en respuesta de reservas: ${response.status} - ${errorText}`);
     }
 
     // Si no se encuentra en ningún lado
+    console.log('❌ No se encontró el código en compras ni reservas');
     return {
       success: false,
-      message: 'No se encontró ninguna reserva o compra con ese código'
+      message: `No se encontró ninguna reserva o compra con el código "${code}". Verifique que el código sea correcto y que corresponda a una compra confirmada.`
     };
 
   } catch (error) {
-    console.error('Error buscando por código:', error);
+    console.error('❌ Error buscando por código:', error);
     return {
       success: false,
       error: 'Error al buscar el código de reserva/compra'
@@ -234,94 +268,133 @@ export const getUserFlights = async (clientId: string): Promise<CheckInResponse>
 
 // Transformar datos de compra a formato Flight
 const transformCompraToFlight = (compra: any): Flight => {
-  const fechaSalida = new Date(compra.fechasalida);
+  console.log('🔄 Transformando compra:', compra);
+  
+  // Construir fecha y hora completa del vuelo
+  const fechaVuelo = new Date(compra.fechasalida);
+  const horaVuelo = compra.horasalida || '00:00';
+  
+  // Crear fecha completa con hora
+  const [horas, minutos] = horaVuelo.split(':').map(Number);
+  fechaVuelo.setHours(horas, minutos, 0, 0);
+  
   const fechaActual = new Date();
-  const horasHastaVuelo = (fechaSalida.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+  const horasHastaVuelo = (fechaVuelo.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+  
+  console.log(`📅 Fecha del vuelo: ${fechaVuelo.toLocaleString('es-CO')}`);
+  console.log(`🕐 Fecha actual: ${fechaActual.toLocaleString('es-CO')}`);
+  console.log(`⏰ Horas hasta el vuelo: ${horasHastaVuelo.toFixed(2)}`);
   
   // Determinar estado del check-in
   let checkInStatus: Flight['checkInStatus'] = 'pending';
   let checkInWindow = '';
   
-  if (horasHastaVuelo <= 24 && horasHastaVuelo > 1) {
+  if (horasHastaVuelo <= 24 && horasHastaVuelo > 0.5) {
     checkInStatus = 'available';
     checkInWindow = 'Check-in disponible';
-  } else if (horasHastaVuelo <= 1) {
+  } else if (horasHastaVuelo <= 0.5 && horasHastaVuelo > 0) {
     checkInStatus = 'closed';
-    checkInWindow = 'Check-in cerrado';
+    checkInWindow = 'Check-in cerrado - Faltan menos de 30 minutos para el vuelo';
+  } else if (horasHastaVuelo <= 0) {
+    checkInStatus = 'closed';
+    checkInWindow = 'Vuelo ya partió';
   } else {
     checkInStatus = 'pending';
-    checkInWindow = `Disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
+    checkInWindow = `Check-in disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
   }
+  
+  console.log(`🎫 Estado del check-in: ${checkInStatus} - ${checkInWindow}`);
 
-  return {
-    id: compra.idcompra.toString(),
-    flightNumber: `VV-${compra.idvuelo}`,
-    route: `${compra.origen} → ${compra.destino}`,
-    origin: compra.origen,
-    destination: compra.destino,
-    date: fechaSalida.toLocaleDateString('es-CO', { 
+  const transformedFlight: Flight = {
+    id: (compra.idcompra || compra.id || 'unknown').toString(),
+    flightNumber: `VV-${compra.idvuelo || compra.flightId || 'N/A'}`,
+    route: `${compra.origen || 'N/A'} → ${compra.destino || 'N/A'}`,
+    origin: compra.origen || 'N/A',
+    destination: compra.destino || 'N/A',
+    date: fechaVuelo.toLocaleDateString('es-CO', { 
+      weekday: 'long',
       year: 'numeric', 
       month: 'long', 
       day: 'numeric' 
     }),
-    departureTime: compra.horasalida,
+    departureTime: compra.horasalida || 'N/A',
     arrivalTime: compra.horallegada,
-    duration: `${Math.floor(compra.duracion / 60)}h ${compra.duracion % 60}m`,
-    aircraft: compra.aerolinea || 'Boeing 737',
-    class: compra.viajeros?.[0]?.clase === 'primera' ? 'Primera Clase' : 'Económica',
+    duration: compra.duracion ? `${Math.floor(compra.duracion / 60)}h ${compra.duracion % 60}m` : 'N/A',
+    class: (compra.viajeros && compra.viajeros[0] && compra.viajeros[0].clase === 'primera') ? 'Primera Clase' : 'Económica',
+    status: 'available',
+    aircraft: 'Boeing 737', // Valor por defecto
     terminal: 'Terminal 1',
     gate: undefined,
-    status: 'available',
     checkInStatus,
     checkInWindow,
-    timeUntilCheckIn: `${Math.ceil(horasHastaVuelo)}h`,
-    codigoCompra: compra.codigocompra,
-    viajeros: compra.viajeros
+    timeUntilCheckIn: `${Math.ceil(Math.max(0, horasHastaVuelo))}h`,
+    codigoCompra: compra.codigocompra || compra.codigoCompra,
+    viajeros: compra.viajeros || []
   };
+  
+  console.log('✈️ Vuelo transformado desde compra:', transformedFlight);
+  return transformedFlight;
 };
 
 // Transformar datos de reserva a formato Flight
 const transformReservaToFlight = (reserva: any): Flight => {
-  const fechaSalida = new Date(reserva.fechasalida);
+  console.log('🔄 Transformando reserva:', reserva);
+  
+  // Construir fecha y hora completa del vuelo
+  const fechaVuelo = new Date(reserva.fechasalida);
+  const horaVuelo = reserva.horasalida || '00:00';
+  
+  // Crear fecha completa con hora
+  const [horas, minutos] = horaVuelo.split(':').map(Number);
+  fechaVuelo.setHours(horas, minutos, 0, 0);
+  
   const fechaActual = new Date();
-  const horasHastaVuelo = (fechaSalida.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+  const horasHastaVuelo = (fechaVuelo.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+  
+  console.log(`📅 Reserva - Fecha del vuelo: ${fechaVuelo.toLocaleString('es-CO')}`);
+  console.log(`🕐 Reserva - Fecha actual: ${fechaActual.toLocaleString('es-CO')}`);
+  console.log(`⏰ Reserva - Horas hasta el vuelo: ${horasHastaVuelo.toFixed(2)}`);
   
   // Las reservas no pueden hacer check-in hasta que se conviertan en compras
   let checkInStatus: Flight['checkInStatus'] = 'closed';
   let checkInWindow = 'Debe completar el pago para hacer check-in';
   
   // Verificar si la reserva está vencida
-  if (reserva.estado === 'expirada' || new Date(reserva.fechaexpiracion) < fechaActual) {
+  if (reserva.estado === 'expirada' || (reserva.fechaexpiracion && new Date(reserva.fechaexpiracion) < fechaActual)) {
     checkInWindow = 'Reserva expirada';
-  } else if (reserva.estado === 'pendiente') {
-    checkInWindow = 'Pendiente de pago';
+  } else if (reserva.estado === 'pendiente' || reserva.estado === 'activa') {
+    checkInWindow = 'Pendiente de pago - Complete el pago para hacer check-in';
   }
 
-  return {
-    id: reserva.idreserva.toString(),
-    flightNumber: `VV-${reserva.idvuelo}`,
-    route: `${reserva.origen} → ${reserva.destino}`,
-    origin: reserva.origen,
-    destination: reserva.destino,
-    date: fechaSalida.toLocaleDateString('es-CO', { 
+  const transformedFlight: Flight = {
+    id: (reserva.idreserva || reserva.id || 'unknown').toString(),
+    flightNumber: `VV-${reserva.idvuelo || reserva.flightId || 'N/A'}`,
+    route: `${reserva.origen || 'N/A'} → ${reserva.destino || 'N/A'}`,
+    origin: reserva.origen || 'N/A',
+    destination: reserva.destino || 'N/A',
+    date: fechaVuelo.toLocaleDateString('es-CO', { 
+      weekday: 'long',
       year: 'numeric', 
       month: 'long', 
       day: 'numeric' 
     }),
-    departureTime: reserva.horasalida,
+    departureTime: reserva.horasalida || 'N/A',
     arrivalTime: reserva.horallegada,
-    duration: `${Math.floor(reserva.duracion / 60)}h ${reserva.duracion % 60}m`,
-    aircraft: reserva.aerolinea || 'Boeing 737',
-    class: reserva.viajeros?.[0]?.clase === 'primera' ? 'Primera Clase' : 'Económica',
+    duration: reserva.duracion ? `${Math.floor(reserva.duracion / 60)}h ${reserva.duracion % 60}m` : 'N/A',
+    class: (reserva.viajeros && reserva.viajeros[0] && reserva.viajeros[0].clase === 'primera') ? 'Primera Clase' : 'Económica',
+    status: reserva.estado === 'pendiente' || reserva.estado === 'activa' ? 'not_available' : 'available',
+    aircraft: 'Boeing 737', // Valor por defecto
     terminal: 'Terminal 1',
     gate: undefined,
-    status: reserva.estado === 'pendiente' ? 'not_available' : 'available',
     checkInStatus,
     checkInWindow,
     timeUntilCheckIn: 'No disponible',
-    codigoReserva: reserva.codigoreserva,
-    viajeros: reserva.viajeros
+    codigoReserva: reserva.codigoreserva || reserva.codigoReserva,
+    viajeros: reserva.viajeros || []
   };
+  
+  console.log('✈️ Vuelo transformado desde reserva:', transformedFlight);
+  return transformedFlight;
 };
 
 export default {

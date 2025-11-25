@@ -33,13 +33,13 @@ export const getReservaByCodigo = async (codigo) => {
   const query = `
     SELECT 
       r.*,
-      v.origen, v.destino, v.fechasalida, v.horasalida, v.fechallegada, v.horallegada,
-      v.aerolinea, v.costo, v.duracion,
+      v.origen, v.destino, v.fechaSalida, v.horaSalida, v.fechaLlegada, v.horaLlegada,
+      v.costo, v.duracion,
       c.nombre as cliente_nombre, c.apellido as cliente_apellido,
       vr.documento, vr.nombres, vr.apellidos, vr.numerosilla, vr.clase
     FROM reserva r
-    JOIN vuelos v ON r.idvuelo = v.idvuelo
-    JOIN clientes c ON r.idcliente = c.idcliente
+    JOIN Vuelo v ON r.idvuelo = v.idVuelo
+    JOIN Cliente c ON r.idcliente = c.idcliente
     LEFT JOIN viajeros_reserva vr ON r.idreserva = vr.idreserva
     WHERE r.codigoreserva = $1
   `;
@@ -70,12 +70,12 @@ export const getReservasByDocumento = async (documento) => {
   const query = `
     SELECT 
       r.*,
-      v.origen, v.destino, v.fechasalida, v.horasalida, v.fechallegada, v.horallegada,
-      v.aerolinea, v.costo, v.duracion,
+      v.origen, v.destino, v.fechaSalida, v.horaSalida, v.fechaLlegada, v.horaLlegada,
+      v.costo, v.duracion,
       vr.nombres, vr.apellidos, vr.numerosilla, vr.clase
     FROM viajeros_reserva vr
     JOIN reserva r ON vr.idreserva = r.idreserva
-    JOIN vuelos v ON r.idvuelo = v.idvuelo
+    JOIN Vuelo v ON r.idvuelo = v.idVuelo
     WHERE vr.documento = $1
     AND r.estado != 'cancelada'
     ORDER BY r.fechareserva DESC
@@ -89,15 +89,12 @@ export const getReservasByCliente = async (idCliente) => {
   const query = `
     SELECT 
       r.*,
-      v.origen, v.destino, v.fechasalida, v.horasalida, v.fechallegada, v.horallegada,
-      v.aerolinea, v.costo, v.duracion,
-      COUNT(vr.idviajero) as cantidad_viajeros
+      v.origen, v.destino, v.fechaSalida, v.horaSalida, v.fechaLlegada, v.horaLlegada,
+      v.costo, v.duracion
     FROM reserva r
-    JOIN vuelos v ON r.idvuelo = v.idvuelo
-    LEFT JOIN viajeros_reserva vr ON r.idreserva = vr.idreserva
+    JOIN Vuelo v ON r.idvuelo = v.idVuelo
     WHERE r.idcliente = $1
     AND r.estado != 'cancelada'
-    GROUP BY r.idreserva, v.idvuelo
     ORDER BY r.fechareserva DESC
   `;
   const result = await executeQuery(query, [idCliente], `getReservasByCliente(${idCliente})`);

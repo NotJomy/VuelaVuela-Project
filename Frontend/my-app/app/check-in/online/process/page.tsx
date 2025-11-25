@@ -11,6 +11,7 @@ import {
   Stepper,
   Step,
   StepLabel,
+  StepContent,
   TextField,
   Fade,
   Alert,
@@ -42,6 +43,12 @@ interface FlightData {
   gate?: string;
   codigoReserva?: string;
   codigoCompra?: string;
+  viajeros?: Array<{
+    numerosilla: string;
+    nombres: string;
+    apellidos: string;
+    documento: string;
+  }>;
 }
 
 interface PassengerData {
@@ -125,8 +132,21 @@ function CheckInProcessContent() {
             gate: "A12",
             codigoReserva: foundFlight.codigoReserva,
             codigoCompra: foundFlight.codigoCompra,
+            viajeros: foundFlight.viajeros || [], // Incluir información de viajeros
           };
           setFlightData(flightInfo);
+          
+          // Si hay viajeros con asientos asignados, establecer el asiento actual
+          if (foundFlight.viajeros && foundFlight.viajeros.length > 0) {
+            const userSeat = foundFlight.viajeros[0].numerosilla;
+            if (userSeat) {
+              setSeatData({
+                seatNumber: userSeat,
+                seatType: userSeat.charAt(0) <= 'F' && parseInt(userSeat.slice(1)) <= 5 ? 'premium' : 'economy',
+                hasChanged: false
+              });
+            }
+          }
         } else {
           // Mock data si no se encuentra
           const mockFlightData: FlightData = {
@@ -294,15 +314,53 @@ function CheckInProcessContent() {
   // Manejar el retorno de las páginas de selección
   useEffect(() => {
     const handleReturnFromSelection = () => {
+      // Restaurar paso del check-in si se guardó previamente
+      const savedStep = sessionStorage.getItem('checkInStep');
+      if (savedStep) {
+        const stepNum = parseInt(savedStep);
+        if (!isNaN(stepNum) && stepNum >= 0 && stepNum <= 3) {
+          setActiveStep(stepNum);
+        }
+        sessionStorage.removeItem('checkInStep');
+      }
+
       // Verificar si volvemos de selección de asiento
       const selectedSeat = sessionStorage.getItem('selectedSeat');
+      const checkInSeatInfo = sessionStorage.getItem('checkInSeatInfo');
+      
       if (selectedSeat) {
+        let seatType = 'economy';
+        
+        // Usar la información del asiento si está disponible
+        if (checkInSeatInfo) {
+          try {
+            const seatInfo = JSON.parse(checkInSeatInfo);
+            seatType = seatInfo.seatType || 'economy';
+          } catch (error) {
+            console.error('Error parsing seat info:', error);
+          }
+        } else {
+          // Fallback al cálculo anterior
+          seatType = selectedSeat.charAt(0) <= 'F' && parseInt(selectedSeat.slice(1)) <= 5 ? 'premium' : 'economy';
+        }
+        
         setSeatData({
           seatNumber: selectedSeat,
-          seatType: selectedSeat.charAt(0) <= 'F' && parseInt(selectedSeat.slice(1)) <= 5 ? 'premium' : 'economy',
+          seatType: seatType,
           hasChanged: true
         });
+        
+        // Limpiar sessionStorage
         sessionStorage.removeItem('selectedSeat');
+        sessionStorage.removeItem('checkInSeatInfo');
+        
+        // Si estamos en el paso de selección de asientos (paso 1), avanzar al siguiente
+        setActiveStep(prevStep => {
+          if (prevStep === 1) {
+            return prevStep + 1;
+          }
+          return prevStep;
+        });
       }
 
       // Verificar si volvemos de selección de equipaje
@@ -336,6 +394,11 @@ function CheckInProcessContent() {
   };
 
   const renderStepContent = (step: number) => {
+    // Solo mostrar contenido para el paso activo
+    if (step !== activeStep) {
+      return null;
+    }
+    
     switch (step) {
       case 0:
         return (
@@ -425,7 +488,8 @@ function CheckInProcessContent() {
                   onClick={() => {
                     // Guardar estado actual y navegar a selección de asientos
                     sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
-                    sessionStorage.setItem('checkInStep', '1');
+                    sessionStorage.setItem('checkInStep', activeStep.toString());
+                    sessionStorage.setItem('checkInReturnUrl', window.location.href);
                     router.push(`/seleccion-asiento?flightId=${flightData?.id}&returnTo=checkin`);
                   }}
                   sx={{ mt: 2, borderRadius: "8px", textTransform: "none" }}
@@ -454,7 +518,8 @@ function CheckInProcessContent() {
                   onClick={() => {
                     // Guardar estado actual y navegar a selección de asientos
                     sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
-                    sessionStorage.setItem('checkInStep', '1');
+                    sessionStorage.setItem('checkInStep', activeStep.toString());
+                    sessionStorage.setItem('checkInReturnUrl', window.location.href);
                     router.push(`/seleccion-asiento?flightId=${flightData?.id}&returnTo=checkin`);
                   }}
                   sx={{ 
@@ -883,8 +948,8 @@ function CheckInProcessContent() {
             </div>
 
             {/* Stepper */}
-            <Stepper activeStep={activeStep} sx={{ mb: 3 }}>
-              {steps.map((label) => (
+            <Stepper activeStep={activeStep} orientation="vertical" sx={{ mb: 3 }}>
+              {steps.map((label, index) => (
                 <Step key={label}>
                   <StepLabel
                     sx={{
@@ -896,12 +961,10 @@ function CheckInProcessContent() {
                   >
                     {label}
                   </StepLabel>
+                  {renderStepContent(index)}
                 </Step>
               ))}
             </Stepper>
-
-            {/* Step Content */}
-            {renderStepContent(activeStep)}
 
             {/* Navigation Buttons */}
             <Box sx={{ display: "flex", justifyContent: "space-between", mt: 3 }}>

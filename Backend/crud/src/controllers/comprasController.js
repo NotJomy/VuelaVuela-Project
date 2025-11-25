@@ -24,7 +24,7 @@ async function asignarAsientos(idvuelo, cantidad, clase, estadoAsiento = 'ocupad
     
     // Obtener información del vuelo y sus asientos
     const vueloResult = await pool.query(
-      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      'SELECT asientos FROM Vuelo WHERE idVuelo = $1',
       [idvuelo]
     );
 
@@ -159,7 +159,7 @@ export const crearCompra = async (req, res) => {
 
     // 1. Verificar disponibilidad de asientos
     const vueloResult = await client.query(
-      'SELECT * FROM vuelo WHERE idvuelo = $1',
+      'SELECT * FROM Vuelo WHERE idVuelo = $1',
       [idvuelo]
     );
 
@@ -368,7 +368,6 @@ export const getCompraByCodigo = async (req, res) => {
         v.fechallegada,
         v.horallegada,
         v.duracion,
-        v.aerolinea,
         cl.nombre as cliente_nombre,
         cl.apellido as cliente_apellido,
         vc.documento,
@@ -404,14 +403,46 @@ export const getCompraByCodigo = async (req, res) => {
       correo: row.correo
     })).filter(v => v.documento);
 
+    // Calcular estado del check-in correctamente
+    const fechaVuelo = new Date(compra.fechasalida);
+    const horaVuelo = compra.horasalida || '00:00';
+    
+    // Parsear hora y agregarla a la fecha
+    const [horas, minutos] = horaVuelo.split(':').map(Number);
+    fechaVuelo.setHours(horas, minutos, 0, 0);
+    
+    const fechaActual = new Date();
+    const horasHastaVuelo = (fechaVuelo.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+    
+    console.log(`🔍 Compra ${codigo}: Vuelo ${fechaVuelo.toLocaleString('es-CO')} (en ${horasHastaVuelo.toFixed(2)}h)`);
+    
+    let checkInStatus = 'pending';
+    let checkInWindow = '';
+    
+    if (horasHastaVuelo <= 24 && horasHastaVuelo > 0.5) {
+      checkInStatus = 'available';
+      checkInWindow = 'Check-in disponible';
+    } else if (horasHastaVuelo <= 0.5 && horasHastaVuelo > 0) {
+      checkInStatus = 'closed';
+      checkInWindow = 'Check-in cerrado - Faltan menos de 30 minutos';
+    } else if (horasHastaVuelo <= 0) {
+      checkInStatus = 'closed';
+      checkInWindow = 'Vuelo ya partió';
+    } else {
+      checkInStatus = 'pending';
+      checkInWindow = `Check-in disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
+    }
+
     res.json({
       success: true,
       data: {
         ...compra,
         viajeros,
-        checkInStatus: 'available', // Determinar estado real del check-in
+        checkInStatus,
+        checkInWindow,
         flightNumber: `VV-${compra.idvuelo}`,
-        route: `${compra.origen} → ${compra.destino}`
+        route: `${compra.origen} → ${compra.destino}`,
+        aerolinea: 'VuelaVuela' // Valor por defecto ya que no está en la BD
       }
     });
   } catch (error) {
@@ -471,33 +502,48 @@ export const getComprasByDocumento = async (req, res) => {
     console.log(`✅ Compras encontradas: ${result.rows.length}`);
 
     const comprasConEstado = result.rows.map(compra => {
-      const fechaSalida = new Date(compra.fechasalida);
+      // Construir fecha y hora completa del vuelo
+      const fechaVuelo = new Date(compra.fechasalida);
+      const horaVuelo = compra.horasalida || '00:00';
+      
+      // Parsear hora y agregarla a la fecha
+      const [horas, minutos] = horaVuelo.split(':').map(Number);
+      fechaVuelo.setHours(horas, minutos, 0, 0);
+      
       const fechaActual = new Date();
-      const horasHastaVuelo = (fechaSalida.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+      const horasHastaVuelo = (fechaVuelo.getTime() - fechaActual.getTime()) / (1000 * 60 * 60);
+      
+      console.log(`🕰️ Vuelo ${compra.idvuelo}: ${fechaVuelo.toLocaleString('es-CO')} (en ${horasHastaVuelo.toFixed(2)}h)`);
       
       // Determinar estado del check-in
       let checkInStatus = 'pending';
       let checkInWindow = '';
       
-      if (horasHastaVuelo <= 24 && horasHastaVuelo > 1) {
+      if (horasHastaVuelo <= 24 && horasHastaVuelo > 0.5) {
         checkInStatus = 'available';
         checkInWindow = 'Check-in disponible';
-      } else if (horasHastaVuelo <= 1) {
+      } else if (horasHastaVuelo <= 0.5 && horasHastaVuelo > 0) {
         checkInStatus = 'closed';
-        checkInWindow = 'Check-in cerrado';
+        checkInWindow = 'Check-in cerrado - Faltan menos de 30 minutos';
+      } else if (horasHastaVuelo <= 0) {
+        checkInStatus = 'closed';
+        checkInWindow = 'Vuelo ya partió';
       } else {
         checkInStatus = 'pending';
-        checkInWindow = `Disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
+        checkInWindow = `Check-in disponible en ${Math.ceil(horasHastaVuelo - 24)} horas`;
       }
 
       return {
         ...compra,
         checkInStatus,
         flightNumber: `VV-${compra.idvuelo}`,
+        numeroVuelo: compra.codigovuelo,
+        codigoVuelo: compra.codigovuelo,
         route: `${compra.origen} → ${compra.destino}`,
         checkInWindow,
         numerosilla: '12A', // Valor por defecto
-        clase: 'economica' // Valor por defecto
+        clase: 'economica', // Valor por defecto
+        aerolinea: 'VuelaVuela' // Valor por defecto
       };
     });
 
@@ -570,7 +616,7 @@ export const cancelarCompra = async (req, res) => {
     
     // Obtener JSON actual de asientos
     const vueloAsientosResult = await client.query(
-      'SELECT asientos FROM vuelo WHERE idvuelo = $1',
+      'SELECT asientos FROM Vuelo WHERE idVuelo = $1',
       [compra.idvuelo]
     );
     

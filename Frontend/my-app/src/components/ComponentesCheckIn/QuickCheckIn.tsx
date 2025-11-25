@@ -112,43 +112,81 @@ export default function QuickCheckIn() {
     setError("");
 
     try {
+      console.log(`🔍 Iniciando búsqueda por ${checkInMethod}: ${inputValue}`);
       let result;
       
       if (checkInMethod === "codigo") {
+        console.log(`📞 Llamando searchByCode con: ${inputValue.trim().toUpperCase()}`);
         result = await searchByCode(inputValue.trim().toUpperCase());
+        console.log('📊 Resultado de searchByCode:', result);
       } else {
+        console.log(`📞 Llamando searchByDocument con: ${inputValue.trim()}`);
         result = await searchByDocument(inputValue.trim());
+        console.log('📊 Resultado de searchByDocument:', result);
       }
       
-      if (result.success && result.data) {
+      if (result.success) {
         if (checkInMethod === "codigo") {
           // Resultado único para código
           const flight = result.data;
+          console.log('✈️ Vuelo encontrado:', flight);
+          
+          if (!flight) {
+            setError('No se encontró ninguna reserva o compra con ese código');
+            return;
+          }
+          
+          console.log('🎫 Estado del check-in:', flight.checkInStatus);
+          
           if (flight.checkInStatus === 'available') {
             // Redirigir directamente al proceso de check-in
+            console.log('✅ Check-in disponible, redirigiendo...');
             sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
             router.push(`/check-in/online/process?flightId=${flight.id}`);
           } else {
-            setError(`Check-in no disponible: ${flight.checkInWindow}`);
+            console.log('❌ Check-in no disponible:', flight.checkInWindow);
+            let errorMsg = 'Check-in no disponible';
+            if (flight.checkInWindow) {
+              errorMsg += `: ${flight.checkInWindow}`;
+            }
+            setError(errorMsg);
           }
         } else {
           // Múltiples resultados para documento
-          const flights = result.data;
+          const flights = result.data || [];
+          console.log(`✈️ ${flights.length} vuelos encontrados para documento`);
+          
           if (flights.length === 0) {
-            setError("No se encontraron vuelos asociados a este documento");
+            setError('No se encontraron vuelos asociados a este documento. Verifique que el número de documento sea correcto.');
           } else {
-            // Guardar resultados en sessionStorage para mostrarlos
-            sessionStorage.setItem('checkInFlights', JSON.stringify(flights));
-            router.push('/check-in/results');
+            // Verificar si hay vuelos con check-in disponible
+            const vuelosDisponibles = flights.filter(f => f.checkInStatus === 'available');
+            if (vuelosDisponibles.length === 0) {
+              setError(`Se encontraron ${flights.length} vuelo(s) pero ninguno tiene check-in disponible en este momento.`);
+            } else {
+              // Guardar resultados en sessionStorage para mostrarlos
+              sessionStorage.setItem('checkInFlights', JSON.stringify(flights));
+              router.push('/check-in/results');
+            }
           }
         }
       } else {
-        setError(result.message || result.error || 
-          `No se encontró una reserva o compra con el ${checkInMethod === "codigo" ? "código" : "número de documento"} proporcionado`);
+        console.log('❌ Error en la respuesta:', result);
+        let errorMessage;
+        
+        if (result.error && result.error.includes('connection') || result.error && result.error.includes('network')) {
+          errorMessage = 'Error de conexión. Verifique su conexión a internet e intente nuevamente.';
+        } else {
+          errorMessage = result.message || result.error || 
+            `No se encontró una reserva o compra con el ${checkInMethod === "codigo" ? "código" : "número de documento"} proporcionado`;
+        }
+        
+        console.log('📄 Mensaje de error:', errorMessage);
+        setError(errorMessage);
       }
     } catch (err) {
-      console.error('Error en check-in:', err);
-      setError("Ha ocurrido un error. Por favor intente nuevamente.");
+      console.error('❌ Error en check-in:', err);
+      setError("Ha ocurrido un error de conexión. Por favor verifique su conexión a internet e intente nuevamente.");
     } finally {
       setLoading(false);
     }
@@ -509,18 +547,84 @@ export default function QuickCheckIn() {
       </form>
 
       {/* Additional Help */}
-      <Box className="mt-8 p-5 bg-slate-50 rounded-xl border border-slate-200">
-        <Box className="flex items-center mb-3">
-          <Icon name="Info" className="text-blue-500 mr-2" />
-          <Typography variant="h6" className="font-semibold text-gray-700">
-            ¿Necesitas ayuda?
+      <Box className="mt-8 p-5 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
+        <Box className="flex items-center mb-4">
+          <Icon name="Info" className="text-blue-600 mr-2" sx={{ fontSize: '1.25rem' }} />
+          <Typography 
+            sx={{
+              fontSize: '1rem',
+              fontWeight: '600',
+              color: '#1e40af',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            }}
+          >
+            ¿Cómo encontrar tu código?
           </Typography>
         </Box>
-        <Typography variant="body2" className="text-slate-600 leading-relaxed">
-          • El check-in está disponible 24 horas antes de tu vuelo<br/>
-          • Si tienes problemas, verifica que el código o documento esté correcto<br/>
-          • Para asistencia inmediata, contacta a nuestro servicio al cliente
-        </Typography>
+        
+        <div className="space-y-3">
+          <div className="bg-white p-3 rounded-lg border border-blue-100">
+            <Typography 
+              sx={{
+                fontSize: '0.875rem',
+                fontWeight: '600',
+                color: '#374151',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                mb: 1,
+              }}
+            >
+              💳 Código de Compra
+            </Typography>
+            <Typography 
+              sx={{
+                fontSize: '0.8125rem',
+                color: '#6b7280',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segue UI", Roboto, sans-serif',
+                lineHeight: 1.4,
+              }}
+            >
+              Formato: <strong>CMP-XXXXXX</strong> - Lo encuentras en tu email de confirmación de pago
+            </Typography>
+          </div>
+          
+          <div className="bg-white p-3 rounded-lg border border-blue-100">
+            <Typography 
+              sx={{
+                fontSize: '0.875rem',
+                fontWeight: '600',
+                color: '#374151',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                mb: 1,
+              }}
+            >
+              📅 Código de Reserva
+            </Typography>
+            <Typography 
+              sx={{
+                fontSize: '0.8125rem',
+                color: '#6b7280',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                lineHeight: 1.4,
+              }}
+            >
+              Formato: <strong>RSV-XXXXXX</strong> - Lo encuentras en tu email de reserva (debes completar el pago primero)
+            </Typography>
+          </div>
+          
+          <div className="bg-amber-50 p-3 rounded-lg border border-amber-200">
+            <Typography 
+              sx={{
+                fontSize: '0.8125rem',
+                color: '#92400e',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                lineHeight: 1.4,
+                fontWeight: '500',
+              }}
+            >
+              ℹ️ <strong>Importante:</strong> El check-in solo está disponible 24 horas antes de tu vuelo y únicamente para compras confirmadas.
+            </Typography>
+          </div>
+        </div>
       </Box>
     </Box>
   );
