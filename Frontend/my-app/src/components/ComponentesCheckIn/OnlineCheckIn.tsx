@@ -15,44 +15,11 @@ import {
   Chip,
   Divider,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
 import { Icon } from "../index";
 import { useAuth } from "../../contexts/AuthContext";
 import { getUserFlights, type Flight } from "../../services/checkInService";
 import { getUserFlightHistory, FlightHistoryItem } from "../../services/flightHistoryService_v2";
-
-// Styled Components
-const FlightCard = styled(Card)({
-  marginBottom: "16px",
-  border: "1px solid #e2e8f0",
-  borderRadius: "16px",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 32px rgba(0, 0, 0, 0.12)",
-    borderColor: "#3b82f6",
-  },
-});
-
-const CheckInButton = styled(Button)({
-  backgroundColor: "#22c55e",
-  color: "white",
-  fontWeight: "600",
-  borderRadius: "8px",
-  textTransform: "none",
-  padding: "10px 20px",
-  boxShadow: "0 2px 8px rgba(34, 197, 94, 0.3)",
-  "&:hover": {
-    backgroundColor: "#16a34a",
-    boxShadow: "0 4px 12px rgba(34, 197, 94, 0.4)",
-  },
-});
-
-const DisabledText = styled(Typography)({
-  color: "#9ca3af",
-  fontSize: "0.875rem",
-  fontWeight: "500",
-});
+import { getTextFieldStyles } from "../../styles/tailwind-components";
 
 // Los tipos vienen del servicio
 
@@ -433,17 +400,9 @@ export default function OnlineCheckIn() {
 
   if (loading) {
     return (
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "400px",
-        }}
-      >
-        <CircularProgress size={60} sx={{ color: "#1e40af", mb: 3 }} />
-        <Typography variant="h6" sx={{ textAlign: "center", color: "#64748b" }}>
+      <Box className="flex flex-col items-center justify-center min-h-[400px]">
+        <CircularProgress size={60} className="text-blue-900 mb-4" />
+        <Typography variant="h6" className="text-center text-slate-600">
           Cargando tus vuelos...
         </Typography>
       </Box>
@@ -454,7 +413,7 @@ export default function OnlineCheckIn() {
     return (
       <Alert 
         severity="error" 
-        sx={{ borderRadius: "12px" }}
+        className="rounded-xl"
         action={
           !user ? (
             <Button 
@@ -473,78 +432,47 @@ export default function OnlineCheckIn() {
   }
 
   return (
-    <Box>
+    <Box className="max-w-6xl mx-auto">
       {/* Header */}
-      <Box sx={{ mb: 4 }}>
+      <Box className="mb-8">
         <Typography 
           variant="h4" 
-          sx={{ 
-            fontWeight: "bold", 
-            color: "#1e3a8a", 
-            mb: 2 
-          }}
+          className="font-bold text-blue-900 mb-3"
         >
           Mis Vuelos
         </Typography>
         <Typography 
           variant="body1" 
-          sx={{ 
-            color: "#64748b",
-            fontSize: "1.1rem",
-            mb: 3
-          }}
+          className="text-slate-600 text-lg mb-6"
         >
           Gestiona el check-in de todos tus vuelos comprados y reservados
         </Typography>
 
         {/* Stats */}
-        <Box sx={{ 
-          display: "grid", 
-          gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, 
-          gap: 2,
-          mb: 4 
-        }}>
-          <Box sx={{ 
-            textAlign: "center",
-            padding: "16px",
-            borderRadius: "12px",
-            backgroundColor: "#f0f9ff",
-            border: "1px solid #e0f2fe",
-          }}>
-            <Typography variant="h4" sx={{ fontWeight: "bold", color: "#0369a1" }}>
+        <Box className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <Box className="text-center p-4 rounded-xl bg-sky-50 border border-sky-100">
+            <Typography variant="h4" className="font-bold text-sky-700">
               {totalFlights}
             </Typography>
-            <Typography variant="body2" sx={{ color: "#64748b", fontWeight: "500" }}>
+            <Typography variant="body2" className="text-slate-600 font-medium">
               Total de Vuelos
             </Typography>
           </Box>
 
-          <Box sx={{ 
-            textAlign: "center",
-            padding: "16px",
-            borderRadius: "12px",
-            backgroundColor: "#f0fdf4",
-            border: "1px solid #dcfce7",
-          }}>
-            <Typography variant="h4" sx={{ fontWeight: "bold", color: "#166534" }}>
+          <Box className="text-center p-4 rounded-xl bg-green-50 border border-green-100">
+            <Typography variant="h4" className="font-bold text-green-700">
               {availableFlights}
             </Typography>
-            <Typography variant="body2" sx={{ color: "#64748b", fontWeight: "500" }}>
+            <Typography variant="body2" className="text-slate-600 font-medium">
               Check-In Disponible
             </Typography>
           </Box>
 
-          <Box sx={{ 
-            textAlign: "center",
-            padding: "16px",
-            borderRadius: "12px",
-            backgroundColor: "#fefce8",
-            border: "1px solid #fef3c7",
-          }}>
-            <Typography variant="h4" sx={{ fontWeight: "bold", color: "#ca8a04" }}>
+          <Box className="text-center p-4 rounded-xl bg-yellow-50 border border-yellow-100">
+            <Typography variant="h4" className="font-bold text-yellow-700">
               {transformedFlights.filter(f => f.status === "not_available").length}
             </Typography>
-            <Typography variant="body2" sx={{ color: "#64748b", fontWeight: "500" }}>
+            <Typography variant="body2" className="text-slate-600 font-medium">
               Reservas Activas
             </Typography>
           </Box>
@@ -556,130 +484,107 @@ export default function OnlineCheckIn() {
           placeholder="Buscar por número de vuelo, ciudad de origen o destino..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          sx={{
-            "& .MuiOutlinedInput-root": {
-              backgroundColor: "#f8fafc",
-              borderRadius: "12px",
-              "& fieldset": {
-                borderColor: "#e2e8f0",
-              },
-              "&:hover fieldset": {
-                borderColor: "#3b82f6",
-              },
-              "&.Mui-focused fieldset": {
-                borderColor: "#1e40af",
-              },
+          sx={getTextFieldStyles('base')}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Icon name="Search" className="text-slate-600" />
+                </InputAdornment>
+              ),
             },
-          }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Icon name="Search" sx={{ color: "#64748b" }} />
-              </InputAdornment>
-            ),
           }}
         />
       </Box>
 
       {/* Flights List */}
-      <Box sx={{ mb: 3 }}>
+      <Box className="mb-6">
         {filteredFlights.length > 0 ? (
           <>
-            <Typography variant="h6" sx={{ color: "#374151", fontWeight: "600", mb: 3 }}>
+            <Typography variant="h6" className="text-gray-700 font-semibold mb-5">
               {filteredFlights.length} {filteredFlights.length === 1 ? 'vuelo encontrado' : 'vuelos encontrados'}
             </Typography>
 
             {filteredFlights.map((flight) => (
-              <FlightCard key={flight.id}>
-                <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", mb: 2 }}>
+              <Card key={flight.id} className="mb-4 border border-slate-200 rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:border-blue-500">
+                <CardContent className="p-6">
+                  <Box className="flex flex-col md:flex-row items-start justify-between mb-4 gap-4">
                     {/* Flight Info */}
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 3, flex: 1 }}>
-                      <Box
-                        sx={{
-                          width: "80px",
-                          height: "60px",
-                          borderRadius: "12px",
-                          background: "linear-gradient(135deg, #0ea5e9 0%, #1e40af 100%)",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Icon name="FlightTakeoff" sx={{ color: "white", fontSize: "1.8rem" }} />
+                    <Box className="flex items-center gap-4 flex-1">
+                      <Box className="w-20 h-16 rounded-xl bg-gradient-to-br from-sky-500 to-blue-900 flex items-center justify-center flex-shrink-0">
+                        <Icon name="FlightTakeoff" className="text-white text-3xl" />
                       </Box>
                       
-                      <Box sx={{ flex: 1 }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1 }}>
-                          <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937" }}>
+                      <Box className="flex-1">
+                        <Box className="flex items-center gap-3 mb-2 flex-wrap">
+                          <Typography variant="h6" className="font-bold text-gray-800">
                             {flight.route}
                           </Typography>
                           {getStatusChip(flight)}
-
                         </Box>
-                        <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
+                        <Typography variant="body2" className="text-slate-600 mb-1">
                           {flight.flightNumber} • {flight.aircraft}
                         </Typography>
-                        <Typography variant="body2" sx={{ color: "#374151", fontWeight: "500" }}>
+                        <Typography variant="body2" className="text-gray-700 font-medium">
                           {flight.date} a las {flight.departureTime}
                         </Typography>
                       </Box>
                     </Box>
 
                     {/* Check-in Action */}
-                    <Box sx={{ textAlign: "right" }}>
+                    <Box className="text-right">
                       {flight.checkInStatus === "available" ? (
-                        <CheckInButton
+                        <Button
                           onClick={() => handleCheckIn(flight)}
                           startIcon={<Icon name="FlightTakeoff" />}
+                          className="bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg normal-case py-2.5 px-5 shadow-md hover:shadow-lg transition-all duration-300"
                         >
                           Hacer Check-In
-                        </CheckInButton>
+                        </Button>
                       ) : (
-                        <DisabledText>
+                        <Typography className="text-gray-400 text-sm font-medium">
                           {flight.checkInStatus === "closed" ? "Check-in No Disponible" : "Check-in Completado"}
-                        </DisabledText>
+                        </Typography>
                       )}
                     </Box>
                   </Box>
 
-                  <Divider sx={{ my: 2 }} />
+                  <Divider className="my-4" />
 
                   {/* Flight Details */}
-                  <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(4, 1fr)" }, gap: 3 }}>
+                  <Box className="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <Box>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}>
-                        <Icon name="CheckCircle" sx={{ fontSize: "1rem", color: "#64748b" }} />
-                        <Typography variant="caption" sx={{ color: "#64748b", fontWeight: "500" }}>
+                      <Box className="flex items-center gap-1 mb-1">
+                        <Icon name="CheckCircle" className="text-sm text-slate-600" />
+                        <Typography variant="caption" className="text-slate-600 font-medium">
                           Duración
                         </Typography>
                       </Box>
-                      <Typography variant="body2" sx={{ fontWeight: "500", color: "#374151" }}>
+                      <Typography variant="body2" className="font-medium text-gray-700">
                         {flight.duration}
                       </Typography>
                     </Box>
 
                     <Box>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}>
-                        <Icon name="Person" sx={{ fontSize: "1rem", color: "#64748b" }} />
-                        <Typography variant="caption" sx={{ color: "#64748b", fontWeight: "500" }}>
+                      <Box className="flex items-center gap-1 mb-1">
+                        <Icon name="Person" className="text-sm text-slate-600" />
+                        <Typography variant="caption" className="text-slate-600 font-medium">
                           Clase
                         </Typography>
                       </Box>
-                      <Typography variant="body2" sx={{ fontWeight: "500", color: "#374151" }}>
+                      <Typography variant="body2" className="font-medium text-gray-700">
                         {flight.class}
                       </Typography>
                     </Box>
 
                     <Box>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}>
-                        <Icon name="LocationOn" sx={{ fontSize: "1rem", color: "#64748b" }} />
-                        <Typography variant="caption" sx={{ color: "#64748b", fontWeight: "500" }}>
+                      <Box className="flex items-center gap-1 mb-1">
+                        <Icon name="LocationOn" className="text-sm text-slate-600" />
+                        <Typography variant="caption" className="text-slate-600 font-medium">
                           Terminal
                         </Typography>
                       </Box>
-                      <Typography variant="body2" sx={{ fontWeight: "500", color: "#374151" }}>
+                      <Typography variant="body2" className="font-medium text-gray-700">
                         {flight.terminal}
                       </Typography>
                     </Box>
@@ -695,38 +600,47 @@ export default function OnlineCheckIn() {
                         {flight.gate || "--"}
                       </Typography>
                     </Box>
+
+                    <Box>
+                      <Box className="flex items-center gap-1 mb-1">
+                        <Icon name="Dashboard" className="text-sm text-slate-600" />
+                        <Typography variant="caption" className="text-slate-600 font-medium">
+                          Puerta
+                        </Typography>
+                      </Box>
+                      <Typography variant="body2" className="font-medium text-gray-700">
+                        {flight.gate || "--"}
+                      </Typography>
+                    </Box>
                   </Box>
 
                   {/* Check-in Info */}
-                  <Box sx={{ 
-                    mt: 2, 
-                    p: 2, 
-                    backgroundColor: flight.checkInStatus === "available" ? "#f0fdf4" : "#fef3c7",
-                    borderRadius: "8px",
-                    border: `1px solid ${flight.checkInStatus === "available" ? "#dcfce7" : "#fef3c7"}`,
-                  }}>
-                    <Typography variant="body2" sx={{ 
-                      color: flight.checkInStatus === "available" ? "#166534" : "#d97706", 
-                      fontWeight: "500" 
-                    }}>
+                  <Box className={`mt-4 p-3 rounded-lg border ${
+                    flight.checkInStatus === "available" 
+                      ? "bg-green-50 border-green-200" 
+                      : "bg-yellow-50 border-yellow-200"
+                  }`}>
+                    <Typography variant="body2" className={`font-medium ${
+                      flight.checkInStatus === "available" ? "text-green-700" : "text-yellow-700"
+                    }`}>
                       <Icon 
                         name={flight.checkInStatus === "available" ? "CheckCircle" : "Info"} 
-                        sx={{ fontSize: "1rem", mr: 0.5, verticalAlign: "middle" }} 
+                        className="text-sm mr-1 align-middle" 
                       />
                       {flight.checkInWindow}
                     </Typography>
                   </Box>
                 </CardContent>
-              </FlightCard>
+              </Card>
             ))}
           </>
         ) : (
-          <Box sx={{ textAlign: "center", py: 8 }}>
-            <Icon name="Search" sx={{ fontSize: "4rem", color: "#cbd5e1", mb: 2 }} />
-            <Typography variant="h6" sx={{ color: "#64748b", mb: 1 }}>
+          <Box className="text-center py-16">
+            <Icon name="Search" className="text-7xl text-slate-300 mb-4" />
+            <Typography variant="h6" className="text-slate-600 mb-2">
               {searchTerm ? "No se encontraron vuelos" : "No tienes vuelos disponibles"}
             </Typography>
-            <Typography variant="body2" sx={{ color: "#9ca3af" }}>
+            <Typography variant="body2" className="text-gray-400 mb-6">
               {searchTerm 
                 ? "Intenta con otros términos de búsqueda" 
                 : "Reserva o compra un vuelo para ver tus opciones de check-in"
@@ -736,7 +650,7 @@ export default function OnlineCheckIn() {
               <Button
                 variant="contained"
                 onClick={() => router.push('/')}
-                sx={{ mt: 3 }}
+                className="mt-4 bg-gradient-to-r from-blue-900 to-blue-700 hover:from-blue-700 hover:to-blue-600 normal-case"
               >
                 Buscar Vuelos
               </Button>

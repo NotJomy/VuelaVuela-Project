@@ -35,5 +35,5 @@ export { default as Icon } from './Icons';
 export { default as ChatStatistics } from './ChatStatistics';
 
 // Check-in Components
-export { default as QuickCheckIn } from './check-in/QuickCheckIn';
-export { default as OnlineCheckIn } from './check-in/OnlineCheckIn';
+export { default as QuickCheckIn } from './ComponentesCheckIn/QuickCheckIn';
+export { default as OnlineCheckIn } from './ComponentesCheckIn/OnlineCheckIn';

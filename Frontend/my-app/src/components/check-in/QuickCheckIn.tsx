@@ -16,53 +16,49 @@ import {
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { Icon } from "../index";
-import { getTextFieldStyles } from "../../styles/tailwind-components";
 import { searchByCode, searchByDocument } from "../../services/checkInService";
 
-// Styled Components
-const RadioOption = styled(Paper)({
-  padding: "16px 20px",
-  borderRadius: "12px",
-  border: "2px solid #e2e8f0",
-  marginBottom: "16px",
-  cursor: "pointer",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    borderColor: "#3b82f6",
-    backgroundColor: "#f8fafc",
-    transform: "translateY(-1px)",
-    boxShadow: "0 4px 12px rgba(59, 130, 246, 0.15)",
+// Styled TextField con efectos similares al checkout
+const StyledTextField = styled(TextField)(({ error }) => ({
+  '& .MuiOutlinedInput-root': {
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backdropFilter: 'blur(10px)',
+    borderRadius: '12px',
+    fontSize: '1.1rem',
+    transition: 'all 0.3s ease-in-out',
+    '&:hover': {
+      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+      transform: 'translateY(-2px)',
+      boxShadow: '0 8px 16px rgba(59, 130, 246, 0.15)',
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: error ? '#ef4444' : '#3b82f6',
+        borderWidth: '2px',
+      },
+    },
+    '&.Mui-focused': {
+      backgroundColor: 'rgba(255, 255, 255, 1)',
+      transform: 'translateY(-2px)',
+      boxShadow: '0 12px 24px rgba(59, 130, 246, 0.2)',
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: error ? '#ef4444' : '#1e40af',
+        borderWidth: '2px',
+      },
+    },
+    '& .MuiOutlinedInput-notchedOutline': {
+      borderColor: error ? '#ef4444' : 'rgba(0, 0, 0, 0.23)',
+      borderWidth: '2px',
+    },
   },
-  "&.selected": {
-    borderColor: "#1e40af",
-    backgroundColor: "#dbeafe",
-    boxShadow: "0 4px 16px rgba(30, 64, 175, 0.2)",
+  '& .MuiInputLabel-root': {
+    color: error ? '#ef4444' : 'rgba(0, 0, 0, 0.6)',
+    fontSize: '1rem',
+    fontWeight: '500',
+    '&.Mui-focused': {
+      color: error ? '#ef4444' : '#1e40af',
+      fontWeight: '600',
+    },
   },
-});
-
-const CheckInButton = styled(Button)({
-  width: "100%",
-  padding: "16px",
-  fontSize: "1.1rem",
-  fontWeight: "600",
-  borderRadius: "12px",
-  background: "linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)",
-  color: "white",
-  textTransform: "none",
-  marginTop: "24px",
-  boxShadow: "0 8px 20px rgba(30, 58, 138, 0.3)",
-  transition: "all 0.3s ease",
-  "&:hover": {
-    background: "linear-gradient(135deg, #1e40af 0%, #2563eb 100%)",
-    transform: "translateY(-2px)",
-    boxShadow: "0 12px 24px rgba(30, 58, 138, 0.4)",
-  },
-  "&:disabled": {
-    background: "linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)",
-    transform: "none",
-    boxShadow: "none",
-  },
-});
+}));
 
 export default function QuickCheckIn() {
   const router = useRouter();
@@ -168,25 +164,18 @@ export default function QuickCheckIn() {
   };
 
   return (
-    <Box>
+    <Box className="max-w-3xl mx-auto">
       {/* Header */}
-      <Box sx={{ textAlign: "center", mb: 4 }}>
+      <Box className="text-center mb-8">
         <Typography 
           variant="h4" 
-          sx={{ 
-            fontWeight: "bold", 
-            color: "#1e3a8a", 
-            mb: 2 
-          }}
+          className="font-bold text-blue-900 mb-3"
         >
           Check-In Rápido
         </Typography>
         <Typography 
           variant="body1" 
-          sx={{ 
-            color: "#64748b",
-            fontSize: "1.1rem" 
-          }}
+          className="text-slate-600 text-lg"
         >
           Ingresa tu información para realizar el check-in de manera rápida y sencilla
         </Typography>
@@ -196,7 +185,7 @@ export default function QuickCheckIn() {
       {error && (
         <Alert 
           severity="error" 
-          sx={{ mb: 3, borderRadius: "12px" }}
+          className="mb-6 rounded-xl"
           onClose={() => setError("")}
         >
           {error}
@@ -205,15 +194,10 @@ export default function QuickCheckIn() {
 
       <form onSubmit={handleSubmit}>
         {/* Method Selection */}
-        <Box sx={{ mb: 4 }}>
+        <Box className="mb-8">
           <Typography 
             variant="h6" 
-            sx={{ 
-              fontSize: "1.2rem", 
-              fontWeight: "600", 
-              color: "#374151", 
-              mb: 3 
-            }}
+            className="text-xl font-semibold text-gray-700 mb-4"
           >
             Selecciona el método de check-in
           </Typography>
@@ -221,150 +205,198 @@ export default function QuickCheckIn() {
           <RadioGroup
             value={checkInMethod}
             onChange={handleCheckInMethodChange}
-            sx={{ gap: 0 }}
+            className="gap-0"
           >
             <FormControlLabel
               value="codigo"
               control={<Radio sx={{ display: "none" }} />}
               label={
-                <RadioOption className={checkInMethod === "codigo" ? "selected" : ""}>
-                  <Box sx={{ display: "flex", alignItems: "center" }}>
+                <Paper 
+                  elevation={checkInMethod === "codigo" ? 4 : 0}
+                  sx={{
+                    p: 3,
+                    borderRadius: '16px',
+                    border: '2px solid',
+                    borderColor: checkInMethod === "codigo" ? '#1e3a8a' : '#e2e8f0',
+                    mb: 2,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    background: checkInMethod === "codigo" 
+                      ? 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)'
+                      : 'rgba(255, 255, 255, 0.8)',
+                    backdropFilter: 'blur(10px)',
+                    '&:hover': {
+                      borderColor: '#3b82f6',
+                      background: checkInMethod === "codigo"
+                        ? 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)'
+                        : 'rgba(248, 250, 252, 0.95)',
+                      transform: 'translateY(-4px)',
+                      boxShadow: '0 12px 24px rgba(59, 130, 246, 0.2)',
+                    },
+                  }}
+                >
+                  <Box className="flex items-center">
                     <Box
                       sx={{
-                        width: "24px",
-                        height: "24px",
-                        borderRadius: "50%",
-                        border: "2px solid",
-                        borderColor: checkInMethod === "codigo" ? "#1e40af" : "#cbd5e1",
-                        backgroundColor: checkInMethod === "codigo" ? "#1e40af" : "transparent",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        mr: 3,
-                        transition: "all 0.2s ease",
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        border: '3px solid',
+                        borderColor: checkInMethod === "codigo" ? '#1e3a8a' : '#cbd5e1',
+                        backgroundColor: checkInMethod === "codigo" ? '#1e3a8a' : 'transparent',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        mr: 2,
+                        transition: 'all 0.3s ease',
+                        transform: checkInMethod === "codigo" ? 'scale(1.1)' : 'scale(1)',
                       }}
                     >
                       {checkInMethod === "codigo" && (
-                        <Box
+                        <Box 
                           sx={{
-                            width: "10px",
-                            height: "10px",
-                            borderRadius: "50%",
-                            backgroundColor: "white",
+                            width: '12px',
+                            height: '12px',
+                            borderRadius: '50%',
+                            backgroundColor: 'white',
+                            animation: 'pulse 1.5s ease-in-out infinite',
+                            '@keyframes pulse': {
+                              '0%, 100%': { opacity: 1 },
+                              '50%': { opacity: 0.7 },
+                            },
                           }}
                         />
                       )}
                     </Box>
                     <Box>
-                      <Typography sx={{ fontWeight: "600", color: "#374151", fontSize: "1.1rem", mb: 0.5 }}>
+                      <Typography className="font-semibold text-gray-700 text-lg mb-1">
                         Código de Reserva
                       </Typography>
-                      <Typography sx={{ color: "#64748b", fontSize: "0.9rem" }}>
+                      <Typography className="text-slate-600 text-sm">
                         Utiliza el código que recibiste al hacer tu reserva
                       </Typography>
                     </Box>
                   </Box>
-                </RadioOption>
+                </Paper>
               }
-              sx={{ m: 0, width: "100%" }}
+              className="m-0 w-full"
             />
             
             <FormControlLabel
               value="documento"
               control={<Radio sx={{ display: "none" }} />}
               label={
-                <RadioOption className={checkInMethod === "documento" ? "selected" : ""}>
-                  <Box sx={{ display: "flex", alignItems: "center" }}>
+                <Paper 
+                  elevation={checkInMethod === "documento" ? 4 : 0}
+                  sx={{
+                    p: 3,
+                    borderRadius: '16px',
+                    border: '2px solid',
+                    borderColor: checkInMethod === "documento" ? '#1e3a8a' : '#e2e8f0',
+                    mb: 2,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    background: checkInMethod === "documento" 
+                      ? 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)'
+                      : 'rgba(255, 255, 255, 0.8)',
+                    backdropFilter: 'blur(10px)',
+                    '&:hover': {
+                      borderColor: '#3b82f6',
+                      background: checkInMethod === "documento"
+                        ? 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)'
+                        : 'rgba(248, 250, 252, 0.95)',
+                      transform: 'translateY(-4px)',
+                      boxShadow: '0 12px 24px rgba(59, 130, 246, 0.2)',
+                    },
+                  }}
+                >
+                  <Box className="flex items-center">
                     <Box
                       sx={{
-                        width: "24px",
-                        height: "24px",
-                        borderRadius: "50%",
-                        border: "2px solid",
-                        borderColor: checkInMethod === "documento" ? "#1e40af" : "#cbd5e1",
-                        backgroundColor: checkInMethod === "documento" ? "#1e40af" : "transparent",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        mr: 3,
-                        transition: "all 0.2s ease",
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        border: '3px solid',
+                        borderColor: checkInMethod === "documento" ? '#1e3a8a' : '#cbd5e1',
+                        backgroundColor: checkInMethod === "documento" ? '#1e3a8a' : 'transparent',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        mr: 2,
+                        transition: 'all 0.3s ease',
+                        transform: checkInMethod === "documento" ? 'scale(1.1)' : 'scale(1)',
                       }}
                     >
                       {checkInMethod === "documento" && (
-                        <Box
+                        <Box 
                           sx={{
-                            width: "10px",
-                            height: "10px",
-                            borderRadius: "50%",
-                            backgroundColor: "white",
+                            width: '12px',
+                            height: '12px',
+                            borderRadius: '50%',
+                            backgroundColor: 'white',
+                            animation: 'pulse 1.5s ease-in-out infinite',
+                            '@keyframes pulse': {
+                              '0%, 100%': { opacity: 1 },
+                              '50%': { opacity: 0.7 },
+                            },
                           }}
                         />
                       )}
                     </Box>
                     <Box>
-                      <Typography sx={{ fontWeight: "600", color: "#374151", fontSize: "1.1rem", mb: 0.5 }}>
+                      <Typography className="font-semibold text-gray-700 text-lg mb-1">
                         Número de Documento (DNI)
                       </Typography>
-                      <Typography sx={{ color: "#64748b", fontSize: "0.9rem" }}>
+                      <Typography className="text-slate-600 text-sm">
                         Ingresa tu número de identificación personal
                       </Typography>
                     </Box>
                   </Box>
-                </RadioOption>
+                </Paper>
               }
-              sx={{ m: 0, width: "100%" }}
+              className="m-0 w-full"
             />
           </RadioGroup>
         </Box>
 
         {/* Input Section */}
-        <Box sx={{ mb: 4 }}>
+        <Box className="mb-8">
           <Typography 
             variant="h6" 
-            sx={{ 
-              fontSize: "1.1rem", 
-              fontWeight: "600", 
-              color: "#374151", 
-              mb: 3 
-            }}
+            className="text-lg font-semibold text-gray-700 mb-4"
           >
             {checkInMethod === "codigo" ? "Ingresa tu código de reserva" : "Ingresa tu número de documento"}
           </Typography>
           
-          <TextField
+          <StyledTextField
             fullWidth
             label={getInputLabel()}
             placeholder={getPlaceholder()}
             value={getCurrentInputValue()}
             onChange={handleInputChange}
             disabled={loading}
-            sx={getTextFieldStyles('base', !!error)}
-            InputProps={{
-              sx: {
-                fontSize: "1.2rem",
-                fontWeight: "500",
-                padding: "4px",
-                "& input": {
-                  textAlign: "center",
-                  letterSpacing: checkInMethod === "codigo" ? "2px" : "1px",
-                  padding: "16px 14px",
+            error={!!error}
+            slotProps={{
+              input: {
+                sx: {
+                  fontSize: "1.15rem",
+                  fontWeight: "500",
+                  padding: "6px 12px",
+                  "& input": {
+                    textAlign: "center",
+                    letterSpacing: checkInMethod === "codigo" ? "3px" : "1px",
+                    padding: "18px 14px",
+                    fontWeight: "600",
+                  },
                 },
-              },
-              startAdornment: (
-                <Icon 
-                  name={checkInMethod === "codigo" ? "CheckCircle" : "Person"} 
-                  sx={{ 
-                    color: "#64748b", 
-                    mr: 1, 
-                    fontSize: "1.5rem" 
-                  }} 
-                />
-              ),
-            }}
-            InputLabelProps={{
-              sx: {
-                fontSize: "1rem",
-                fontWeight: "500",
+                startAdornment: (
+                  <div className="mr-3 flex items-center justify-center w-10 h-10 rounded-lg bg-blue-50 transition-all duration-300 group-hover:bg-blue-100">
+                    <Icon 
+                      name={checkInMethod === "codigo" ? "CheckCircle" : "Person"} 
+                      sx={{ color: '#1e40af', fontSize: '1.5rem' }}
+                    />
+                  </div>
+                ),
               },
             }}
           />
@@ -372,12 +404,7 @@ export default function QuickCheckIn() {
           {/* Help text */}
           <Typography 
             variant="body2" 
-            sx={{ 
-              color: "#64748b", 
-              mt: 2, 
-              textAlign: "center",
-              fontStyle: "italic" 
-            }}
+            className="text-slate-600 mt-3 text-center italic"
           >
             {checkInMethod === "codigo" 
               ? "Tu código de reserva tiene formato: ABC123XYZ" 
@@ -387,30 +414,63 @@ export default function QuickCheckIn() {
         </Box>
 
         {/* Submit Button */}
-        <CheckInButton
+        <Button
           type="submit"
           disabled={loading || !getCurrentInputValue().trim()}
+          fullWidth
+          sx={{
+            py: 2.5,
+            px: 4,
+            fontSize: '1.125rem',
+            fontWeight: '700',
+            borderRadius: '14px',
+            textTransform: 'none',
+            marginTop: '32px',
+            background: loading || !getCurrentInputValue().trim() 
+              ? 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)'
+              : 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #2563eb 100%)',
+            color: 'white',
+            boxShadow: loading || !getCurrentInputValue().trim()
+              ? 'none'
+              : '0 10px 30px rgba(30, 58, 138, 0.3)',
+            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+            '&:hover': {
+              background: loading || !getCurrentInputValue().trim()
+                ? 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)'
+                : 'linear-gradient(135deg, #1e40af 0%, #2563eb 50%, #3b82f6 100%)',
+              transform: loading || !getCurrentInputValue().trim() ? 'none' : 'translateY(-4px)',
+              boxShadow: loading || !getCurrentInputValue().trim()
+                ? 'none'
+                : '0 16px 40px rgba(30, 58, 138, 0.4)',
+            },
+            '&:active': {
+              transform: loading || !getCurrentInputValue().trim() ? 'none' : 'scale(0.98)',
+            },
+            '&:disabled': {
+              cursor: 'not-allowed',
+            },
+          }}
           startIcon={
             loading ? (
-              <CircularProgress size={20} color="inherit" />
+              <CircularProgress size={24} sx={{ color: 'white' }} />
             ) : (
-              <Icon name="FlightTakeoff" />
+              <Icon name="FlightTakeoff" sx={{ fontSize: '1.5rem' }} />
             )
           }
         >
           {loading ? "Procesando..." : "Continuar con Check-In"}
-        </CheckInButton>
+        </Button>
       </form>
 
       {/* Additional Help */}
-      <Box sx={{ mt: 4, p: 3, backgroundColor: "#f8fafc", borderRadius: "12px" }}>
-        <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-          <Icon name="Info" sx={{ color: "#3b82f6", mr: 1 }} />
-          <Typography variant="h6" sx={{ fontWeight: "600", color: "#374151" }}>
+      <Box className="mt-8 p-5 bg-slate-50 rounded-xl border border-slate-200">
+        <Box className="flex items-center mb-3">
+          <Icon name="Info" className="text-blue-500 mr-2" />
+          <Typography variant="h6" className="font-semibold text-gray-700">
             ¿Necesitas ayuda?
           </Typography>
         </Box>
-        <Typography variant="body2" sx={{ color: "#64748b", lineHeight: 1.6 }}>
+        <Typography variant="body2" className="text-slate-600 leading-relaxed">
           • El check-in está disponible 24 horas antes de tu vuelo<br/>
           • Si tienes problemas, verifica que el código o documento esté correcto<br/>
           • Para asistencia inmediata, contacta a nuestro servicio al cliente

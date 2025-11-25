@@ -23,64 +23,8 @@ import {
   Card,
   CardContent,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
 import { Header, Icon } from "../../../../src/components";
 import { useAuth } from "../../../../src/contexts/AuthContext";
-
-// Styled Components
-const GradientBackground = styled(Box)({
-  minHeight: "100vh",
-  background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)",
-  display: "flex",
-  flexDirection: "column",
-});
-
-const ProcessCard = styled(Paper)({
-  backgroundColor: "rgba(255, 255, 255, 0.98)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "20px",
-  padding: "32px",
-  maxWidth: "600px",
-  width: "100%",
-  margin: "0 auto",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1)",
-});
-
-const FlightHeader = styled(Box)({
-  backgroundColor: "#f8fafc",
-  borderRadius: "12px",
-  padding: "20px",
-  marginBottom: "24px",
-  border: "1px solid #e2e8f0",
-});
-
-const StepContent = styled(Box)({
-  backgroundColor: "#f0f9ff",
-  borderRadius: "12px",
-  padding: "20px",
-  marginTop: "16px",
-  marginBottom: "24px",
-});
-
-const NextButton = styled(Button)({
-  backgroundColor: "#1e40af",
-  color: "white",
-  fontWeight: "600",
-  borderRadius: "8px",
-  textTransform: "none",
-  padding: "12px 32px",
-  fontSize: "1rem",
-  boxShadow: "0 4px 12px rgba(30, 64, 175, 0.3)",
-  "&:hover": {
-    backgroundColor: "#1e3a8a",
-    boxShadow: "0 6px 16px rgba(30, 58, 138, 0.4)",
-  },
-  "&:disabled": {
-    backgroundColor: "#9ca3af",
-    boxShadow: "none",
-  },
-});
 
 // Tipos
 interface FlightData {
@@ -753,7 +697,7 @@ function CheckInProcessContent() {
 
   if (loading) {
     return (
-      <GradientBackground>
+      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
         <Header showCartButton={false} />
         <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
           <Box sx={{ textAlign: "center", width: "100%" }}>
@@ -763,13 +707,13 @@ function CheckInProcessContent() {
             </Typography>
           </Box>
         </Container>
-      </GradientBackground>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <GradientBackground>
+      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
         <Header showCartButton={false} />
         <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
           <Alert 
@@ -789,7 +733,7 @@ function CheckInProcessContent() {
             {error}
           </Alert>
         </Container>
-      </GradientBackground>
+      </div>
     );
   }
 
@@ -906,13 +850,13 @@ function CheckInProcessContent() {
   );
 
   return (
-    <GradientBackground>
+    <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
       <Header showCartButton={false} />
       <PDFModal />
       
       <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
         <Fade in timeout={800}>
-          <ProcessCard>
+          <Paper className="bg-white/98 backdrop-blur-xl rounded-3xl p-8 max-w-2xl w-full mx-auto border border-white/20 shadow-2xl">
             {/* Close Button */}
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
               <Typography variant="h5" sx={{ fontWeight: "bold", color: "#1e40af" }}>
@@ -924,7 +868,7 @@ function CheckInProcessContent() {
             </Box>
 
             {/* Flight Header */}
-            <FlightHeader>
+            <div className="bg-slate-50 rounded-xl p-5 mb-6 border border-slate-200">
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <Box>
                   <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937" }}>
@@ -936,7 +880,7 @@ function CheckInProcessContent() {
                 </Box>
                 <Icon name="FlightTakeoff" sx={{ fontSize: "2rem", color: "#1e40af" }} />
               </Box>
-            </FlightHeader>
+            </div>
 
             {/* Stepper */}
             <Stepper activeStep={activeStep} sx={{ mb: 3 }}>
@@ -972,9 +916,11 @@ function CheckInProcessContent() {
                 {activeStep === 0 ? "Cancelar" : "Atrás"}
               </Button>
               
-              <NextButton
+              <Button
+                variant="contained"
                 onClick={handleNext}
                 disabled={!canProceed() || processing}
+                className="bg-blue-900 text-white font-semibold rounded-xl normal-case py-3 px-8 text-base shadow-lg hover:bg-blue-800 hover:shadow-xl transition-all disabled:bg-gray-400 disabled:shadow-none"
                 startIcon={
                   processing ? (
                     <CircularProgress size={20} color="inherit" />
@@ -995,12 +941,12 @@ function CheckInProcessContent() {
                     ? "Verificar Código"
                     : "Siguiente"
                 }
-              </NextButton>
+              </Button>
             </Box>
-          </ProcessCard>
+          </Paper>
         </Fade>
       </Container>
-    </GradientBackground>
+    </div>
   );
 }
 

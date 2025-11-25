@@ -545,9 +545,13 @@ export const formatPrice = (price: number) => {
     .replace('COP', '$'); // Simplificar símbolo de moneda
 };
 
-// Función para formatear fechas
+// Función para formatear fechas sin conversión de zona horaria
 export const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString('es-CO', {
+  // Si la fecha viene en formato YYYY-MM-DD, parsearla directamente sin conversión UTC
+  const [year, month, day] = dateString.split('-').map(Number);
+  const date = new Date(year, month - 1, day); // Mes es 0-indexed en JavaScript
+  
+  return date.toLocaleDateString('es-CO', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

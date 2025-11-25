@@ -15,40 +15,7 @@ import {
   Card,
   CardContent,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
 import { Header, Icon } from "../../../src/components";
-import { TailwindStyles } from "../../../src/styles/tailwind-components";
-
-// Styled Components
-const GradientBackground = styled(Box)({
-  minHeight: "100vh",
-  background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)",
-  display: "flex",
-  flexDirection: "column",
-});
-
-const CheckInContainer = styled(Container)({
-  flexGrow: 1,
-  paddingTop: "24px",
-  paddingBottom: "24px",
-});
-
-const FlightInfoCard = styled(Paper)({
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "16px",
-  padding: "24px",
-  marginBottom: "24px",
-  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.1)",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-});
-
-const SeatSelectionCard = styled(Paper)({
-  backgroundColor: "rgba(255, 255, 255, 0.95)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "16px",
-  padding: "24px",
-  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.1)",
   border: "1px solid rgba(255, 255, 255, 0.2)",
 });
 
@@ -143,9 +110,9 @@ function SeatSelectionContent() {
 
   if (loading && !flightData) {
     return (
-      <GradientBackground>
+      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
       <Header showCartButton={false} />
-      <CheckInContainer maxWidth="md">
+      <Container maxWidth="md" className="flex-grow py-6">
           <Box
             sx={{
               display: "flex",
@@ -163,16 +130,16 @@ function SeatSelectionContent() {
               Por favor espere mientras verificamos su información
             </Typography>
           </Box>
-        </CheckInContainer>
-      </GradientBackground>
+        </Container>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <GradientBackground>
+      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
         <Header showCartButton={false} />
-        <CheckInContainer maxWidth="md">
+        <Container maxWidth="md" className="flex-grow py-6">
           <Alert 
             severity="error" 
             sx={{ 
@@ -188,17 +155,17 @@ function SeatSelectionContent() {
             }
           >
             {error}
-          </Alert>
-        </CheckInContainer>
-      </GradientBackground>
+          </Paper>
+        </Container>
+      </div>
     );
   }
 
   if (checkInComplete) {
     return (
-      <GradientBackground>
+      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
         <Header showCartButton={false} />
-        <CheckInContainer maxWidth="md">
+        <Container maxWidth="md" className="flex-grow py-6">
           <SuccessCard>
             <Box sx={{ mb: 3 }}>
               <Icon 
@@ -418,36 +385,21 @@ function SeatSelectionContent() {
           >
             {loading ? "Completando Check-in..." : "Completar Check-in"}
           </Button>
-        </SeatSelectionCard>
-      </CheckInContainer>
-    </GradientBackground>
+        </Paper>
+      </Container>
+    </div>
   );
 }
 
 export default function SeatSelectionPage() {
   return (
     <Suspense fallback={
-      <Box
-        sx={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)',
-          zIndex: 9999,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="fixed inset-0 bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 z-[9999] flex flex-col items-center justify-center overflow-hidden">
         <CircularProgress size={60} sx={{ color: "white", mb: 3 }} />
         <Typography variant="h6" sx={{ color: "white", textAlign: "center" }}>
           Cargando información del check-in...
         </Typography>
-      </Box>
+      </div>
     }>
       <SeatSelectionContent />
     </Suspense>

@@ -13,20 +13,11 @@ export default function OnlineCheckInRedirect() {
   }, [router]);
 
   return (
-    <Box 
-      display="flex" 
-      flexDirection="column" 
-      alignItems="center" 
-      justifyContent="center" 
-      minHeight="100vh"
-      sx={{
-        background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)",
-      }}
-    >
+    <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col items-center justify-center">
       <CircularProgress size={60} sx={{ color: "white", marginBottom: 2 }} />
       <Typography variant="h6" color="white">
         Redirigiendo...
       </Typography>
-    </Box>
+    </div>
   );
 }

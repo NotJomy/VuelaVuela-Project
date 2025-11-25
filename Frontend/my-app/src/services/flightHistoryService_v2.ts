@@ -281,6 +281,19 @@ export const getUserFlightHistory = async (clientId: string): Promise<FlightHist
   }
 };
 
+// Helper para formatear fecha sin conversión de zona horaria
+const formatDateWithoutTimezone = (dateString: string): string => {
+  // dateString debe estar en formato YYYY-MM-DD
+  const [year, month, day] = dateString.split('-').map(Number);
+  const date = new Date(year, month - 1, day); // Mes es 0-indexed en JavaScript
+  
+  return date.toLocaleDateString('es-CO', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+};
+
 // Transformar compra a FlightHistoryItem
 const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
   console.log('🔄 Transformando compra:', compra);
@@ -331,11 +344,7 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
     origen: compra.origen,
     destino: compra.destino,
     clase: claseVuelo,
-    fecha: fechaSalida.toLocaleDateString('es-CO', { 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric' 
-    }),
+    fecha: formatDateWithoutTimezone(fechaCompleta),
     pasajeros: pasajeros,
     precio: precioTotal,
     estado: estado,

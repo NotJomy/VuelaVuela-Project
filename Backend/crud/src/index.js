@@ -7,6 +7,7 @@ import cors from "cors";
 import { runAsientosMigrations } from "./utils/asientosMigrations.js";
 import { setupSocketHandlers } from "./sockets/chatSocket.js";
 import { inicializarCronJobs } from "./utils/cronJobs.js";
+import { getPoolStats, logPoolStats } from "./database.js";
 
 dotenv.config();
 const app = express();
@@ -56,6 +57,32 @@ app.get("/api/health", (req, res) => {
     status: "ok", 
     timestamp: new Date().toISOString(),
     service: "VuelaVuela API"
+  });
+});
+
+// Ruta para monitorear el estado del pool de conexiones
+app.get("/api/pool-stats", (req, res) => {
+  const stats = getPoolStats();
+  const maxConnections = 4; // Debe coincidir con la configuración del pool (Clever Cloud permite max 5)
+  
+  res.status(200).json({
+    success: true,
+    timestamp: new Date().toISOString(),
+    pool: {
+      total: stats.totalCount,
+      max: maxConnections,
+      idle: stats.idleCount,
+      waiting: stats.waitingCount,
+      active: stats.totalCount - stats.idleCount,
+      utilizationPercent: ((stats.totalCount / maxConnections) * 100).toFixed(1),
+      status: stats.waitingCount > 0 ? 'saturated' : 
+              stats.totalCount === maxConnections ? 'full' : 
+              stats.idleCount === 0 ? 'busy' : 'healthy'
+    },
+    warnings: [
+      ...(stats.waitingCount > 0 ? [`⚠️ ${stats.waitingCount} peticiones esperando conexión`] : []),
+      ...(stats.totalCount === maxConnections && stats.idleCount === 0 ? ['⚠️ Pool saturado - Todas las conexiones en uso'] : [])
+    ]
   });
 });
 

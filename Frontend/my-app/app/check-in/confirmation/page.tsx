@@ -13,64 +13,7 @@ import {
   Fade,
   CircularProgress,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
 import { Header, Icon } from "../../../src/components";
-
-// Styled Components
-const GradientBackground = styled(Box)({
-  minHeight: "100vh",
-  background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)",
-  display: "flex",
-  flexDirection: "column",
-});
-
-const ConfirmationCard = styled(Paper)({
-  backgroundColor: "rgba(255, 255, 255, 0.98)",
-  backdropFilter: "blur(20px)",
-  borderRadius: "20px",
-  padding: "32px",
-  textAlign: "center",
-  maxWidth: "600px",
-  width: "100%",
-  margin: "0 auto",
-  border: "1px solid rgba(255, 255, 255, 0.2)",
-  boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1)",
-});
-
-const FlightDetailsCard = styled(Card)({
-  backgroundColor: "#f8fafc",
-  borderRadius: "12px",
-  marginTop: "24px",
-  marginBottom: "24px",
-  border: "1px solid #e2e8f0",
-});
-
-const ActionButton = styled(Button)({
-  borderRadius: "8px",
-  textTransform: "none",
-  fontWeight: "600",
-  padding: "12px 24px",
-  fontSize: "1rem",
-});
-
-const PrimaryButton = styled(ActionButton)({
-  backgroundColor: "#22c55e",
-  color: "white",
-  boxShadow: "0 4px 12px rgba(34, 197, 94, 0.3)",
-  "&:hover": {
-    backgroundColor: "#16a34a",
-    boxShadow: "0 6px 16px rgba(34, 197, 94, 0.4)",
-  },
-});
-
-const SecondaryButton = styled(ActionButton)({
-  backgroundColor: "transparent",
-  color: "#1e40af",
-  border: "2px solid #1e40af",
-  "&:hover": {
-    backgroundColor: "rgba(30, 64, 175, 0.1)",
-  },
-});
 
 function CheckInConfirmationContent() {
   const router = useRouter();
@@ -129,7 +72,7 @@ function CheckInConfirmationContent() {
 
   if (loading) {
     return (
-      <GradientBackground>
+      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
         <Header showCartButton={false} />
         <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
           <Box sx={{ textAlign: "center", width: "100%" }}>
@@ -142,34 +85,22 @@ function CheckInConfirmationContent() {
             </Typography>
           </Box>
         </Container>
-      </GradientBackground>
+      </div>
     );
   }
 
   return (
-    <GradientBackground>
+    <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
       <Header showCartButton={false} />
       
       <Container maxWidth="md" sx={{ flexGrow: 1, display: "flex", alignItems: "center", py: 4 }}>
         <Fade in timeout={800}>
-          <ConfirmationCard>
+          <Paper className="bg-white/98 backdrop-blur-xl rounded-3xl p-8 text-center max-w-2xl w-full mx-auto border border-white/20 shadow-2xl">
             {/* Success Icon */}
-            <Box sx={{ mb: 3 }}>
-              <Box
-                sx={{
-                  width: "80px",
-                  height: "80px",
-                  borderRadius: "50%",
-                  backgroundColor: "#dcfce7",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  margin: "0 auto",
-                  mb: 2,
-                }}
-              >
+            <div className="mb-6">
+              <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
                 <Icon name="CheckCircle" sx={{ fontSize: "3rem", color: "#22c55e" }} />
-              </Box>
+              </div>
               
               <Typography variant="h4" sx={{ fontWeight: "bold", color: "#22c55e", mb: 1 }}>
                 ¡Check-in Completado!
@@ -178,10 +109,10 @@ function CheckInConfirmationContent() {
               <Typography variant="body1" sx={{ color: "#64748b", lineHeight: 1.6 }}>
                 Tu check-in ha sido procesado exitosamente. Ya puedes dirigirte al aeropuerto.
               </Typography>
-            </Box>
+            </div>
 
             {/* Flight Details */}
-            <FlightDetailsCard>
+            <Card className="bg-slate-50 rounded-xl mt-6 mb-6 border border-slate-200">
               <CardContent>
                 <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1f2937", mb: 2 }}>
                   Detalles del Vuelo
@@ -256,16 +187,10 @@ function CheckInConfirmationContent() {
                   </Typography>
                 </Box>
               </CardContent>
-            </FlightDetailsCard>
+            </Card>
 
             {/* Important Information */}
-            <Box sx={{ 
-              backgroundColor: "#fef3c7", 
-              borderRadius: "8px", 
-              p: 2, 
-              mb: 3,
-              textAlign: "left"
-            }}>
+            <div className="bg-amber-50 rounded-xl p-4 mb-6 text-left">
               <Typography variant="body2" sx={{ color: "#92400e", fontWeight: "600", mb: 1 }}>
                 <Icon name="Info" sx={{ fontSize: "1rem", mr: 0.5, verticalAlign: "middle" }} />
                 Información Importante:
@@ -276,34 +201,37 @@ function CheckInConfirmationContent() {
                 • Revisar restricciones de equipaje<br/>
                 • El pase de abordar ha sido enviado a tu email
               </Typography>
-            </Box>
+            </div>
 
             {/* Action Buttons */}
-            <Box sx={{ display: "flex", gap: 2, justifyContent: "center", flexWrap: "wrap" }}>
-              <PrimaryButton
+            <div className="flex gap-4 justify-center flex-wrap">
+              <Button
                 onClick={handleDownloadBoardingPass}
                 startIcon={<Icon name="Download" />}
+                className="rounded-xl normal-case font-semibold py-3 px-6 text-base bg-green-500 text-white shadow-lg hover:bg-green-600 hover:shadow-xl transition-all"
               >
                 Descargar Pase de Abordar
-              </PrimaryButton>
+              </Button>
               
-              <SecondaryButton
+              <Button
                 onClick={handleBackToFlights}
                 startIcon={<Icon name="FlightTakeoff" />}
+                className="rounded-xl normal-case font-semibold py-3 px-6 text-base bg-transparent text-blue-900 border-2 border-blue-900 hover:bg-blue-900/10 transition-all"
               >
                 Ver Mis Vuelos
-              </SecondaryButton>
+              </Button>
               
-              <SecondaryButton
+              <Button
                 onClick={handleBackToHome}
                 startIcon={<Icon name="Home" />}
+                className="rounded-xl normal-case font-semibold py-3 px-6 text-base bg-transparent text-blue-900 border-2 border-blue-900 hover:bg-blue-900/10 transition-all"
               >
                 Ir al Inicio
-              </SecondaryButton>
-            </Box>
+              </Button>
+            </div>
 
             {/* Confirmation Details */}
-            <Box sx={{ mt: 4, p: 2, backgroundColor: "#f8fafc", borderRadius: "8px" }}>
+            <div className="mt-8 p-4 bg-slate-50 rounded-xl">
               <Typography variant="caption" sx={{ color: "#64748b", display: "block", mb: 1 }}>
                 Detalles de Confirmación
               </Typography>
@@ -316,38 +244,23 @@ function CheckInConfirmationContent() {
               <Typography variant="body2" sx={{ color: "#374151" }}>
                 Check-in realizado: <strong>{flightData?.checkInTime}</strong>
               </Typography>
-            </Box>
-          </ConfirmationCard>
+            </div>
+          </Paper>
         </Fade>
       </Container>
-    </GradientBackground>
+    </div>
   );
 }
 
 export default function CheckInConfirmationPage() {
   return (
     <Suspense fallback={
-      <Box
-        sx={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)',
-          zIndex: 9999,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="fixed inset-0 bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 z-[9999] flex flex-col items-center justify-center overflow-hidden">
         <CircularProgress size={60} sx={{ color: "white", mb: 3 }} />
         <Typography variant="h6" sx={{ color: "white", textAlign: "center" }}>
           Generando confirmación...
         </Typography>
-      </Box>
+      </div>
     }>
       <CheckInConfirmationContent />
     </Suspense>

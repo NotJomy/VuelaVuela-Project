@@ -266,12 +266,23 @@ class BookingService {
   // Obtener reservas de un cliente
   static async getReservasByCliente(idcliente: number) {
     try {
-      console.log('� Obteniendo reservas del cliente:', idcliente);
+      console.log('📋 Obteniendo reservas del cliente:', idcliente);
 
       const response = await fetch(`${this.baseURL}/booking/reservas/cliente/${idcliente}`, {
         method: 'GET',
         headers: this.getAuthHeaders(),
+      }).catch(fetchError => {
+        console.error('❌ Error de red al obtener reservas:', fetchError.message);
+        throw new Error('No se pudo conectar al servidor. Verifique que el backend esté corriendo.');
       });
+
+      // Verificar si la respuesta es JSON válida
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const errorText = await response.text();
+        console.error('❌ Respuesta no es JSON:', { status: response.status, body: errorText });
+        throw new Error(`Error del servidor: ${response.status} - ${response.statusText}`);
+      }
 
       const result = await response.json();
 
@@ -295,7 +306,15 @@ class BookingService {
       const response = await fetch(`${this.baseURL}/booking/reservas/cliente/${idcliente}/verificar-vencidas`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
+      }).catch(fetchError => {
+        console.warn('⚠️ Error de red al verificar reservas vencidas:', fetchError.message);
+        return null;
       });
+
+      // Si hubo error de red, retornar respuesta segura
+      if (!response) {
+        return { success: false, message: 'Servicio temporalmente no disponible' };
+      }
 
       // Verificar si la respuesta es JSON válida
       const contentType = response.headers.get('content-type');
@@ -304,7 +323,10 @@ class BookingService {
         return { success: false, message: 'Servicio temporalmente no disponible' };
       }
 
-      const result = await response.json();
+      const result = await response.json().catch(parseError => {
+        console.warn('⚠️ Error parseando respuesta:', parseError.message);
+        return { success: false, message: 'Error de comunicación' };
+      });
 
       if (!response.ok) {
         console.warn('⚠️ Error verificando reservas vencidas:', result.error);
