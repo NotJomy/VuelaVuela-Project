@@ -33,8 +33,7 @@ const generarNoticiasAutomaticas = async (idcliente) => {
         v.fechallegada,
         v.horallegada,
         v.duracion,
-        v.codigovuelo,
-        v.clase
+        v.codigovuelo
       FROM compra c
       INNER JOIN vuelo v ON c.idvuelo = v.idvuelo
       WHERE c.idcliente = $1 AND c.estado = 'completada' AND v.fechasalida >= CURRENT_DATE
@@ -150,16 +149,16 @@ const generarNoticiasAutomaticas = async (idcliente) => {
       INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
       WHERE r.idcliente = $1 
       AND r.estado = 'activa'
-      AND r.fecha_vencimiento >= CURRENT_TIMESTAMP
-      AND r.fecha_vencimiento <= CURRENT_TIMESTAMP + INTERVAL '24 hours'
-      ORDER BY r.fecha_vencimiento ASC
+      AND r.fechaexpiracion >= CURRENT_TIMESTAMP
+      AND r.fechaexpiracion <= CURRENT_TIMESTAMP + INTERVAL '24 hours'
+      ORDER BY r.fechaexpiracion ASC
     `, [idcliente]);
 
     console.log(`📋 Encontradas ${reservasResult.rows.length} reservas próximas a vencer para cliente ${idcliente}`);
 
     // 4. Generar noticias para reservas próximas a vencer
     for (const reserva of reservasResult.rows) {
-      const horasHastaVencimiento = (new Date(reserva.fecha_vencimiento).getTime() - new Date().getTime()) / (1000 * 60 * 60);
+      const horasHastaVencimiento = (new Date(reserva.fechaexpiracion).getTime() - new Date().getTime()) / (1000 * 60 * 60);
       
       noticias.push({
         tipo: "Reserva",

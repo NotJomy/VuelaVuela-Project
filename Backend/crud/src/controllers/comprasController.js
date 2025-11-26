@@ -1,5 +1,6 @@
 import pool from '../database.js';
 import { createTransport } from 'nodemailer';
+import { crearNoticiaCompra } from '../utils/newsCreator.js';
 
 // Configurar transporter de email (ajusta según tu servicio)
 const transporter = createTransport({
@@ -274,6 +275,11 @@ export const crearCompra = async (req, res) => {
     // 10. Enviar emails (fuera de la transacción)
     enviarEmailConfirmacion(compra, viajeros, vuelo, asientos).catch(err => 
       console.error('Error enviando emails:', err)
+    );
+
+    // 11. Crear noticia automática de compra confirmada (fuera de la transacción)
+    crearNoticiaCompra(idcliente, compra, vuelo, viajeros, asientos).catch(err => 
+      console.error('Error creando noticia de compra:', err)
     );
 
     res.status(201).json({

@@ -1,5 +1,6 @@
 import pool from '../database.js';
 import { createTransport } from 'nodemailer';
+import { crearNoticiaReserva, crearNoticiaCompra } from '../utils/newsCreator.js';
 
 // Configurar transporter de email
 const transporter = createTransport({
@@ -175,7 +176,7 @@ export const crearReserva = async (req, res) => {
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
               <h2 style="color: #059669;">¡Tu reserva está confirmada! 📅</h2>
               <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                <p style="margin: 0;"><strong>⏰ Importante:</strong> Tu reserva expira en 24 horas. Completa tu pago antes de: <strong>${new Date(fechaexpiracion).toLocaleString('es-CO')}</strong></p>
+                <p style="margin: 0;"><strong>⏰ Importante:</strong> Tu reserva expira en 24 horas. Completa tu pago antes de: <strong>${new Date(reserva.fechaexpiracion).toLocaleString('es-CO')}</strong></p>
               </div>
               <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
                 <p><strong>Código de reserva:</strong> ${codigoreserva}</p>
@@ -202,6 +203,11 @@ export const crearReserva = async (req, res) => {
         console.error('Error enviando email:', emailError);
       }
     }
+
+    // 9. Crear noticia automática de reserva creada (fuera de la transacción)
+    crearNoticiaReserva(idcliente, reserva, vuelo, viajeros, asientos).catch(err => 
+      console.error('Error creando noticia de reserva:', err)
+    );
 
     res.status(201).json({
       success: true,
@@ -555,6 +561,12 @@ export const confirmarReserva = async (req, res) => {
         console.error('Error enviando email:', emailError);
       }
     }
+
+    // Crear noticia automática de compra confirmada desde reserva (fuera de la transacción)
+    const asientosParaNoticia = viajeros.map(v => v.numerosilla);
+    crearNoticiaCompra(reserva.idcliente, compra, vuelo, viajeros, asientosParaNoticia).catch(err => 
+      console.error('Error creando noticia de compra desde reserva:', err)
+    );
 
     res.json({
       success: true,

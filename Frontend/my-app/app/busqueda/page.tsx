@@ -40,16 +40,13 @@ dayjs.extend(timezone);
 
 // Datos para los formularios - Listas separadas para lógica de restricción
 const CIUDADES_COLOMBIANAS = [
-  "Bogotá", "Medellín", "Cali", "Cartagena", "Barranquilla", "Bucaramanga",
-  "Pereira", "Santa Marta", "Cúcuta", "Manizales", "Pasto", "Armenia",
-  "Ibagué", "Villavicencio", "Neiva", "Valledupar", "Montería", "Sincelejo",
-  "Popayán", "Tunja", "Florencia", "Riohacha", "Quibdó", "Leticia",
-  "San Andrés", "Providencia"
+  "Bogotá", "Medellín", "Cali", "Cartagena",
+  "Pereira", 
 ];
 
 const CIUDADES_EXTRANJERAS = [
-  "Madrid", "Barcelona", "París", "Londres", "Nueva York", "Los Ángeles", 
-  "Miami", "Cancún", "Lima", "Buenos Aires", "São Paulo", "Río de Janeiro"
+  "Madrid", "Londres", "Nueva York", 
+  "Miami", "Buenos Aires", 
 ];
 
 // Lista completa de ciudades

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Box,
@@ -14,9 +14,18 @@ import {
   Fade,
   Grow,
   Slide,
+  TextField,
+  Radio,
+  RadioGroup,
+  FormControlLabel,
+  FormControl,
+  Divider,
+  CircularProgress,
 } from "@mui/material";
 import { styled, keyframes } from "@mui/material/styles";
 import { Header } from "../../src/components";
+import { useAuth } from "../../src/contexts/AuthContext";
+import TarjetasService from "../../src/services/TarjetasService";
 
 // Animaciones keyframes
 const float = keyframes`
@@ -193,21 +202,21 @@ const ActionButton = styled(Button)({
 });
 
 // Número contador animado
-const AnimatedCounter = styled(Typography)<{ shouldAnimate?: boolean }>(
-  ({ shouldAnimate }) => ({
-    minWidth: '80px',
-    textAlign: 'center',
-    fontWeight: 'bold',
-    color: '#1f2937',
-    fontSize: '4rem',
-    '@media (max-width: 768px)': {
-      fontSize: '3rem',
-    },
-    ...(shouldAnimate && {
-      animation: `${scaleIn} 0.2s ease-out`,
-    }),
-  })
-);
+const AnimatedCounter = styled(Typography, {
+  shouldForwardProp: (prop) => prop !== 'shouldAnimate',
+})<{ shouldAnimate?: boolean }>(({ shouldAnimate }) => ({
+  minWidth: '80px',
+  textAlign: 'center',
+  fontWeight: 'bold',
+  color: '#1f2937',
+  fontSize: '4rem',
+  '@media (max-width: 768px)': {
+    fontSize: '3rem',
+  },
+  ...(shouldAnimate && {
+    animation: `${scaleIn} 0.2s ease-out`,
+  }),
+}));
 
 // Contenedor de total animado
 const TotalContainer = styled(Box)({
@@ -221,11 +230,56 @@ const TotalContainer = styled(Box)({
 
 export default function EquipajePage() {
   const router = useRouter();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [quantity, setQuantity] = useState(0);
   const [showAlert, setShowAlert] = useState(false);
   const [counterChanged, setCounterChanged] = useState(false);
+  const [cards, setCards] = useState<any[]>([]);
+  const [selectedCard, setSelectedCard] = useState<number | null>(null);
+  const [loadingCards, setLoadingCards] = useState(false);
+  const [showAddBalance, setShowAddBalance] = useState(false);
+  const [addBalanceAmount, setAddBalanceAmount] = useState('');
+  const [notification, setNotification] = useState<{
+    message: string;
+    type: "success" | "error" | "info";
+  } | null>(null);
   const maxQuantity = 1; // Solo permite añadir 1 equipaje más
   const pricePerBag = 120000; // $120,000 COP
+
+  const totalAmount = quantity * pricePerBag;
+  const selectedCardData = cards.find(card => card.idmetodo === selectedCard);
+  const selectedCardBalance = selectedCardData?.saldo || 0;
+  const needsAdditionalPayment = selectedCard && selectedCardBalance < totalAmount;
+  const balanceShortfall = needsAdditionalPayment ? totalAmount - selectedCardBalance : 0;
+
+  // Cargar tarjetas del usuario
+  useEffect(() => {
+    const loadCards = async () => {
+      if (!user?.idcliente) return;
+      
+      setLoadingCards(true);
+      try {
+        const response = await TarjetasService.obtenerTarjetas(user.idcliente!);
+        if (response.success && response.data) {
+          setCards(response.data);
+        }
+      } catch (error: any) {
+        showNotification('Error al cargar las tarjetas: ' + error.message, 'error');
+      } finally {
+        setLoadingCards(false);
+      }
+    };
+
+    if (isAuthenticated && user && quantity > 0) {
+      loadCards();
+    }
+  }, [user, isAuthenticated, quantity]);
+
+  // Función para mostrar notificaciones
+  const showNotification = (message: string, type: "success" | "error" | "info") => {
+    setNotification({ message, type });
+    setTimeout(() => setNotification(null), 4000);
+  };
 
   const handleIncrement = () => {
     if (quantity < maxQuantity) {
@@ -248,13 +302,48 @@ export default function EquipajePage() {
     }
   };
 
-  const handleConfirm = () => {
-    if (quantity > 0) {
-      // Aquí puedes agregar la lógica para guardar la selección
-      console.log(`Equipaje añadido: ${quantity} maleta(s)`);
-      
-      // Simulación de navegación al siguiente paso
-      router.push('/cart'); // o la ruta que corresponda
+  const handleCardSelect = (cardId: number) => {
+    setSelectedCard(cardId);
+    setShowAddBalance(false);
+  };
+
+  const handleAddBalance = async () => {
+    const amount = parseInt(addBalanceAmount);
+    if (!selectedCard || amount <= 0) return;
+
+    try {
+      await TarjetasService.agregarSaldo(selectedCard, amount);
+      // Recargar tarjetas para obtener el saldo actualizado
+      const response = await TarjetasService.obtenerTarjetas(user!.idcliente!);
+      if (response.success && response.data) {
+        setCards(response.data);
+      }
+      setAddBalanceAmount('');
+      setShowAddBalance(false);
+      showNotification(`Saldo agregado exitosamente: $${amount.toLocaleString()} COP`, 'success');
+    } catch (error: any) {
+      showNotification('Error al agregar saldo: ' + error.message, 'error');
+    }
+  };
+
+  const handleAddCard = () => {
+    router.push('/tarjetas');
+  };
+
+  const handleConfirm = async () => {
+    if (quantity > 0 && selectedCard && selectedCardBalance >= totalAmount) {
+      try {
+        // Descontar del saldo de la tarjeta
+        await TarjetasService.agregarSaldo(selectedCard, -totalAmount);
+        showNotification(`Equipaje añadido exitosamente. Total pagado: $${totalAmount.toLocaleString()} COP`, 'success');
+        
+        // Simular navegación al carrito o página siguiente
+        setTimeout(() => {
+          router.push('/cart');
+        }, 1500);
+      } catch (error: any) {
+        showNotification('Error al procesar el pago: ' + error.message, 'error');
+      }
     }
   };
 
@@ -262,9 +351,43 @@ export default function EquipajePage() {
     router.back();
   };
 
+  // Redireccionar si no está autenticado (opcional - puedes mantener la funcionalidad parcial)
+  if (authLoading) {
+    return (
+      <>
+        <Header showCartButton={true} />
+        <MainContainer>
+          <Container maxWidth="md">
+            <Box sx={{ textAlign: 'center', py: 8 }}>
+              <CircularProgress size={40} />
+              <Typography sx={{ mt: 2, color: 'white' }}>Cargando...</Typography>
+            </Box>
+          </Container>
+        </MainContainer>
+      </>
+    );
+  }
+
   return (
     <>
       <Header showCartButton={true} />
+      
+      {/* Notificaciones */}
+      {notification && (
+        <Alert 
+          severity={notification.type} 
+          sx={{ 
+            position: 'fixed', 
+            top: 80, 
+            right: 16, 
+            zIndex: 1300,
+            borderRadius: '12px',
+            minWidth: '300px'
+          }}
+        >
+          {notification.message}
+        </Alert>
+      )}
       
       <MainContainer>
         {/* Elementos decorativos flotantes */}
@@ -425,23 +548,255 @@ export default function EquipajePage() {
                   </Typography>
                 </Box>
 
-                {/* Total */}
+                {/* Resumen y Métodos de Pago */}
                 {quantity > 0 && (
                   <Grow in={quantity > 0} timeout={300}>
-                    <TotalContainer>
-                      <Typography variant="body1" sx={{ color: '#374151', mb: 1 }}>
-                        Total a pagar:
-                      </Typography>
-                      <Typography
-                        variant="h4"
-                        sx={{
-                          color: '#1d4ed8',
-                          fontWeight: 'bold'
-                        }}
-                      >
-                        ${(quantity * pricePerBag).toLocaleString()} COP
-                      </Typography>
-                    </TotalContainer>
+                    <Box sx={{ mt: 4 }}>
+                      {/* Total */}
+                      <TotalContainer>
+                        <Typography variant="body1" sx={{ color: '#374151', mb: 1 }}>
+                          Total a pagar:
+                        </Typography>
+                        <Typography
+                          variant="h4"
+                          sx={{
+                            color: '#1d4ed8',
+                            fontWeight: 'bold'
+                          }}
+                        >
+                          ${totalAmount.toLocaleString()} COP
+                        </Typography>
+                      </TotalContainer>
+
+                      {/* Saldo y Tarjetas del Usuario */}
+                      {!isAuthenticated ? (
+                        <Card sx={{ mb: 3, borderRadius: '16px', border: '2px solid #fbbf24' }}>
+                          <CardContent sx={{ p: 3, textAlign: 'center' }}>
+                            <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#92400e', mb: 2 }}>
+                              ⚠️ Inicia Sesión
+                            </Typography>
+                            <Typography variant="body1" sx={{ color: '#78716c', mb: 3 }}>
+                              Debes iniciar sesión para gestionar tus métodos de pago
+                            </Typography>
+                            <Button
+                              variant="contained"
+                              onClick={() => router.push('/password/login')}
+                              sx={{ borderRadius: '12px' }}
+                            >
+                              Iniciar Sesión
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : loadingCards ? (
+                        <Card sx={{ mb: 3, borderRadius: '16px', border: '2px solid #e5e7eb' }}>
+                          <CardContent sx={{ p: 3, textAlign: 'center' }}>
+                            <CircularProgress size={24} sx={{ mb: 2 }} />
+                            <Typography variant="body1" sx={{ color: '#6b7280' }}>
+                              Cargando tus métodos de pago...
+                            </Typography>
+                          </CardContent>
+                        </Card>
+                      ) : cards.length === 0 ? (
+                        <Card sx={{ mb: 3, borderRadius: '16px', border: '2px solid #e5e7eb' }}>
+                          <CardContent sx={{ p: 3, textAlign: 'center' }}>
+                            <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#374151', mb: 2 }}>
+                              💳 No tienes tarjetas registradas
+                            </Typography>
+                            <Typography variant="body1" sx={{ color: '#6b7280', mb: 3 }}>
+                              Agrega una tarjeta para poder pagar tu equipaje
+                            </Typography>
+                            <Button
+                              variant="contained"
+                              onClick={handleAddCard}
+                              sx={{ borderRadius: '12px' }}
+                            >
+                              + Agregar Tarjeta
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <Card sx={{ mb: 3, borderRadius: '16px', border: '2px solid #e5e7eb' }}>
+                          <CardContent sx={{ p: 3 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                              <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#374151' }}>
+                                💳 Mis Tarjetas
+                              </Typography>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={handleAddCard}
+                                sx={{
+                                  borderRadius: '10px',
+                                  textTransform: 'none',
+                                  fontWeight: 600
+                                }}
+                              >
+                                + Agregar Tarjeta
+                              </Button>
+                            </Box>
+                            
+                            {/* Mostrar tarjeta seleccionada y su saldo */}
+                            {selectedCardData && (
+                              <Box sx={{ mb: 3, p: 3, backgroundColor: '#eff6ff', borderRadius: '12px', border: '1px solid #dbeafe' }}>
+                                <Typography variant="body1" sx={{ fontWeight: 600, color: '#374151', mb: 1 }}>
+                                  💰 Saldo de {selectedCardData.nombre_tarjeta}
+                                </Typography>
+                                <Typography
+                                  variant="h5"
+                                  sx={{
+                                    color: selectedCardBalance >= totalAmount ? '#059669' : '#dc2626',
+                                    fontWeight: 'bold',
+                                    mb: 1
+                                  }}
+                                >
+                                  ${selectedCardBalance.toLocaleString()} COP
+                                </Typography>
+                                
+                                {selectedCardBalance < totalAmount && (
+                                  <Typography variant="body2" sx={{ color: '#dc2626', mb: 2 }}>
+                                    ⚠️ Saldo insuficiente. Te faltan ${balanceShortfall.toLocaleString()} COP
+                                  </Typography>
+                                )}
+                                
+                                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                                  <Button
+                                    variant="outlined"
+                                    size="small"
+                                    onClick={() => setShowAddBalance(!showAddBalance)}
+                                    sx={{
+                                      borderRadius: '10px',
+                                      textTransform: 'none',
+                                      fontWeight: 600
+                                    }}
+                                  >
+                                    + Agregar Saldo
+                                  </Button>
+                                </Box>
+                                
+                                {/* Agregar Saldo */}
+                                {showAddBalance && (
+                                  <Fade in={showAddBalance}>
+                                    <Box sx={{ mt: 3, p: 3, backgroundColor: '#f8fafc', borderRadius: '12px' }}>
+                                      <Typography variant="body1" sx={{ fontWeight: 600, mb: 2, color: '#374151' }}>
+                                        Agregar Saldo a {selectedCardData.nombre_tarjeta}
+                                      </Typography>
+                                      <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                                        <TextField
+                                          label="Cantidad"
+                                          value={addBalanceAmount}
+                                          onChange={(e) => setAddBalanceAmount(e.target.value)}
+                                          type="number"
+                                          size="small"
+                                          sx={{ flexGrow: 1 }}
+                                          InputProps={{
+                                            startAdornment: <Typography sx={{ mr: 1, color: '#6b7280' }}>$</Typography>,
+                                            endAdornment: <Typography sx={{ ml: 1, color: '#6b7280' }}>COP</Typography>
+                                          }}
+                                        />
+                                        <Button
+                                          variant="contained"
+                                          onClick={handleAddBalance}
+                                          disabled={!addBalanceAmount || parseInt(addBalanceAmount) <= 0}
+                                          sx={{
+                                            borderRadius: '10px',
+                                            textTransform: 'none',
+                                            fontWeight: 600
+                                          }}
+                                        >
+                                          Agregar
+                                        </Button>
+                                      </Box>
+                                    </Box>
+                                  </Fade>
+                                )}
+                              </Box>
+                            )}
+                          </CardContent>
+                        </Card>
+                      )}
+
+                      {/* Selección de Tarjeta */}
+                      {cards.length > 0 && (
+                        <Card sx={{ mb: 3, borderRadius: '16px', border: '2px solid #e5e7eb' }}>
+                          <CardContent sx={{ p: 3 }}>
+                            <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#374151', mb: 3 }}>
+                              💳 Selecciona tu tarjeta
+                            </Typography>
+                            
+                            <FormControl component="fieldset" sx={{ width: '100%' }}>
+                              <RadioGroup
+                                value={selectedCard || ''}
+                                onChange={(e) => handleCardSelect(parseInt(e.target.value))}
+                              >
+                                {cards.map((card, index) => {
+                                  const cardBalance = card.saldo || 0;
+                                  const hasSufficientBalance = cardBalance >= totalAmount;
+                                  
+                                  return (
+                                    <Box key={card.idmetodo}>
+                                      <FormControlLabel
+                                        value={card.idmetodo.toString()}
+                                        control={<Radio sx={{ color: '#2563eb' }} />}
+                                        label={
+                                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1 }}>
+                                            <Typography sx={{ fontSize: '1.5rem' }}>
+                                              {card.banco?.toLowerCase().includes('visa') ? '💳' : '💳'}
+                                            </Typography>
+                                            <Box sx={{ flexGrow: 1 }}>
+                                              <Typography sx={{ fontWeight: 600, color: '#374151' }}>
+                                                {card.nombre_tarjeta}
+                                              </Typography>
+                                              <Typography variant="body2" sx={{ color: '#6b7280' }}>
+                                                {card.banco} • **** {card.numerotarjeta?.slice(-4)}
+                                              </Typography>
+                                              <Typography 
+                                                variant="body2" 
+                                                sx={{ 
+                                                  color: hasSufficientBalance ? '#059669' : '#dc2626',
+                                                  fontWeight: 600,
+                                                  mt: 0.5
+                                                }}
+                                              >
+                                                Saldo: ${cardBalance.toLocaleString()} COP
+                                              </Typography>
+                                              {!hasSufficientBalance && (
+                                                <Typography variant="body2" sx={{ color: '#dc2626', mt: 0.5 }}>
+                                                  ⚠️ Saldo insuficiente
+                                                </Typography>
+                                              )}
+                                            </Box>
+                                            {hasSufficientBalance && (
+                                              <Typography sx={{ color: '#059669', fontWeight: 600 }}>
+                                                ✓ Disponible
+                                              </Typography>
+                                            )}
+                                          </Box>
+                                        }
+                                        disabled={!hasSufficientBalance}
+                                        sx={{
+                                          margin: 0,
+                                          width: '100%',
+                                          borderRadius: '12px',
+                                          '&:hover': {
+                                            backgroundColor: '#f8fafc'
+                                          },
+                                          ...(!hasSufficientBalance && {
+                                            opacity: 0.5
+                                          })
+                                        }}
+                                      />
+                                      {index !== cards.length - 1 && (
+                                        <Divider sx={{ my: 1 }} />
+                                      )}
+                                    </Box>
+                                  );
+                                })}
+                              </RadioGroup>
+                            </FormControl>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </Box>
                   </Grow>
                 )}
 
@@ -493,13 +848,16 @@ export default function EquipajePage() {
                   
                   <ActionButton
                     onClick={handleConfirm}
-                    disabled={quantity === 0}
+                    disabled={quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated}
                     sx={{
-                      opacity: quantity === 0 ? 0.6 : 1,
-                      cursor: quantity === 0 ? 'not-allowed' : 'pointer'
+                      opacity: (quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated) ? 0.6 : 1,
+                      cursor: (quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated) ? 'not-allowed' : 'pointer'
                     }}
                   >
-                    Confirmar y continuar
+                    {!isAuthenticated ? 'Inicia sesión para continuar' : 
+                     !selectedCard ? 'Selecciona una tarjeta' : 
+                     selectedCard && selectedCardBalance < totalAmount ? 'Saldo insuficiente' :
+                     'Confirmar y continuar'}
                   </ActionButton>
                 </Box>
 

@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import pool from '../database.js';
 import { createTransport } from 'nodemailer';
+import { ejecutarCreacionPeriodicaNoticias } from './newsCreator.js';
 
 // Configurar transporter de email
 const transporter = createTransport({
@@ -146,6 +147,16 @@ const enviarRecordatoriosReservas = async () => {
   try {
     console.log('📧 [CRON] Verificando reservas próximas a expirar...');
 
+    // Primero, crear la tabla si no existe
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS recordatorios_enviados (
+        id SERIAL PRIMARY KEY,
+        idreserva INTEGER NOT NULL,
+        fecha_envio TIMESTAMP DEFAULT NOW(),
+        FOREIGN KEY (idreserva) REFERENCES reserva(idreserva) ON DELETE CASCADE
+      )
+    `);
+
     // Buscar reservas que expiran en las próximas 2 horas
     const reservasProximas = await pool.query(`
       SELECT 
@@ -226,16 +237,7 @@ const enviarRecordatoriosReservas = async () => {
           }
         }
 
-        // Marcar que se envió el recordatorio (crear tabla si no existe)
-        await pool.query(`
-          CREATE TABLE IF NOT EXISTS recordatorios_enviados (
-            id SERIAL PRIMARY KEY,
-            idreserva INTEGER NOT NULL,
-            fecha_envio TIMESTAMP DEFAULT NOW(),
-            FOREIGN KEY (idreserva) REFERENCES reserva(idreserva) ON DELETE CASCADE
-          )
-        `);
-
+        // Marcar que se envió el recordatorio
         await pool.query(
           'INSERT INTO recordatorios_enviados (idreserva) VALUES ($1)',
           [reserva.idreserva]
@@ -250,6 +252,27 @@ const enviarRecordatoriosReservas = async () => {
 
   } catch (error) {
     console.error('❌ [CRON] Error enviando recordatorios:', error);
+  }
+};
+
+/**
+ * Tarea para crear noticias automáticas periódicas
+ * Se ejecuta cada hora para crear recordatorios de check-in y noticias urgentes
+ */
+const crearNoticiasPeriodicasJob = async () => {
+  try {
+    console.log('📰 [CRON] Iniciando creación periódica de noticias...');
+    
+    const resultados = await ejecutarCreacionPeriodicaNoticias();
+    
+    if (resultados.success !== false) {
+      console.log('✅ [CRON] Noticias creadas exitosamente:', resultados);
+    } else {
+      console.error('❌ [CRON] Error en creación de noticias:', resultados.error);
+    }
+    
+  } catch (error) {
+    console.error('❌ [CRON] Error ejecutando creación de noticias:', error);
   }
 };
 
@@ -271,18 +294,27 @@ const inicializarCronJobs = () => {
     enviarRecordatoriosReservas();
   });
 
+  // Crear noticias automáticas cada hora
+  cron.schedule('0 * * * *', () => {
+    console.log('\n📰 [CRON] Iniciando tarea: Crear noticias automáticas');
+    crearNoticiasPeriodicasJob();
+  });
+
   // Ejecutar inmediatamente al iniciar
   console.log('▶️ Ejecutando tareas iniciales...');
   expirarReservasVencidas();
   enviarRecordatoriosReservas();
+  crearNoticiasPeriodicasJob(); // Ejecutar también las noticias al inicio
 
   console.log('✅ Tareas programadas inicializadas correctamente');
   console.log('   - Expiración de reservas: cada 5 minutos');
   console.log('   - Recordatorios: cada 30 minutos');
+  console.log('   - Creación de noticias: cada hora');
 };
 
 export {
   inicializarCronJobs,
   expirarReservasVencidas,
-  enviarRecordatoriosReservas
+  enviarRecordatoriosReservas,
+  crearNoticiasPeriodicasJob
 };

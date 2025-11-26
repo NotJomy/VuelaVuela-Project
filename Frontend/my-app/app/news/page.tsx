@@ -379,6 +379,15 @@ export default function NewsPage() {
           }}>
             Todas tus notificaciones, ofertas y actualizaciones de vuelos en un solo lugar
           </Typography>
+          
+          <Typography variant="body2" sx={{ 
+            color: '#9ca3af',
+            fontSize: '0.9rem',
+            mt: 1,
+            fontStyle: 'italic'
+          }}>
+            🔔 Las noticias se crean automáticamente cuando compras vuelos, haces reservas y cuando se acerca tu check-in
+          </Typography>
         </Box>
 
         {/* Verificar suscripción */}
@@ -407,11 +416,37 @@ export default function NewsPage() {
             </Box>
             
             <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#1e293b', mb: 2 }}>
-              ¡Activa las Noticias!
+              ¡Activa las Noticias Automáticas!
             </Typography>
-            <Typography variant="body1" sx={{ color: '#64748b', mb: 4, maxWidth: 400, mx: 'auto' }}>
-              Suscríbete para recibir noticias personalizadas sobre tus vuelos, ofertas exclusivas y actualizaciones importantes.
+            <Typography variant="body1" sx={{ color: '#64748b', mb: 3, maxWidth: 500, mx: 'auto' }}>
+              Suscríbete para recibir noticias automáticas cuando compres vuelos, hagas reservas, y recordatorios de check-in 24 horas antes de tu vuelo.
             </Typography>
+            <Box sx={{ 
+              display: 'flex', 
+              justifyContent: 'center', 
+              flexWrap: 'wrap', 
+              gap: 2, 
+              mb: 3,
+              maxWidth: 600,
+              mx: 'auto'
+            }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#059669' }}>
+                <span>✈️</span>
+                <Typography variant="caption">Confirmación de compras</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#f97316' }}>
+                <span>📅</span>
+                <Typography variant="caption">Recordatorio de reservas</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#f59e0b' }}>
+                <span>🎫</span>
+                <Typography variant="caption">Check-in disponible</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#dc2626' }}>
+                <span>⚠️</span>
+                <Typography variant="caption">Recordatorios urgentes</Typography>
+              </Box>
+            </Box>
             
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Button
@@ -539,7 +574,7 @@ export default function NewsPage() {
                 <Typography variant="body2" sx={{ color: '#9ca3af', mb: 4 }}>
                   {filterType !== 'all' 
                     ? 'Intenta cambiar el filtro para ver otras noticias'
-                    : 'Las noticias aparecerán cuando tengas vuelos programados, ofertas disponibles, o check-ins pendientes'
+                    : 'Las noticias se crean automáticamente cuando compras vuelos, haces reservas, o cuando se acerca la fecha de check-in (24 horas antes)'
                   }
                 </Typography>
 
