@@ -48,8 +48,20 @@ export default function PagarReservasPage() {
         const reservasData = await BookingService.getReservasByCliente(user.idcliente);
         console.log('📦 Datos de reservas recibidos:', reservasData);
         
+        // Manejar diferentes formatos de respuesta
+        let reservasArray = [];
+        if (Array.isArray(reservasData)) {
+          reservasArray = reservasData;
+        } else if (reservasData?.data && Array.isArray(reservasData.data)) {
+          reservasArray = reservasData.data;
+        } else if (reservasData?.reservas && Array.isArray(reservasData.reservas)) {
+          reservasArray = reservasData.reservas;
+        }
+        
+        console.log('📋 Array de reservas procesado:', reservasArray.length);
+        
         // Filtrar solo reservas activas
-        const reservasActivas = reservasData.data?.filter((r: any) => r.estado === 'activa') || [];
+        const reservasActivas = reservasArray.filter((r: any) => r.estado === 'activa');
         console.log('✅ Reservas activas filtradas:', reservasActivas.length);
         
         setReservas(reservasActivas);

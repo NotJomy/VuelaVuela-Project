@@ -525,10 +525,10 @@ export default function OnlineCheckIn() {
 
           <Box className="text-center p-4 rounded-xl bg-yellow-50 border border-yellow-100">
             <Typography variant="h4" className="font-bold text-yellow-700">
-              {transformedFlights.filter(f => f.status === "not_available").length}
+              {transformedFlights.filter(f => f.checkInStatus === "pending").length}
             </Typography>
             <Typography variant="body2" className="text-slate-600 font-medium">
-              Reservas Activas
+              Vuelos Próximos
             </Typography>
           </Box>
         </Box>

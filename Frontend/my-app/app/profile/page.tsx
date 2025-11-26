@@ -641,26 +641,26 @@ export default function ProfilePage() {
     <div className={cn(
       "min-h-screen w-full relative overflow-auto",
       "bg-gradient-to-br from-blue-100 via-blue-300 to-blue-500",
-      // Desktop: centered with padding
-      "md:flex md:items-center md:justify-center md:p-4",
+      // Desktop: full width with padding
+      "p-0 md:p-6 lg:p-8",
       // Mobile: full screen
-      "flex items-start justify-center p-0"
+      "flex items-start justify-center"
     )}>
       {/* Main Content Container */}
       <div className={cn(
         TailwindStyles.mainContainer,
-        // Mobile: full width and height, no margins
-        "w-full min-h-screen md:min-h-0 md:w-auto m-0 md:m-auto",
-        // Remove max-width constraint on mobile
-        "max-w-none md:max-w-4xl"
+        // Full width on all screens with max constraints
+        "w-full min-h-screen md:min-h-0 m-0",
+        // Max width for very large screens only
+        "max-w-none md:max-w-full lg:max-w-[1400px] xl:max-w-[1600px] md:mx-auto"
       )}>
         <div className={cn(
           TailwindStyles.glassPaper, 
           TailwindStyles.fadeIn,
           // Mobile: full screen, no border radius, no margin
-          "min-h-screen md:min-h-0 rounded-none md:rounded-3xl m-0 md:m-4",
-          // Mobile: remove padding constraints
-          "p-4 md:p-8"
+          "min-h-screen md:min-h-0 rounded-none md:rounded-3xl m-0",
+          // Responsive padding
+          "p-4 md:p-6 lg:p-8 xl:p-10"
         )}>
           {/* Header */}
           <div className="mb-6">

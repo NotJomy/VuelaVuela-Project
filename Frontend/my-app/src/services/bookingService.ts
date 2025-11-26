@@ -268,7 +268,7 @@ class BookingService {
     try {
       console.log('📋 Obteniendo reservas del cliente:', idcliente);
 
-      const response = await fetch(`${this.baseURL}/booking/reservas/cliente/${idcliente}`, {
+      const response = await fetch(`${this.baseURL}/reservas/cliente/${idcliente}`, {
         method: 'GET',
         headers: this.getAuthHeaders(),
       }).catch(fetchError => {
@@ -276,11 +276,36 @@ class BookingService {
         throw new Error('No se pudo conectar al servidor. Verifique que el backend esté corriendo.');
       });
 
+      console.log('📥 Respuesta del servidor:', {
+        status: response.status,
+        statusText: response.statusText,
+        contentType: response.headers.get('content-type')
+      });
+
       // Verificar si la respuesta es JSON válida
       const contentType = response.headers.get('content-type');
+      
+      // Si no hay content-type o no es JSON
       if (!contentType || !contentType.includes('application/json')) {
         const errorText = await response.text();
-        console.error('❌ Respuesta no es JSON:', { status: response.status, body: errorText });
+        console.error('❌ Respuesta no es JSON:', { 
+          status: response.status, 
+          statusText: response.statusText,
+          contentType: contentType || 'No content-type',
+          body: errorText.substring(0, 500) // Solo los primeros 500 caracteres
+        });
+        
+        // Si el servidor devuelve 404, probablemente no hay reservas
+        if (response.status === 404) {
+          console.log('ℹ️ No se encontraron reservas para este cliente');
+          return [];
+        }
+        
+        // Si es 500, error del servidor
+        if (response.status >= 500) {
+          throw new Error('Error interno del servidor. Por favor, intente más tarde.');
+        }
+        
         throw new Error(`Error del servidor: ${response.status} - ${response.statusText}`);
       }
 
@@ -291,6 +316,13 @@ class BookingService {
       }
 
       console.log('✅ Reservas obtenidas:', result);
+      
+      // Si el resultado es un objeto vacío o no tiene reservas, devolver array vacío
+      if (!result || (Array.isArray(result) && result.length === 0)) {
+        console.log('ℹ️ No hay reservas para este cliente');
+        return [];
+      }
+      
       return result;
     } catch (error) {
       console.error('❌ Error obteniendo reservas:', error);

@@ -18,6 +18,25 @@ function generateCompraCode() {
   return `CMP-${timestamp}${random}`;
 }
 
+// Función auxiliar para determinar si un asiento es premium
+function esAsientoPremium(nombreAsiento, tipoVuelo) {
+  // Extraer letra y número del asiento (ej: "A1" -> letra: "A", fila: 1)
+  const letra = nombreAsiento.charAt(0);
+  const fila = parseInt(nombreAsiento.substring(1));
+  
+  if (tipoVuelo === 'nacional') {
+    // Para vuelos nacionales: primeras 5 filas (30 asientos) son premium
+    // Filas 1-5, todas las letras (A, B, C, D, E, F)
+    return fila <= 5;
+  } else {
+    // Para vuelos internacionales: primeros 50 asientos son premium
+    // Con 6 asientos por fila: 50 asientos = primeras 8 filas completas + 2 asientos de la fila 9
+    if (fila <= 8) return true;
+    if (fila === 9 && ['A', 'B'].includes(letra)) return true;
+    return false;
+  }
+}
+
 // Asignar asientos automáticamente desde JSON
 async function asignarAsientos(idvuelo, cantidad, clase, estadoAsiento = 'ocupado') {
   try {
@@ -25,7 +44,7 @@ async function asignarAsientos(idvuelo, cantidad, clase, estadoAsiento = 'ocupad
     
     // Obtener información del vuelo y sus asientos
     const vueloResult = await pool.query(
-      'SELECT asientos FROM Vuelo WHERE idVuelo = $1',
+      'SELECT asientos, tipo FROM Vuelo WHERE idVuelo = $1',
       [idvuelo]
     );
 
@@ -35,16 +54,30 @@ async function asignarAsientos(idvuelo, cantidad, clase, estadoAsiento = 'ocupad
 
     const vuelo = vueloResult.rows[0];
     const asientosJson = vuelo.asientos;
+    const tipoVuelo = vuelo.tipo;
 
     if (!asientosJson || !Array.isArray(asientosJson)) {
       throw new Error('No hay información de asientos para este vuelo');
     }
 
+    console.log(`📋 Tipo de vuelo: ${tipoVuelo}, Clase solicitada: ${clase}`);
+
     // Filtrar asientos disponibles de la clase solicitada
-    const asientosDisponibles = asientosJson.filter(asiento => 
-      asiento.estado === 'disponible' && 
-      (clase === 'economica' ? !asiento.nombre.startsWith('A2') : asiento.nombre.startsWith('A2'))
-    );
+    const asientosDisponibles = asientosJson.filter(asiento => {
+      if (asiento.estado !== 'disponible') return false;
+      
+      const esPremium = esAsientoPremium(asiento.nombre, tipoVuelo);
+      
+      // Si solicita clase económica, solo asientos NO premium
+      // Si solicita primera clase, solo asientos premium
+      if (clase === 'economica') {
+        return !esPremium;
+      } else {
+        return esPremium;
+      }
+    });
+
+    console.log(`🔍 Asientos disponibles encontrados para clase ${clase}: ${asientosDisponibles.length}`);
 
     if (asientosDisponibles.length < cantidad) {
       throw new Error(`No hay suficientes asientos disponibles. Disponibles: ${asientosDisponibles.length}, Solicitados: ${cantidad}`);
@@ -172,10 +205,17 @@ export const crearCompra = async (req, res) => {
     const asientosJson = vuelo.asientos;
 
     // Contar asientos disponibles de la clase solicitada desde JSON
-    const asientosDisponibles = asientosJson ? asientosJson.filter(asiento => 
-      asiento.estado === 'disponible' && 
-      (clase === 'economica' ? !asiento.nombre.startsWith('A2') : asiento.nombre.startsWith('A2'))
-    ).length : 0;
+    const asientosDisponibles = asientosJson ? asientosJson.filter(asiento => {
+      if (asiento.estado !== 'disponible') return false;
+      
+      const esPremium = esAsientoPremium(asiento.nombre, vuelo.tipo);
+      
+      if (clase === 'economica') {
+        return !esPremium;
+      } else {
+        return esPremium;
+      }
+    }).length : 0;
 
     if (asientosDisponibles < viajeros.length) {
       throw new Error(`No hay suficientes asientos disponibles. Disponibles: ${asientosDisponibles}, Solicitados: ${viajeros.length}`);

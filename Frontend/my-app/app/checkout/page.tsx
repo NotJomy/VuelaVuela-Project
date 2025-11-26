@@ -2069,9 +2069,12 @@ function CheckoutContent() {
                               
                               {(() => {
                                 const totalCost = calcularTotal(); // Usar la nueva función
-                                const totalSaldo = cards.reduce((sum, card) => sum + (card.saldo || 0), 0);
-                                const saldoInsuficiente = totalSaldo < totalCost;
-                                const difference = totalCost - totalSaldo;
+                                
+                                // Obtener saldo de la tarjeta seleccionada (o 0 si no hay selección)
+                                const selectedCardData = selectedCard ? cards.find(c => c.idmetodo === selectedCard) : null;
+                                const saldoDisponible = selectedCardData ? (selectedCardData.saldo || 0) : 0;
+                                const saldoInsuficiente = selectedCard ? saldoDisponible < totalCost : true;
+                                const difference = totalCost - saldoDisponible;
                                 
                                 return (
                                   <>
@@ -2086,20 +2089,29 @@ function CheckoutContent() {
                                     
                                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                                       <Typography variant="body2" color="text.secondary">
-                                        Saldo total disponible:
+                                        {selectedCard ? 'Saldo de tarjeta seleccionada:' : 'Seleccione una tarjeta:'}
                                       </Typography>
-                                      <Typography variant="body2" fontWeight="bold" color={saldoInsuficiente ? "error.main" : "success.main"}>
-                                        ${totalSaldo.toLocaleString('es-CO')}
+                                      <Typography variant="body2" fontWeight="bold" color={!selectedCard ? "warning.main" : saldoInsuficiente ? "error.main" : "success.main"}>
+                                        {selectedCard ? `$${saldoDisponible.toLocaleString('es-CO')}` : 'N/A'}
                                       </Typography>
                                     </Box>
                                     
-                                    {saldoInsuficiente ? (
+                                    {!selectedCard ? (
+                                      <Alert severity="info" sx={{ mb: 2, borderRadius: '8px' }}>
+                                        <Typography variant="body2" fontWeight="bold">
+                                          Seleccione un método de pago
+                                        </Typography>
+                                        <Typography variant="caption">
+                                          Elija una tarjeta para continuar con la compra.
+                                        </Typography>
+                                      </Alert>
+                                    ) : saldoInsuficiente ? (
                                       <Alert severity="warning" sx={{ mb: 2, borderRadius: '8px' }}>
                                         <Typography variant="body2" fontWeight="bold">
                                           Saldo insuficiente
                                         </Typography>
                                         <Typography variant="caption">
-                                          Necesita agregar ${difference.toLocaleString('es-CO')} más para completar esta compra.
+                                          Necesita agregar ${difference.toLocaleString('es-CO')} más a esta tarjeta para completar la compra.
                                         </Typography>
                                       </Alert>
                                     ) : (

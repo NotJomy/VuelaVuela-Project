@@ -50,7 +50,7 @@ const CreditCard: React.FC<CreditCardProps> = ({
 
   // Obtener estilos según el tipo de tarjeta
   const getCardStyles = () => {
-    const baseStyles = "w-full h-56 rounded-2xl p-6 text-white shadow-2xl transition-all duration-700 transform-gpu preserve-3d relative";
+    const baseStyles = "w-full h-48 sm:h-56 lg:h-64 rounded-2xl p-4 sm:p-6 lg:p-8 text-white shadow-2xl transition-all duration-700 transform-gpu preserve-3d relative";
     
     switch (cardStyle) {
       case 'clasico':
@@ -101,8 +101,8 @@ const CreditCard: React.FC<CreditCardProps> = ({
   // Obtener el chip dorado
   const getChip = () => {
     return (
-      <div className="w-12 h-9 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-lg flex items-center justify-center">
-        <div className="w-8 h-6 bg-gradient-to-br from-yellow-400 to-yellow-700 rounded-sm"></div>
+      <div className="w-10 h-7 sm:w-12 sm:h-9 lg:w-14 lg:h-10 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-lg flex items-center justify-center">
+        <div className="w-7 h-5 sm:w-8 sm:h-6 lg:w-10 lg:h-7 bg-gradient-to-br from-yellow-400 to-yellow-700 rounded-sm"></div>
       </div>
     );
   };
@@ -110,8 +110,8 @@ const CreditCard: React.FC<CreditCardProps> = ({
   const textColor = cardStyle === 'minimalista' && cardType === 'visa' ? 'text-gray-800' : 'text-white';
 
   return (
-    <div className="credit-card-wrapper w-full max-w-md mx-auto">
-      <div className={`credit-card-container w-full h-56 ${flipped ? 'flipped' : ''}`}>
+    <div className="credit-card-wrapper w-full max-w-[320px] sm:max-w-[380px] lg:max-w-[450px] mx-auto px-2 sm:px-0">
+      <div className={`credit-card-container w-full h-48 sm:h-56 lg:h-64 ${flipped ? 'flipped' : ''}`}>
         {/* Frente de la tarjeta */}
         <div className={`credit-card-face credit-card-front ${getCardStyles()}`}>
           {/* Header con logo */}
@@ -121,21 +121,21 @@ const CreditCard: React.FC<CreditCardProps> = ({
           </div>
           
           {/* Número de tarjeta */}
-          <div className={`text-xl font-mono tracking-wider mb-6 ${textColor}`}>
+          <div className={`text-base sm:text-xl lg:text-2xl font-mono tracking-wider mb-4 sm:mb-6 lg:mb-8 ${textColor}`}>
             {formatCardNumber(cardNumber)}
           </div>
           
           {/* Información del titular */}
           <div className="flex justify-between items-end">
             <div>
-              <div className={`text-xs opacity-70 ${textColor}`}>Titular</div>
-              <div className={`text-sm font-semibold uppercase ${textColor}`}>
+              <div className={`text-xs lg:text-sm opacity-70 ${textColor}`}>Titular</div>
+              <div className={`text-sm lg:text-base font-semibold uppercase ${textColor}`}>
                 {cardHolder || 'SAMUEL HERRERA'}
               </div>
             </div>
             <div>
-              <div className={`text-xs opacity-70 ${textColor}`}>Válida hasta</div>
-              <div className={`text-sm font-mono ${textColor}`}>
+              <div className={`text-xs lg:text-sm opacity-70 ${textColor}`}>Válida hasta</div>
+              <div className={`text-sm lg:text-base font-mono ${textColor}`}>
                 {formatExpiryDate(expiryDate)}
               </div>
             </div>
@@ -170,10 +170,21 @@ const CreditCard: React.FC<CreditCardProps> = ({
       <style jsx>{`
         .credit-card-wrapper {
           perspective: 1000px;
-          height: 224px;
           display: flex;
           align-items: center;
           justify-content: center;
+        }
+        
+        @media (min-width: 640px) {
+          .credit-card-wrapper {
+            min-height: 224px;
+          }
+        }
+        
+        @media (min-width: 1024px) {
+          .credit-card-wrapper {
+            min-height: 256px;
+          }
         }
         
         .credit-card-container {

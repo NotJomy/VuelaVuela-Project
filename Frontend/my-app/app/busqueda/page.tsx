@@ -16,7 +16,7 @@ import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Autocomplete from "@mui/material/Autocomplete";
 import Slider from "@mui/material/Slider";
-import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, SearchHeader, FlightSearchForm } from "../../src/components";
+import { VuelaVuelaLogoHeader, VuelaVuelaLogoSmall, Icon, Header, FlightSearchForm } from "../../src/components";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import { useAuth } from "../../src/contexts/AuthContext";
@@ -269,8 +269,15 @@ function BusquedaContent() {
     setSearchData(params);
 
     // Si vienen parámetros válidos, realizar búsqueda automáticamente
-    if (params.origin && params.destination && params.departureDate && (params.isRoundTrip === false || params.returnDate)) {
-      searchFlights(params);
+    const hasRequiredParams = params.origin || params.destination || params.departureDate;
+    console.log('🔍 Parámetros de URL detectados:', { params, hasRequiredParams });
+    
+    if (hasRequiredParams) {
+      console.log('✅ Ejecutando búsqueda automática con parámetros de URL');
+      // Usar setTimeout para asegurar que el estado se actualice primero
+      setTimeout(() => {
+        searchFlights(params);
+      }, 100);
     }
   }, []);
 
@@ -522,6 +529,21 @@ function BusquedaContent() {
       // Establecer los resultados finales
       setFlights(filteredOutbound);
       setReturnFlights(filteredReturn);
+      
+      // Hacer scroll automático a los resultados después de cargar los vuelos
+      setTimeout(() => {
+        const resultsSection = document.getElementById('results-section');
+        if (resultsSection && (filteredOutbound.length > 0 || filteredReturn.length > 0)) {
+          const headerHeight = window.innerWidth < 768 ? 70 : 76;
+          const elementPosition = resultsSection.getBoundingClientRect().top + window.pageYOffset;
+          const offsetPosition = elementPosition - headerHeight - 20;
+          
+          window.scrollTo({
+            top: offsetPosition,
+            behavior: 'smooth'
+          });
+        }
+      }, 300); // Pequeño delay para asegurar que el DOM esté actualizado
 
       console.log('✅ BÚSQUEDA COMPLETADA EXITOSAMENTE');
       console.log(`📊 Mostrando ${filteredOutbound.length} vuelos de ida y ${filteredReturn.length} vuelos de regreso`);
@@ -591,37 +613,20 @@ function BusquedaContent() {
     };
   };
 
-  // Función para manejar el botón "Editar" del header
+  // Función para manejar el botón "Editar" - scroll al formulario
   const handleEditSearchClick = () => {
     const searchSection = document.querySelector('[data-search-form]');
     if (searchSection) {
-      // Obtener altura del header basada en el tamaño de pantalla (ajustado para nuevo diseño)
       const isMobile = window.innerWidth < 768;
       const headerHeight = isMobile ? 70 : 76;
       const elementPosition = searchSection.getBoundingClientRect().top + window.pageYOffset;
-      const offsetPosition = elementPosition - headerHeight - 20; // 20px de margen adicional
+      const offsetPosition = elementPosition - headerHeight - 20;
       
       window.scrollTo({
         top: offsetPosition,
         behavior: 'smooth'
       });
     }
-  };
-
-  // Función para obtener información para el SearchHeader
-  const getSearchHeaderInfo = () => {
-    if (!hasSearched && (!searchData.origin || !searchData.destination)) {
-      return undefined; // No mostrar info si no hay búsqueda
-    }
-    
-    return {
-      origin: searchData.origin,
-      destination: searchData.destination,
-      departureDate: searchData.departureDate,
-      returnDate: searchData.returnDate,
-      passengers: searchData.passengers,
-      isRoundTrip: searchData.isRoundTrip
-    };
   };
 
   const handleSearch = () => {
@@ -1003,15 +1008,11 @@ function BusquedaContent() {
   return (
     <>
       {/* Header */}
-      <SearchHeader 
-        searchInfo={getSearchHeaderInfo()}
-        onEditClick={handleEditSearchClick}
-        showCartButton={true} 
-      />
+      <Header showCartButton={true} />
 
       {/* Espaciado para compensar el header fijo */}
       <Box sx={{ 
-        height: { xs: "70px", md: "76px" }, // Ajustado para el nuevo header más compacto
+        height: { xs: "70px", md: "76px" },
         flexShrink: 0 
       }} />
 
@@ -1232,7 +1233,7 @@ function BusquedaContent() {
           )}
 
           {hasSearched && !loading && !error && flights.length > 0 && (!searchData.isRoundTrip || returnFlights.length > 0) && (
-            <Box>
+            <Box id="results-section">
               <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: "bold", color: "#1e40af", mb: 3 }}>
                 Resultados de Búsqueda
               </Typography>

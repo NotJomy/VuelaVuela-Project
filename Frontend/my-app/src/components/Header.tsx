@@ -30,6 +30,7 @@ export default function Header({ showCartButton = true }: HeaderProps) {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
   const [profileMenuAnchor, setProfileMenuAnchor] = useState<null | HTMLElement>(null);
+  const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(null);
 
   const handleProfileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setProfileMenuAnchor(event.currentTarget);
@@ -37,6 +38,14 @@ export default function Header({ showCartButton = true }: HeaderProps) {
 
   const handleProfileMenuClose = () => {
     setProfileMenuAnchor(null);
+  };
+
+  const handleMobileMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setMobileMenuAnchor(event.currentTarget);
+  };
+
+  const handleMobileMenuClose = () => {
+    setMobileMenuAnchor(null);
   };
 
   const handleProfileClick = () => {
@@ -191,47 +200,22 @@ export default function Header({ showCartButton = true }: HeaderProps) {
 
           {/* Mobile Menu */}
           <Box className={TailwindStyles.headerMobileMenu}>
-            {/* Mobile Navigation Buttons */}
-            <Box sx={{ display: { xs: 'flex', md: 'none' }, gap: 1, mr: 1 }}>
-              <Button
-                size="small"
-                onClick={() => router.push("/check-in/online")}
-                sx={{
-                  minWidth: 'auto',
-                  px: 1.5,
-                  py: 0.5,
-                  fontSize: '0.75rem',
-                  color: 'white',
-                  border: '1px solid rgba(255, 255, 255, 0.3)',
-                  borderRadius: 1.5,
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  }
-                }}
-              >
-                CHECK IN
-              </Button>
-              {isAuthenticated && user && (
-                <Button
-                  size="small"
-                  onClick={() => router.push("/pagar-reservas")}
-                  sx={{
-                    minWidth: 'auto',
-                    px: 1.5,
-                    py: 0.5,
-                    fontSize: '0.75rem',
-                    color: 'white',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    borderRadius: 1.5,
-                    '&:hover': {
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    }
-                  }}
-                >
-                  💳
-                </Button>
-              )}
-            </Box>
+            {/* Menú hamburguesa para móvil */}
+            <Button
+              onClick={handleMobileMenuOpen}
+              sx={{
+                display: { xs: 'flex', md: 'none' },
+                minWidth: 'auto',
+                p: 1,
+                color: 'white',
+                mr: 1,
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                }
+              }}
+            >
+              <Icon name="Menu" sx={{ fontSize: 28 }} />
+            </Button>
 
             {/* User Profile and Cart */}
             {isAuthenticated && user ? (
@@ -248,10 +232,17 @@ export default function Header({ showCartButton = true }: HeaderProps) {
                     {user.usuario?.charAt(0).toUpperCase() || "U"}
                   </Avatar>
                 }
-                label={user.usuario || "Usuario"}
+                label=""
                 variant="outlined"
                 size="small"
-                sx={MuiStyles.headerUserChipMobile}
+                sx={{
+                  ...MuiStyles.headerUserChipMobile,
+                  display: { xs: 'flex', md: 'none' },
+                  '& .MuiChip-label': {
+                    display: 'none'
+                  },
+                  px: 0.5
+                }}
                 onClick={handleProfileMenuOpen}
                 clickable
               />
@@ -260,7 +251,13 @@ export default function Header({ showCartButton = true }: HeaderProps) {
                 href="/password/login"
                 variant="contained"
                 size="small"
-                sx={MuiStyles.headerLoginButtonMobile}
+                sx={{
+                  ...MuiStyles.headerLoginButtonMobile,
+                  display: { xs: 'flex', md: 'none' },
+                  fontSize: '0.7rem',
+                  px: 1.5,
+                  py: 0.5
+                }}
               >
                 LOGIN
               </Button>
@@ -269,7 +266,10 @@ export default function Header({ showCartButton = true }: HeaderProps) {
             {showCartButton && (
               <Button
                 onClick={handleCartClick}
-                sx={MuiStyles.headerCartButtonMobile}
+                sx={{
+                  ...MuiStyles.headerCartButtonMobile,
+                  display: { xs: 'flex', md: 'none' }
+                }}
               >
                 <Icon name="ShoppingCart" sx={{ fontSize: 20 }} />
               </Button>
@@ -374,6 +374,205 @@ export default function Header({ showCartButton = true }: HeaderProps) {
           <Icon name="Logout" className={TailwindStyles.headerProfileDropdownLogoutIcon} /> 
           Cerrar Sesión
         </MenuItem>
+      </Menu>
+
+      {/* Mobile Menu Hamburguesa */}
+      <Menu
+        anchorEl={mobileMenuAnchor}
+        open={Boolean(mobileMenuAnchor)}
+        onClose={handleMobileMenuClose}
+        sx={{
+          display: { xs: 'block', md: 'none' },
+          '& .MuiPaper-root': {
+            backgroundColor: 'rgba(255, 255, 255, 0.98)',
+            backdropFilter: 'blur(20px)',
+            borderRadius: '16px',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            minWidth: '280px',
+            mt: 1
+          }
+        }}
+        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+      >
+        {/* Sección de usuario */}
+        {isAuthenticated && user && (
+          <Box sx={{ px: 2, py: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Avatar 
+                src={user?.imagen ? (
+                  user.imagen.startsWith('data:image') 
+                    ? user.imagen 
+                    : `data:image/jpeg;base64,${user.imagen}`
+                ) : undefined}
+                sx={{ width: 40, height: 40 }}
+              >
+                {user?.usuario?.charAt(0).toUpperCase() || "U"}
+              </Avatar>
+              <Box>
+                <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: '#1f2937' }}>
+                  {user?.usuario || "Usuario"}
+                </Typography>
+                <Typography sx={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                  {user?.correo || ""}
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+        )}
+        {isAuthenticated && user && <Divider sx={{ my: 1 }} />}
+
+        {/* Opciones principales */}
+        <MenuItem 
+          onClick={() => {
+            router.push('/');
+            handleMobileMenuClose();
+          }}
+          sx={{
+            px: 2,
+            py: 1.5,
+            '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+          }}
+        >
+          <Icon name="Home" sx={{ mr: 2, color: '#3b82f6' }} />
+          <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>Inicio</Typography>
+        </MenuItem>
+
+        <MenuItem 
+          onClick={() => {
+            router.push('/check-in/online');
+            handleMobileMenuClose();
+          }}
+          sx={{
+            px: 2,
+            py: 1.5,
+            '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+          }}
+        >
+          <Icon name="FlightTakeoff" sx={{ mr: 2, color: '#3b82f6' }} />
+          <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>Check-In</Typography>
+        </MenuItem>
+
+        {isAuthenticated && user && (
+          <MenuItem 
+            onClick={() => {
+              router.push('/pagar-reservas');
+              handleMobileMenuClose();
+            }}
+            sx={{
+              px: 2,
+              py: 1.5,
+              '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+            }}
+          >
+            <Icon name="CreditCard" sx={{ mr: 2, color: '#3b82f6' }} />
+            <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>Pagar Reservas</Typography>
+          </MenuItem>
+        )}
+
+        {isAuthenticated && user && (
+          <MenuItem 
+            onClick={() => {
+              router.push('/mis-viajes');
+              handleMobileMenuClose();
+            }}
+            sx={{
+              px: 2,
+              py: 1.5,
+              '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+            }}
+          >
+            <Icon name="List" sx={{ mr: 2, color: '#3b82f6' }} />
+            <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>Mis Viajes</Typography>
+          </MenuItem>
+        )}
+
+        {isAuthenticated && user && (
+          <MenuItem 
+            onClick={() => {
+              router.push('/historial-vuelos');
+              handleMobileMenuClose();
+            }}
+            sx={{
+              px: 2,
+              py: 1.5,
+              '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+            }}
+          >
+            <Icon name="Flight" sx={{ mr: 2, color: '#3b82f6' }} />
+            <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>Historial de Vuelos</Typography>
+          </MenuItem>
+        )}
+
+        <MenuItem 
+          onClick={() => {
+            router.push('/noticias');
+            handleMobileMenuClose();
+          }}
+          sx={{
+            px: 2,
+            py: 1.5,
+            '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.08)' }
+          }}
+        >
+          <Icon name="Info" sx={{ mr: 2, color: '#3b82f6' }} />
+          <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>Noticias</Typography>
+        </MenuItem>
+
+        {/* Panel Admin (solo para admins) */}
+        {user?.rol === 'admin' && <Divider sx={{ my: 1 }} />}
+        {user?.rol === 'admin' && (
+          <MenuItem 
+            onClick={() => {
+              router.push('/panel-admin');
+              handleMobileMenuClose();
+            }}
+            sx={{
+              px: 2,
+              py: 1.5,
+              backgroundColor: 'rgba(16, 185, 129, 0.05)',
+              '&:hover': { backgroundColor: 'rgba(16, 185, 129, 0.1)' }
+            }}
+          >
+            <Icon name="AdminPanelSettings" sx={{ mr: 2, color: '#10b981' }} />
+            <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: '#10b981' }}>Panel Admin</Typography>
+          </MenuItem>
+        )}
+
+        {/* Cerrar sesión o Login */}
+        <Divider sx={{ my: 1 }} />
+        {isAuthenticated && user ? (
+          <MenuItem 
+              onClick={() => {
+                handleLogout();
+                handleMobileMenuClose();
+              }}
+              sx={{
+                px: 2,
+                py: 1.5,
+                '&:hover': { backgroundColor: 'rgba(239, 68, 68, 0.08)' }
+              }}
+            >
+              <Icon name="Logout" sx={{ mr: 2, color: '#ef4444' }} />
+              <Typography sx={{ fontSize: '0.9rem', fontWeight: 500, color: '#ef4444' }}>Cerrar Sesión</Typography>
+            </MenuItem>
+        ) : (
+          <MenuItem 
+            onClick={() => {
+              router.push('/password/login');
+              handleMobileMenuClose();
+            }}
+            sx={{
+              px: 2,
+              py: 1.5,
+              backgroundColor: 'rgba(59, 130, 246, 0.05)',
+              '&:hover': { backgroundColor: 'rgba(59, 130, 246, 0.1)' }
+            }}
+          >
+            <Icon name="Lock" sx={{ mr: 2, color: '#3b82f6' }} />
+            <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: '#3b82f6' }}>Iniciar Sesión</Typography>
+          </MenuItem>
+        )}
       </Menu>
     </>
   );

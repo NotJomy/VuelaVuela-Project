@@ -357,13 +357,32 @@ export default function CreateFlightPage() {
     return (formData.duracionHoras * 60) + formData.duracionMinutos;
   };
 
-  // Nueva función para calcular fecha y hora de llegada usando UTC
+  // Nueva función para calcular fecha y hora de llegada
   const calcularLlegadaUTC = () => {
     if (!formData.fechaSalida || !formData.horaSalida || getDuracionTotalMinutos() <= 0) {
       return null;
     }
 
     try {
+      // Para vuelos NACIONALES: NO convertir a UTC, guardar hora local directamente
+      if (formData.tipo === 'nacional') {
+        const salidaLocal = dayjs(`${formData.fechaSalida} ${formData.horaSalida}`, "YYYY-MM-DD HH:mm");
+        
+        if (!salidaLocal.isValid()) return null;
+        
+        // Agregar duración para obtener llegada
+        const llegadaLocal = salidaLocal.add(getDuracionTotalMinutos(), 'minute');
+        
+        return {
+          fechaSalidaUTC: salidaLocal.format('YYYY-MM-DD'),
+          horaSalidaUTC: salidaLocal.format('HH:mm:ss'),
+          fechaLlegadaUTC: llegadaLocal.format('YYYY-MM-DD'), 
+          horaLlegadaUTC: llegadaLocal.format('HH:mm:ss'),
+          duracionMinutos: getDuracionTotalMinutos()
+        };
+      }
+      
+      // Para vuelos INTERNACIONALES: Sí convertir a UTC
       const originTz = getTimezoneForCity(formData.origen);
       if (!originTz) return null;
 
@@ -387,7 +406,7 @@ export default function CreateFlightPage() {
         duracionMinutos: getDuracionTotalMinutos()
       };
     } catch (error) {
-      console.error('Error calculando llegada UTC:', error);
+      console.error('Error calculando llegada:', error);
       return null;
     }
   };
@@ -675,7 +694,8 @@ export default function CreateFlightPage() {
       await flightService.createFlight(flightData);
       
       setShowSuccess(true);
-      setErrorMessage("Vuelo creado exitosamente con horarios en UTC");
+      const tipoMensaje = formData.tipo === 'nacional' ? 'en hora local' : 'en UTC';
+      setErrorMessage(`Vuelo ${formData.tipo} creado exitosamente ${tipoMensaje}`);
       
       // Limpiar formulario
       setFormData({
@@ -1087,12 +1107,18 @@ export default function CreateFlightPage() {
 
                   <TextField
                     fullWidth
-                    label="Hora de llegada local (destino)"
+                    label={formData.tipo === 'nacional' ? 'Hora de llegada' : 'Hora de llegada local (destino)'}
                     value={(() => {
                       const llegadaData = calcularLlegadaUTC();
                       if (!llegadaData || !formData.destino) return '';
                       
                       try {
+                        // Para vuelos nacionales, mostrar directamente sin conversión de zona horaria
+                        if (formData.tipo === 'nacional') {
+                          return `${llegadaData.fechaLlegadaUTC} ${llegadaData.horaLlegadaUTC.substring(0, 5)} (${formData.destino})`;
+                        }
+                        
+                        // Para vuelos internacionales, convertir a zona horaria del destino
                         const destTz = getTimezoneForCity(formData.destino);
                         if (!destTz) return 'Zona horaria no disponible';
                         
@@ -1122,7 +1148,9 @@ export default function CreateFlightPage() {
                         backgroundColor: '#f8fafc',
                       },
                     }}
-                    helperText="Se calcula con la zona horaria del destino"
+                    helperText={formData.tipo === 'nacional' 
+                      ? 'Calculada en hora local (Colombia)'
+                      : 'Se calcula con la zona horaria del destino'}
                   />
                 </div>
               </div>

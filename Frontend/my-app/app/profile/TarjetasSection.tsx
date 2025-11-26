@@ -421,17 +421,17 @@ export default function TarjetasSection({ userId, onSuccess, onError }: Tarjetas
                   <Paper 
                     elevation={4}
                     sx={{
-                      p: 4,
+                      p: { xs: 2, sm: 3, md: 4 },
                       borderRadius: '20px',
                       background: 'linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)',
                       border: '1px solid rgba(226, 232, 240, 0.8)'
                     }}
                   >
 
-                  <div className="grid md:grid-cols-2 gap-8">
+                  <div className="grid lg:grid-cols-2 gap-4 sm:gap-6 md:gap-8 lg:gap-10">
                     {/* Vista de tarjeta */}
-                    <div className="flex justify-center">
-                      <div style={{ width: '350px', height: '220px' }}>
+                    <div className="flex justify-center items-center w-full">
+                      <div className="w-full max-w-[450px] h-auto">
                         <CreditCard
                           cardNumber={maskCardNumber(selectedTarjeta.numerotarjeta)}
                           cardHolder={selectedTarjeta.titular || 'TITULAR'}
