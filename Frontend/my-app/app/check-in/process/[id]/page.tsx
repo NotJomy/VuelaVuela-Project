@@ -258,14 +258,14 @@ export default function CheckInProcessPage() {
                   <Button
                     variant="outlined"
                     onClick={handleSeatSelection}
-                    startIcon={<Icon name="EventSeat" />}
+                    startIcon={<Icon name="Settings" />}
                   >
                     Cambiar Asiento
                   </Button>
                   <Button
                     variant="contained"
                     onClick={handleNextStep}
-                    startIcon={<Icon name="Check" />}
+                    startIcon={<Icon name="CheckCircle" />}
                   >
                     Mantener Asiento {flight.seat}
                   </Button>
@@ -304,7 +304,7 @@ export default function CheckInProcessPage() {
                 color="primary"
                 onClick={handleNextStep}
                 startIcon={
-                  activeStep === 2 ? <Icon name="CheckCircle" /> : <Icon name="ArrowForward" />
+                  activeStep === 2 ? <Icon name="CheckCircle" /> : <Icon name="ArrowRight" />
                 }
               >
                 {activeStep === 2 ? "Completar Check-In" : "Continuar"}

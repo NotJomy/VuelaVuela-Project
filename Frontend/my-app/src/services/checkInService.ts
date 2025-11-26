@@ -323,9 +323,6 @@ const transformCompraToFlight = (compra: any): Flight => {
     duration: compra.duracion ? `${Math.floor(compra.duracion / 60)}h ${compra.duracion % 60}m` : 'N/A',
     class: (compra.viajeros && compra.viajeros[0] && compra.viajeros[0].clase === 'primera') ? 'Primera Clase' : 'Económica',
     status: 'available',
-    aircraft: 'Boeing 737', // Valor por defecto
-    terminal: 'Terminal 1',
-    gate: undefined,
     checkInStatus,
     checkInWindow,
     timeUntilCheckIn: `${Math.ceil(Math.max(0, horasHastaVuelo))}h`,
@@ -384,9 +381,6 @@ const transformReservaToFlight = (reserva: any): Flight => {
     duration: reserva.duracion ? `${Math.floor(reserva.duracion / 60)}h ${reserva.duracion % 60}m` : 'N/A',
     class: (reserva.viajeros && reserva.viajeros[0] && reserva.viajeros[0].clase === 'primera') ? 'Primera Clase' : 'Económica',
     status: reserva.estado === 'pendiente' || reserva.estado === 'activa' ? 'not_available' : 'available',
-    aircraft: 'Boeing 737', // Valor por defecto
-    terminal: 'Terminal 1',
-    gate: undefined,
     checkInStatus,
     checkInWindow,
     timeUntilCheckIn: 'No disponible',

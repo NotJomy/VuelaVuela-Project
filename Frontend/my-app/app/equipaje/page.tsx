@@ -243,6 +243,9 @@ export default function EquipajePage() {
     message: string;
     type: "success" | "error" | "info";
   } | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [isFromCheckIn, setIsFromCheckIn] = useState(false);
+  const [flightId, setFlightId] = useState<string | null>(null);
   const maxQuantity = 1; // Solo permite añadir 1 equipaje más
   const pricePerBag = 120000; // $120,000 COP
 
@@ -251,6 +254,23 @@ export default function EquipajePage() {
   const selectedCardBalance = selectedCardData?.saldo || 0;
   const needsAdditionalPayment = selectedCard && selectedCardBalance < totalAmount;
   const balanceShortfall = needsAdditionalPayment ? totalAmount - selectedCardBalance : 0;
+
+  // Detectar contexto del check-in
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const fromCheckIn = urlParams.get('from') === 'checkin';
+    const flightIdParam = urlParams.get('flightId');
+    
+    if (fromCheckIn && flightIdParam) {
+      setIsFromCheckIn(true);
+      setFlightId(flightIdParam);
+      console.log('🔄 Equipaje desde check-in - Vuelo ID:', flightIdParam);
+      showNotification('Agregando equipaje a tu check-in...', 'info');
+    } else {
+      setIsFromCheckIn(false);
+      setFlightId(null);
+    }
+  }, []);
 
   // Cargar tarjetas del usuario
   useEffect(() => {
@@ -331,24 +351,97 @@ export default function EquipajePage() {
   };
 
   const handleConfirm = async () => {
-    if (quantity > 0 && selectedCard && selectedCardBalance >= totalAmount) {
+    if (quantity > 0 && selectedCard && selectedCardBalance >= totalAmount && !processing) {
+      setProcessing(true);
       try {
-        // Descontar del saldo de la tarjeta
-        await TarjetasService.agregarSaldo(selectedCard, -totalAmount);
-        showNotification(`Equipaje añadido exitosamente. Total pagado: $${totalAmount.toLocaleString()} COP`, 'success');
+        // Calcular el nuevo saldo después del pago
+        const nuevoSaldo = selectedCardBalance - totalAmount;
         
-        // Simular navegación al carrito o página siguiente
+        console.log('Procesando pago de equipaje:', {
+          tarjeta: selectedCard,
+          saldoActual: selectedCardBalance,
+          montoPago: totalAmount,
+          nuevoSaldo: nuevoSaldo
+        });
+        
+        // Simular delay de procesamiento
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        // DESCONTAR EL SALDO REALMENTE DE LA BASE DE DATOS usando TarjetasService
+        console.log('💳 Procesando pago de equipaje:', {
+          tarjeta: selectedCard,
+          saldoActual: selectedCardBalance,
+          montoPago: totalAmount,
+          nuevoSaldo: nuevoSaldo
+        });
+        
+        try {
+          // Usar TarjetasService para agregar saldo negativo (descontar)
+          const montoNegativo = -totalAmount;
+          console.log('🔥 Descontando saldo:', { montoNegativo, tarjeta: selectedCard });
+          
+          const resultSaldo = await TarjetasService.agregarSaldo(selectedCard, montoNegativo);
+          
+          if (resultSaldo.success) {
+            console.log('✅ Saldo descontado exitosamente');
+            
+            // Recargar tarjetas para obtener el saldo actualizado
+            const response = await TarjetasService.obtenerTarjetas(user!.idcliente!);
+            if (response.success && response.data) {
+              setCards(response.data);
+              console.log('🔄 Tarjetas actualizadas después del pago');
+            }
+          } else {
+            throw new Error(resultSaldo.message || 'Error al descontar saldo');
+          }
+          
+        } catch (saldoError: any) {
+          console.error('❌ Error al descontar saldo:', saldoError);
+          throw new Error('Error al procesar el pago: ' + saldoError.message);
+        }
+        
+        showNotification(`¡Pago procesado exitosamente!`, 'success');
+        showNotification(`Equipaje añadido: ${quantity} maleta(s) por $${totalAmount.toLocaleString()} COP`, 'info');
+        
+        // Continuar al paso de confirmación del check-in después del pago de equipaje
         setTimeout(() => {
-          router.push('/cart');
+          if (flightId) {
+            // Ir directamente al paso de confirmación con el equipaje pagado
+            showNotification('Equipaje confirmado. Finalizando check-in...', 'success');
+            router.push(`/check-in/confirmation?flightId=${flightId}&equipaje=${quantity}&fromEquipaje=true`);
+          } else {
+            // Si no hay flightId, intentar obtenerlo de la URL o redirigir al check-in
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlFlightId = urlParams.get('flightId');
+            
+            if (urlFlightId) {
+              showNotification('Equipaje confirmado. Finalizando check-in...', 'success');
+              router.push(`/check-in/confirmation?flightId=${urlFlightId}&equipaje=${quantity}&fromEquipaje=true`);
+            } else {
+              // Como último recurso, volver al check-in principal
+              showNotification('Equipaje procesado. Regresando al check-in...', 'info');
+              router.push('/check-in/main');
+            }
+          }
         }, 1500);
+        
       } catch (error: any) {
+        console.error('Error al procesar pago de equipaje:', error);
         showNotification('Error al procesar el pago: ' + error.message, 'error');
+      } finally {
+        setProcessing(false);
       }
     }
   };
 
   const handleBack = () => {
-    router.back();
+    // Siempre volver al check-in principal ya que el equipaje solo se gestiona durante el check-in
+    if (flightId) {
+      router.push(`/check-in/main?flightId=${flightId}`);
+    } else {
+      // Si no hay flightId específico, ir al check-in principal
+      router.push('/check-in/main');
+    }
   };
 
   // Redireccionar si no está autenticado (opcional - puedes mantener la funcionalidad parcial)
@@ -410,7 +503,7 @@ export default function EquipajePage() {
                 fontSize: { xs: '2rem', md: '3rem' }
               }}
             >
-              ✈️ Añadir Equipaje
+              📦 Equipaje para Check-In
             </Typography>
             <Typography
               variant="h6"
@@ -422,7 +515,7 @@ export default function EquipajePage() {
                 mx: 'auto'
               }}
             >
-              Selecciona tu equipaje adicional de bodega
+              Añade equipaje adicional para tu vuelo durante el proceso de check-in
             </Typography>
           </Box>
 
@@ -848,16 +941,23 @@ export default function EquipajePage() {
                   
                   <ActionButton
                     onClick={handleConfirm}
-                    disabled={quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated}
+                    disabled={quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated || processing}
                     sx={{
-                      opacity: (quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated) ? 0.6 : 1,
-                      cursor: (quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated) ? 'not-allowed' : 'pointer'
+                      opacity: (quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated || processing) ? 0.6 : 1,
+                      cursor: (quantity === 0 || !selectedCard || (selectedCard && selectedCardBalance < totalAmount) || !isAuthenticated || processing) ? 'not-allowed' : 'pointer'
                     }}
                   >
-                    {!isAuthenticated ? 'Inicia sesión para continuar' : 
-                     !selectedCard ? 'Selecciona una tarjeta' : 
-                     selectedCard && selectedCardBalance < totalAmount ? 'Saldo insuficiente' :
-                     'Confirmar y continuar'}
+                    {processing ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                        <CircularProgress size={20} sx={{ color: 'white' }} />
+                        Procesando pago...
+                      </Box>
+                    ) : (
+                      !isAuthenticated ? 'Inicia sesión para continuar' : 
+                      !selectedCard ? 'Selecciona una tarjeta' : 
+                      selectedCard && selectedCardBalance < totalAmount ? 'Saldo insuficiente' :
+                      'Confirmar y continuar'
+                    )}
                   </ActionButton>
                 </Box>
 
@@ -872,7 +972,7 @@ export default function EquipajePage() {
                     lineHeight: 1.4
                   }}
                 >
-                  💡 Podrás modificar tu equipaje antes de realizar el pago final
+                  📦 Después del pago, irás directamente a la confirmación final de tu check-in
                 </Typography>
               </Box>
             </CardContent>

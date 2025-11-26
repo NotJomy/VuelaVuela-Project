@@ -299,7 +299,7 @@ class TarjetasController {
         }
     }
     
-    // Agregar saldo a una tarjeta
+    // Agregar saldo a una tarjeta (permite montos positivos y negativos para compras/recargas)
     static async agregarSaldoTarjeta(req, res) {
         const { idmetodo } = req.params;
         const { monto } = req.body;
@@ -313,17 +313,26 @@ class TarjetasController {
         const client = await pool.connect();
         
         try {
-            // Validar que el monto sea un número válido
+            // Validar que el monto sea un número válido (permite positivos y negativos)
             const montoAgregar = parseFloat(monto);
             console.log('Monto parseado:', montoAgregar);
             console.log('isNaN check:', isNaN(montoAgregar));
-            console.log('Is positive check:', montoAgregar > 0);
+            console.log('Is valid number:', !isNaN(montoAgregar) && isFinite(montoAgregar));
             
-            if (isNaN(montoAgregar) || montoAgregar <= 0) {
-                console.log('ERROR: Validación falló - monto negativo o inválido');
+            if (isNaN(montoAgregar) || !isFinite(montoAgregar)) {
+                console.log('ERROR: Validación falló - monto no es un número válido');
                 return res.status(400).json({ 
                     success: false,
-                    error: 'El monto debe ser un número positivo' 
+                    error: 'El monto debe ser un número válido' 
+                });
+            }
+            
+            // Validar que el monto no sea cero
+            if (montoAgregar === 0) {
+                console.log('ERROR: Validación falló - monto es cero');
+                return res.status(400).json({ 
+                    success: false,
+                    error: 'El monto no puede ser cero' 
                 });
             }
             
@@ -346,16 +355,32 @@ class TarjetasController {
             const nuevoSaldo = saldoActual + montoAgregar;
             console.log('Nuevo saldo calculado:', nuevoSaldo);
             
+            // Validar que el saldo no quede negativo después de una deducción
+            if (montoAgregar < 0 && nuevoSaldo < 0) {
+                console.log('ERROR: Saldo insuficiente para la deducción');
+                return res.status(400).json({ 
+                    success: false,
+                    error: `Saldo insuficiente. Saldo actual: $${saldoActual.toLocaleString('es-CO')}, intento de deducción: $${Math.abs(montoAgregar).toLocaleString('es-CO')}` 
+                });
+            }
+            
             // Actualizar el saldo en la base de datos
             const updateQuery = 'UPDATE metodopago SET saldo = $1 WHERE idmetodo = $2 RETURNING saldo';
             const updateResult = await client.query(updateQuery, [nuevoSaldo, idmetodo]);
             
             console.log('Resultado de actualización:', updateResult.rows);
             
+            // Mensaje descriptivo según el tipo de operación
+            const operationType = montoAgregar > 0 ? 'recarga' : 'deducción';
+            const operationMessage = montoAgregar > 0 
+                ? `Saldo agregado exitosamente: +$${montoAgregar.toLocaleString('es-CO')}`
+                : `Pago procesado exitosamente: -$${Math.abs(montoAgregar).toLocaleString('es-CO')}`;
+            
             res.json({
                 success: true,
-                message: 'Saldo agregado exitosamente',
-                saldo_agregado: montoAgregar,
+                message: operationMessage,
+                tipo_operacion: operationType,
+                monto_operacion: montoAgregar,
                 saldo_anterior: saldoActual,
                 saldo_actual: nuevoSaldo
             });

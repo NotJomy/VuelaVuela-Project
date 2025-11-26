@@ -136,15 +136,32 @@ function CheckInProcessContent() {
           };
           setFlightData(flightInfo);
           
-          // Si hay viajeros con asientos asignados, establecer el asiento actual
-          if (foundFlight.viajeros && foundFlight.viajeros.length > 0) {
+          // Primero verificar si hay datos de asiento guardados del check-in
+          const savedSeatData = sessionStorage.getItem('checkInSeatData');
+          if (savedSeatData) {
+            try {
+              const seatInfo = JSON.parse(savedSeatData);
+              console.log('🪑 Recuperando datos de asiento guardados:', seatInfo);
+              setSeatData(seatInfo);
+            } catch (error) {
+              console.error('❌ Error al recuperar datos de asiento:', error);
+            }
+          } else if (foundFlight.viajeros && foundFlight.viajeros.length > 0) {
+            // Si no hay datos guardados, usar el asiento original del vuelo
             const userSeat = foundFlight.viajeros[0].numerosilla;
             if (userSeat) {
-              setSeatData({
+              const row = parseInt(userSeat.slice(1));
+              const column = userSeat.charAt(0);
+              const seatType = (row <= 5 && ['A', 'B', 'C', 'D', 'E', 'F'].includes(column)) ? 'premium' : 'economy';
+              
+              const originalSeatData = {
                 seatNumber: userSeat,
-                seatType: userSeat.charAt(0) <= 'F' && parseInt(userSeat.slice(1)) <= 5 ? 'premium' : 'economy',
+                seatType: seatType,
                 hasChanged: false
-              });
+              };
+              
+              console.log('🪑 Estableciendo asiento original:', originalSeatData);
+              setSeatData(originalSeatData as SeatData);
             }
           }
         } else {
@@ -169,7 +186,7 @@ function CheckInProcessContent() {
         // Datos del pasajero
         const mockPassengerData: PassengerData = {
           name: user?.nombre || user?.usuario || "Pasajero",
-          email: user?.email || "pasajero@email.com",
+          email: user?.correo || "pasajero@email.com",
           phone: "+57 300 123 4567",
           documentNumber: "12345678",
         };
@@ -254,15 +271,21 @@ function CheckInProcessContent() {
       await new Promise(resolve => setTimeout(resolve, 2000));
       
       // En una implementación real, aquí se generaría el PDF
-      console.log('Generando pasabordo PDF para:', {
+      console.log('✅ Generando pasabordo PDF para:', {
         flight: flightData,
         passenger: passengerData,
         seat: seatData,
         baggage: baggageData
       });
       
+      // Limpiar datos guardados del check-in al completar
+      sessionStorage.removeItem('checkInSeatData');
+      sessionStorage.removeItem('checkInFlightData');
+      sessionStorage.removeItem('checkInStep');
+      
       setShowPDF(true);
     } catch (err) {
+      console.error('❌ Error al generar el pasabordo:', err);
       setError("Error al generar el pasabordo");
     } finally {
       setProcessing(false);
@@ -314,10 +337,13 @@ function CheckInProcessContent() {
   // Manejar el retorno de las páginas de selección
   useEffect(() => {
     const handleReturnFromSelection = () => {
+      console.log('🔄 Verificando retorno de selecciones...');
+      
       // Restaurar paso del check-in si se guardó previamente
       const savedStep = sessionStorage.getItem('checkInStep');
       if (savedStep) {
         const stepNum = parseInt(savedStep);
+        console.log('📍 Restaurando paso:', stepNum);
         if (!isNaN(stepNum) && stepNum >= 0 && stepNum <= 3) {
           setActiveStep(stepNum);
         }
@@ -329,35 +355,49 @@ function CheckInProcessContent() {
       const checkInSeatInfo = sessionStorage.getItem('checkInSeatInfo');
       
       if (selectedSeat) {
-        let seatType = 'economy';
+        console.log('🪑 Asiento seleccionado encontrado:', selectedSeat);
+        let seatType: 'premium' | 'economy' = 'economy';
         
         // Usar la información del asiento si está disponible
         if (checkInSeatInfo) {
           try {
             const seatInfo = JSON.parse(checkInSeatInfo);
             seatType = seatInfo.seatType || 'economy';
+            console.log('ℹ️ Información de asiento:', seatInfo);
           } catch (error) {
-            console.error('Error parsing seat info:', error);
+            console.error('❌ Error parsing seat info:', error);
           }
         } else {
-          // Fallback al cálculo anterior
-          seatType = selectedSeat.charAt(0) <= 'F' && parseInt(selectedSeat.slice(1)) <= 5 ? 'premium' : 'economy';
+          // Determinar tipo basado en la fila y columna
+          const row = parseInt(selectedSeat.slice(1));
+          const column = selectedSeat.charAt(0);
+          // Filas 1-5 y columnas A-F son premium
+          seatType = (row <= 5 && ['A', 'B', 'C', 'D', 'E', 'F'].includes(column)) ? 'premium' : 'economy';
+          console.log('🔄 Calculando tipo de asiento:', { row, column, seatType });
         }
         
-        setSeatData({
+        const newSeatData = {
           seatNumber: selectedSeat,
           seatType: seatType,
           hasChanged: true
-        });
+        };
         
-        // Limpiar sessionStorage
+        console.log('✅ Actualizando datos de asiento:', newSeatData);
+        setSeatData(newSeatData);
+        
+        // Persistir en sessionStorage para evitar pérdida de datos
+        sessionStorage.setItem('checkInSeatData', JSON.stringify(newSeatData));
+        
+        // Limpiar sessionStorage después de usar los datos
         sessionStorage.removeItem('selectedSeat');
         sessionStorage.removeItem('checkInSeatInfo');
         
-        // Si estamos en el paso de selección de asientos (paso 1), avanzar al siguiente
+        // Avanzar al siguiente paso si estamos en selección de asientos
         setActiveStep(prevStep => {
+          console.log('📈 Paso actual antes del cambio:', prevStep);
           if (prevStep === 1) {
-            return prevStep + 1;
+            console.log('➡️ Avanzando al paso 2 (equipaje)');
+            return 2;
           }
           return prevStep;
         });
@@ -366,16 +406,34 @@ function CheckInProcessContent() {
       // Verificar si volvemos de selección de equipaje
       const selectedBaggage = sessionStorage.getItem('selectedBaggage');
       if (selectedBaggage) {
-        const baggage = JSON.parse(selectedBaggage);
-        setBaggageData({
-          quantity: baggage.quantity || 0,
-          cost: baggage.cost || 0
-        });
-        sessionStorage.removeItem('selectedBaggage');
+        try {
+          const baggage = JSON.parse(selectedBaggage);
+          console.log('🎒 Equipaje seleccionado:', baggage);
+          setBaggageData({
+            quantity: baggage.quantity || 0,
+            cost: baggage.cost || 0
+          });
+          sessionStorage.removeItem('selectedBaggage');
+        } catch (error) {
+          console.error('❌ Error parsing baggage data:', error);
+        }
       }
     };
 
+    // Ejecutar inmediatamente y también cuando cambie la página
     handleReturnFromSelection();
+    
+    // Agregar listener para cambios de focus (cuando el usuario regresa a la pestaña)
+    const handleFocus = () => {
+      console.log('🔄 Ventana recibió foco, verificando cambios...');
+      handleReturnFromSelection();
+    };
+    
+    window.addEventListener('focus', handleFocus);
+    
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+    };
   }, []);
 
   const canProceed = () => {
@@ -592,7 +650,7 @@ function CheckInProcessContent() {
                 </Typography>
                 
                 <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                  <Icon name="Luggage" sx={{ color: "#0ea5e9", mr: 1 }} />
+                  <Icon name="ShoppingCart" sx={{ color: "#0ea5e9", mr: 1 }} />
                   <Typography variant="body2">
                     {baggageData.quantity} maleta{baggageData.quantity > 1 ? 's' : ''} adicional{baggageData.quantity > 1 ? 'es' : ''}
                   </Typography>
@@ -714,11 +772,26 @@ function CheckInProcessContent() {
                 </Box>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b" }}>
-                    Asiento
+                    Asiento{seatData.hasChanged ? ' (Cambiado)' : ''}
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                    {seatData.seatNumber || "No seleccionado"}
-                  </Typography>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Typography variant="body2" sx={{ fontWeight: "500", color: seatData.hasChanged ? "#059669" : "inherit" }}>
+                      {seatData.seatNumber || "No seleccionado"}
+                    </Typography>
+                    {seatData.hasChanged && (
+                      <Box sx={{ 
+                        backgroundColor: "#dcfce7", 
+                        color: "#059669", 
+                        px: 1, 
+                        py: 0.5, 
+                        borderRadius: "4px",
+                        fontSize: "0.75rem",
+                        fontWeight: "600"
+                      }}>
+                        NUEVO
+                      </Box>
+                    )}
+                  </Box>
                 </Box>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b" }}>
@@ -737,6 +810,19 @@ function CheckInProcessContent() {
                   </Typography>
                 </Box>
               </Box>
+
+              {/* Alerta especial si el asiento fue cambiado */}
+              {seatData.hasChanged && (
+                <Alert severity="success" sx={{ mt: 2, borderRadius: "8px", backgroundColor: "#f0fdf4", border: "1px solid #bbf7d0" }}>
+                  <Typography variant="body2" sx={{ fontWeight: "600" }}>
+                    <Icon name="CheckCircle" sx={{ mr: 1, fontSize: "1rem", verticalAlign: "middle" }} />
+                    Asiento actualizado exitosamente durante el check-in
+                  </Typography>
+                  <Typography variant="caption" sx={{ display: "block", mt: 0.5, opacity: 0.8 }}>
+                    Tu nuevo asiento {seatData.seatNumber} ({seatData.seatType === 'premium' ? 'Premium' : 'Económico'}) quedará registrado en tu pase de abordar
+                  </Typography>
+                </Alert>
+              )}
 
               {baggageData.cost > 0 && (
                 <Box sx={{ mt: 2, p: 2, backgroundColor: "#f0f9ff", borderRadius: "8px" }}>
@@ -839,40 +925,40 @@ function CheckInProcessContent() {
             Detalles del pase de abordar:
           </Typography>
           
-          <Grid container spacing={2}>
-            <Grid item xs={6}>
+          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+            <Box>
               <Typography variant="caption" sx={{ color: "#64748b" }}>
                 Vuelo
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: "500" }}>
                 {flightData?.flightNumber}
               </Typography>
-            </Grid>
-            <Grid item xs={6}>
+            </Box>
+            <Box>
               <Typography variant="caption" sx={{ color: "#64748b" }}>
                 Asiento
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: "500" }}>
                 {seatData.seatNumber}
               </Typography>
-            </Grid>
-            <Grid item xs={6}>
+            </Box>
+            <Box>
               <Typography variant="caption" sx={{ color: "#64748b" }}>
                 Embarque
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                {flightData?.terminal} - Puerta {flightData?.gate}
+                Terminal 1 - Puerta A5
               </Typography>
-            </Grid>
-            <Grid item xs={6}>
+            </Box>
+            <Box>
               <Typography variant="caption" sx={{ color: "#64748b" }}>
                 Fecha
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: "500" }}>
                 {flightData?.date}
               </Typography>
-            </Grid>
-          </Grid>
+            </Box>
+          </Box>
         </Box>
 
         <Box sx={{ display: "flex", gap: 2, justifyContent: "center" }}>

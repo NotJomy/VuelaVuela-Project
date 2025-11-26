@@ -15,7 +15,39 @@ import {
   Card,
   CardContent,
 } from "@mui/material";
+import { styled } from "@mui/material/styles";
 import { Header, Icon } from "../../../src/components";
+
+// Styled Components
+const GradientBackground = styled("div")({
+  minHeight: "100vh",
+  background: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 25%, #0369a1 50%, #1e40af 75%, #1e3a8a 100%)",
+  display: "flex",
+  flexDirection: "column",
+});
+
+const CheckInContainer = styled(Container)({
+  flexGrow: 1,
+  paddingTop: "32px",
+  paddingBottom: "32px",
+});
+
+const FlightInfoCard = styled(Paper)({
+  backgroundColor: "rgba(255, 255, 255, 0.95)",
+  backdropFilter: "blur(20px)",
+  borderRadius: "24px",
+  padding: "32px",
+  marginBottom: "24px",
+  boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1)",
+  border: "1px solid rgba(255, 255, 255, 0.2)",
+});
+
+const SeatSelectionCard = styled(Paper)({
+  backgroundColor: "rgba(255, 255, 255, 0.95)",
+  backdropFilter: "blur(20px)",
+  borderRadius: "24px",
+  padding: "32px",
+  boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1)",
   border: "1px solid rgba(255, 255, 255, 0.2)",
 });
 
@@ -155,7 +187,7 @@ function SeatSelectionContent() {
             }
           >
             {error}
-          </Paper>
+          </Alert>
         </Container>
       </div>
     );
@@ -219,8 +251,8 @@ function SeatSelectionContent() {
               </Button>
             </Box>
           </SuccessCard>
-        </CheckInContainer>
-      </GradientBackground>
+        </Container>
+      </div>
     );
   }
 
@@ -385,9 +417,9 @@ function SeatSelectionContent() {
           >
             {loading ? "Completando Check-in..." : "Completar Check-in"}
           </Button>
-        </Paper>
-      </Container>
-    </div>
+        </SeatSelectionCard>
+      </CheckInContainer>
+    </GradientBackground>
   );
 }
 
