@@ -11,26 +11,80 @@
 export const generateAsientos = (tipo) => {
   const asientos = [];
   
-  // Definir capacidad según tipo de vuelo
-  const capacidad = tipo === 'nacional' ? 150 : 250;
-  const filas = tipo === 'nacional' ? 25 : Math.ceil(250 / 6); // 42 filas para internacional
+  // Configuración según tipo de vuelo
+  const config = {
+    nacional: {
+      totalFilas: 28,
+      filasPremium: 7,
+      asientosPremium: 25,
+      asientosEconomicos: 125,
+      totalAsientos: 150
+    },
+    internacional: {
+      totalFilas: 47,
+      filasPremium: 13,
+      asientosPremium: 50,
+      asientosEconomicos: 200,
+      totalAsientos: 250
+    }
+  };
   
-  // Letras de asientos por fila (A, B, C, D, E, F)
+  const configuracion = config[tipo];
+  if (!configuracion) {
+    throw new Error(`Tipo de vuelo inválido: ${tipo}`);
+  }
+  
+  // Letras de asientos por fila
   const letrasAsientos = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const letrasPremium = ['A', 'C', 'D', 'F']; // Solo estas columnas para premium
   
-  let contadorAsientos = 0;
-  
-  // Generar asientos fila por fila
-  for (let fila = 1; fila <= filas && contadorAsientos < capacidad; fila++) {
-    for (let letraIndex = 0; letraIndex < letrasAsientos.length && contadorAsientos < capacidad; letraIndex++) {
-      const nombreAsiento = `${letrasAsientos[letraIndex]}${fila}`;
+  // Generar asientos premium (filas 1 a filasPremium, solo columnas A, C, D, F)
+  let contadorPremium = 0;
+  for (let fila = 1; fila <= configuracion.filasPremium && contadorPremium < configuracion.asientosPremium; fila++) {
+    for (const letra of letrasPremium) {
+      if (contadorPremium >= configuracion.asientosPremium) break;
       
+      const nombreAsiento = `${letra}${fila}`;
       asientos.push({
         nombre: nombreAsiento,
         estado: 'disponible'
       });
+      contadorPremium++;
+    }
+  }
+  
+  // Generar asientos económicos (resto de filas, todas las columnas)
+  const filaInicioEconomico = configuracion.filasPremium + 1;
+  let contadorEconomico = 0;
+  
+  for (let fila = filaInicioEconomico; fila <= configuracion.totalFilas; fila++) {
+    let asientosEnFila = 0;
+    
+    for (const letra of letrasAsientos) {
+      if (contadorEconomico >= configuracion.asientosEconomicos) break;
       
-      contadorAsientos++;
+      // Para aviones nacionales: en la última fila (28) omitir F para llegar exactamente a 125
+      if (tipo === 'nacional' && fila === configuracion.totalFilas && letra === 'F') {
+        continue;
+      }
+      
+      // Para aviones internacionales: ajustar las últimas filas para llegar exactamente a 200
+      if (tipo === 'internacional' && contadorEconomico >= configuracion.asientosEconomicos - 4 && (letra === 'E' || letra === 'F')) {
+        continue;
+      }
+      
+      const nombreAsiento = `${letra}${fila}`;
+      asientos.push({
+        nombre: nombreAsiento,
+        estado: 'disponible'
+      });
+      contadorEconomico++;
+      asientosEnFila++;
+    }
+    
+    // Si no se agregaron asientos en esta fila, detener
+    if (asientosEnFila === 0) {
+      break;
     }
   }
   

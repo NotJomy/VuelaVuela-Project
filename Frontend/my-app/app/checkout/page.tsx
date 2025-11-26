@@ -172,6 +172,55 @@ function CheckoutContent() {
   const [fieldTouched, setFieldTouched] = useState<{[key: string]: boolean}>({});
   const [isValidating, setIsValidating] = useState(false);
   const [loadingCards, setLoadingCards] = useState(false);
+  const [seatAvailability, setSeatAvailability] = useState<{[flightId: number]: {premium: number, economy: number}}>({});
+  const [loadingSeatAvailability, setLoadingSeatAvailability] = useState(false);
+
+  // Función para recargar tarjetas manualmentesientos por clase
+  const checkSeatAvailability = async (flightId: number, flightType: string) => {
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      const response = await fetch(`${API_BASE_URL}/vuelos/${flightId}/asientos`);
+      
+      if (!response.ok) {
+        throw new Error('Error al obtener asientos');
+      }
+      
+      const data = await response.json();
+      const asientos = data.asientos || [];
+      
+      // Configuración de asientos según tipo de vuelo
+      const isInternational = flightType?.toLowerCase() === 'internacional';
+      const config = {
+        nacional: { premiumRows: 7, premiumCols: ['A', 'C', 'D', 'F'] },
+        internacional: { premiumRows: 13, premiumCols: ['A', 'C', 'D', 'F'] }
+      };
+      
+      const flightConfig = isInternational ? config.internacional : config.nacional;
+      
+      // Contar asientos disponibles por clase
+      let premiumAvailable = 0;
+      let economyAvailable = 0;
+      
+      asientos.forEach((asiento: any) => {
+        if (asiento.estado === 'disponible') {
+          const row = parseInt(asiento.nombre.slice(1));
+          const column = asiento.nombre.charAt(0);
+          
+          // Determinar si es premium o económico
+          if (row <= flightConfig.premiumRows && flightConfig.premiumCols.includes(column)) {
+            premiumAvailable++;
+          } else if (row > flightConfig.premiumRows) {
+            economyAvailable++;
+          }
+        }
+      });
+      
+      return { premium: premiumAvailable, economy: economyAvailable };
+    } catch (error) {
+      console.error('Error verificando disponibilidad de asientos:', error);
+      return { premium: 0, economy: 0 };
+    }
+  };
 
   // Función para recargar tarjetas manualmente
   const reloadCards = async () => {
@@ -236,9 +285,28 @@ function CheckoutContent() {
         // Inicializar clases de viajeros (todos empiezan en económica)
         const initialClasses = Array(maxPassengersPerFlight).fill('economica' as FlightClass);
         setTravelerClasses(initialClasses);
+        
+        // Verificar disponibilidad de asientos para cada vuelo
+        setLoadingSeatAvailability(true);
+        const availabilityPromises = flightsWithPassengers.map(async (flight) => {
+          const availability = await checkSeatAvailability(flight.idVuelo, flight.tipo);
+          return { flightId: flight.idVuelo, availability };
+        });
+        
+        const availabilityResults = await Promise.all(availabilityPromises);
+        const availabilityMap: {[flightId: number]: {premium: number, economy: number}} = {};
+        
+        availabilityResults.forEach(result => {
+          availabilityMap[result.flightId] = result.availability;
+        });
+        
+        setSeatAvailability(availabilityMap);
+        setLoadingSeatAvailability(false);
+        
       } catch (error) {
         console.error('Error cargando vuelos:', error);
         showNotification("Error cargando información de vuelos", "error");
+        setLoadingSeatAvailability(false);
       } finally {
         setLoading(false);
       }
@@ -650,14 +718,59 @@ function CheckoutContent() {
 
   // Función para actualizar la clase de un viajero individual
   const updateTravelerClass = (travelerIndex: number, newClass: FlightClass) => {
+    // Verificar disponibilidad antes de cambiar la clase
+    const canChangeClass = canSelectClass(newClass);
+    if (!canChangeClass.allowed) {
+      showNotification(canChangeClass.message, "error");
+      return;
+    }
+    
     const newTravelerClasses = [...travelerClasses];
     newTravelerClasses[travelerIndex] = newClass;
     setTravelerClasses(newTravelerClasses);
     showNotification(`Clase ${newClass === 'economica' ? 'Económica' : 'Primera'} asignada al viajero ${travelerIndex + 1}`, "info");
   };
 
+  // Función para verificar si se puede seleccionar una clase
+  const canSelectClass = (selectedClass: FlightClass): {allowed: boolean, message: string} => {
+    if (loadingSeatAvailability) {
+      return { allowed: false, message: "Verificando disponibilidad de asientos..." };
+    }
+    
+    // Calcular total de pasajeros que necesitan esa clase
+    const totalPassengersNeeded = Object.values(passengerCounts).reduce((sum, count) => sum + count, 0);
+    
+    // Verificar disponibilidad en todos los vuelos
+    for (const flight of flights) {
+      const availability = seatAvailability[flight.idVuelo];
+      if (!availability) {
+        return { allowed: false, message: "No se pudo verificar la disponibilidad de asientos" };
+      }
+      
+      const passengersForThisFlight = passengerCounts[flight.idVuelo] || flight.passengers;
+      const availableSeats = selectedClass === 'primera' ? availability.premium : availability.economy;
+      
+      if (availableSeats < passengersForThisFlight) {
+        const className = selectedClass === 'primera' ? 'Primera Clase' : 'Económica';
+        return {
+          allowed: false,
+          message: `No hay suficientes asientos de ${className} disponibles en el vuelo ${flight.codigoVuelo}. Disponibles: ${availableSeats}, Necesarios: ${passengersForThisFlight}`
+        };
+      }
+    }
+    
+    return { allowed: true, message: "" };
+  };
+
   // Función para aplicar una clase a todos los viajeros
   const applyClassToAll = (newClass: FlightClass) => {
+    // Verificar disponibilidad antes de cambiar la clase
+    const canChangeClass = canSelectClass(newClass);
+    if (!canChangeClass.allowed) {
+      showNotification(canChangeClass.message, "error");
+      return;
+    }
+    
     setFlightClass(newClass);
     const newTravelerClasses = Array(travelers.length).fill(newClass);
     setTravelerClasses(newTravelerClasses);
@@ -1584,155 +1697,261 @@ function CheckoutContent() {
                           )}
                         </Box>
 
+                        {/* Indicador de carga para disponibilidad */}
+                        {loadingSeatAvailability && (
+                          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 4 }}>
+                            <Box sx={{ textAlign: 'center' }}>
+                              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                              <Typography variant="body2" color="text.secondary">
+                                Verificando disponibilidad de asientos...
+                              </Typography>
+                            </Box>
+                          </Box>
+                        )}
+                        
                         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 5, mt: 4, maxWidth: '800px', mx: 'auto', px: 4 }}>
-                          <Card
-                            onClick={() => setFlightClass('economica')}
-                            sx={{
-                              p: 4,
-                              cursor: 'pointer',
-                              border: 2,
-                              borderColor: flightClass === 'economica' ? 'primary.main' : 'grey.300',
-                              backgroundColor: flightClass === 'economica' ? 'primary.50' : 'grey.50',
-                              transition: 'all 0.3s ease-in-out',
-                              borderRadius: '16px',
-                              position: 'relative',
-                              overflow: 'hidden',
-                              minHeight: '140px',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              '&:hover': {
-                                borderColor: flightClass === 'economica' ? 'primary.dark' : 'grey.400',
-                                backgroundColor: flightClass === 'economica' ? 'primary.100' : 'grey.100',
-                                transform: 'translateY(-4px) scale(1.02)',
-                                boxShadow: flightClass === 'economica' 
-                                  ? '0 20px 40px rgba(59, 130, 246, 0.3)' 
-                                  : '0 10px 30px rgba(0,0,0,0.1)'
-                              },
-                              ...(flightClass === 'economica' && {
-                                '&::before': {
-                                  content: '""',
-                                  position: 'absolute',
-                                  inset: 0,
-                                  background: 'linear-gradient(45deg, rgba(59, 130, 246, 0.1), transparent)',
-                                  animation: 'shimmer 2s ease-in-out infinite'
-                                },
-                                '@keyframes shimmer': {
-                                  '0%': { opacity: 0 },
-                                  '50%': { opacity: 1 },
-                                  '100%': { opacity: 0 }
-                                }
-                              })
-                            }}
-                          >
-                            {/* Indicador de selección animado */}
-                            {flightClass === 'economica' && (
-                              <Box
+                          {/* Tarjeta Clase Económica */}
+                          {(() => {
+                            const economyAvailability = canSelectClass('economica');
+                            const isDisabled = !economyAvailability.allowed;
+                            
+                            return (
+                              <Card
+                                onClick={() => !isDisabled && applyClassToAll('economica')}
                                 sx={{
-                                  position: 'absolute',
-                                  top: 12,
-                                  right: 12,
-                                  width: 28,
-                                  height: 28,
-                                  borderRadius: '50%',
-                                  background: 'linear-gradient(45deg, #3b82f6, #60a5fa)',
+                                  p: 4,
+                                  cursor: isDisabled ? 'not-allowed' : 'pointer',
+                                  border: 2,
+                                  borderColor: flightClass === 'economica' ? 'primary.main' : isDisabled ? 'grey.300' : 'grey.300',
+                                  backgroundColor: isDisabled 
+                                    ? 'grey.200'
+                                    : flightClass === 'economica' ? 'primary.50' : 'grey.50',
+                                  opacity: isDisabled ? 0.6 : 1,
+                                  transition: 'all 0.3s ease-in-out',
+                                  borderRadius: '16px',
+                                  position: 'relative',
+                                  overflow: 'hidden',
+                                  minHeight: '160px',
                                   display: 'flex',
+                                  flexDirection: 'column',
                                   alignItems: 'center',
                                   justifyContent: 'center',
-                                  animation: 'checkmark 0.6s ease-out'
+                                  '&:hover': !isDisabled ? {
+                                    borderColor: flightClass === 'economica' ? 'primary.dark' : 'grey.400',
+                                    backgroundColor: flightClass === 'economica' ? 'primary.100' : 'grey.100',
+                                    transform: 'translateY(-4px) scale(1.02)',
+                                    boxShadow: flightClass === 'economica' 
+                                      ? '0 20px 40px rgba(59, 130, 246, 0.3)' 
+                                      : '0 10px 30px rgba(0,0,0,0.1)'
+                                  } : {},
+                                  ...(flightClass === 'economica' && !isDisabled && {
+                                    '&::before': {
+                                      content: '""',
+                                      position: 'absolute',
+                                      inset: 0,
+                                      background: 'linear-gradient(45deg, rgba(59, 130, 246, 0.1), transparent)',
+                                      animation: 'shimmer 2s ease-in-out infinite'
+                                    },
+                                    '@keyframes shimmer': {
+                                      '0%': { opacity: 0 },
+                                      '50%': { opacity: 1 },
+                                      '100%': { opacity: 0 }
+                                    }
+                                  })
                                 }}
                               >
-                                <Icon name="CheckCircle" className="w-4 h-4 text-white" />
-                              </Box>
-                            )}
+                                {/* Indicador de agotado */}
+                                {isDisabled && (
+                                  <Box
+                                    sx={{
+                                      position: 'absolute',
+                                      top: 8,
+                                      right: 8,
+                                      width: 32,
+                                      height: 32,
+                                      borderRadius: '50%',
+                                      backgroundColor: 'error.main',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <Icon name="Close" className="w-4 h-4 text-white" />
+                                  </Box>
+                                )}
+                                
+                                {/* Indicador de selección animado */}
+                                {flightClass === 'economica' && !isDisabled && (
+                                  <Box
+                                    sx={{
+                                      position: 'absolute',
+                                      top: 12,
+                                      right: 12,
+                                      width: 28,
+                                      height: 28,
+                                      borderRadius: '50%',
+                                      background: 'linear-gradient(45deg, #3b82f6, #60a5fa)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      animation: 'checkmark 0.6s ease-out'
+                                    }}
+                                  >
+                                    <Icon name="CheckCircle" className="w-4 h-4 text-white" />
+                                  </Box>
+                                )}
 
-                            <Box
-                              sx={{
-                                p: 1.5,
-                                borderRadius: '50%',
-                                background: 'linear-gradient(45deg, #3b82f6, #60a5fa)',
-                                mb: 2
-                              }}
-                            >
-                              <Icon name="Flight" className="w-6 h-6 text-white" />
-                            </Box>
-                            <Typography variant="h6" fontWeight="bold" color="primary.main" textAlign="center">
-                              Clase Económica
-                            </Typography>
-                          </Card>
+                                <Box
+                                  sx={{
+                                    p: 1.5,
+                                    borderRadius: '50%',
+                                    background: isDisabled 
+                                      ? 'linear-gradient(45deg, #9ca3af, #d1d5db)'
+                                      : 'linear-gradient(45deg, #3b82f6, #60a5fa)',
+                                    mb: 2
+                                  }}
+                                >
+                                  <Icon name="Flight" className="w-6 h-6 text-white" />
+                                </Box>
+                                <Typography variant="h6" fontWeight="bold" color={isDisabled ? "text.disabled" : "primary.main"} textAlign="center" sx={{ mb: 1 }}>
+                                  Clase Económica
+                                </Typography>
+                                {isDisabled ? (
+                                  <Typography variant="caption" color="error.main" sx={{ fontWeight: 'bold', textAlign: 'center' }}>
+                                    Asientos agotados
+                                  </Typography>
+                                ) : (
+                                  !loadingSeatAvailability && (
+                                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.75rem', textAlign: 'center' }}>
+                                      {Object.entries(seatAvailability).map(([flightId, availability]) => {
+                                        const flight = flights.find(f => f.idVuelo === parseInt(flightId));
+                                        return flight ? `${flight.codigoVuelo}: ${availability.economy} disponibles` : null;
+                                      }).filter(Boolean).join(' | ')}
+                                    </Typography>
+                                  )
+                                )}
+                              </Card>
+                            );
+                          })()}
 
-                          <Card
-                            onClick={() => setFlightClass('primera')}
-                            sx={{
-                              p: 4,
-                              cursor: 'pointer',
-                              border: 2,
-                              borderColor: flightClass === 'primera' ? 'primary.main' : 'grey.300',
-                              backgroundColor: flightClass === 'primera' ? 'primary.50' : 'grey.50',
-                              transition: 'all 0.3s ease-in-out',
-                              borderRadius: '16px',
-                              position: 'relative',
-                              overflow: 'hidden',
-                              minHeight: '140px',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              '&:hover': {
-                                borderColor: flightClass === 'primera' ? 'primary.dark' : 'grey.400',
-                                backgroundColor: flightClass === 'primera' ? 'primary.100' : 'grey.100',
-                                transform: 'translateY(-4px) scale(1.02)',
-                                boxShadow: flightClass === 'primera' 
-                                  ? '0 20px 40px rgba(96, 165, 250, 0.3)' 
-                                  : '0 10px 30px rgba(0,0,0,0.1)'
-                              },
-                              ...(flightClass === 'primera' && {
-                                '&::before': {
-                                  content: '""',
-                                  position: 'absolute',
-                                  inset: 0,
-                                  background: 'linear-gradient(45deg, rgba(96, 165, 250, 0.1), rgba(34, 211, 238, 0.1))',
-                                  animation: 'shimmer 2s ease-in-out infinite'
-                                }
-                              })
-                            }}
-                          >
-                            {/* Indicador de selección animado */}
-                            {flightClass === 'primera' && (
-                              <Box
+                          {/* Tarjeta Primera Clase */}
+                          {(() => {
+                            const premiumAvailability = canSelectClass('primera');
+                            const isDisabled = !premiumAvailability.allowed;
+                            
+                            return (
+                              <Card
+                                onClick={() => !isDisabled && applyClassToAll('primera')}
                                 sx={{
-                                  position: 'absolute',
-                                  top: 12,
-                                  right: 12,
-                                  width: 28,
-                                  height: 28,
-                                  borderRadius: '50%',
-                                  background: 'linear-gradient(45deg, #60a5fa, #22d3ee)',
+                                  p: 4,
+                                  cursor: isDisabled ? 'not-allowed' : 'pointer',
+                                  border: 2,
+                                  borderColor: flightClass === 'primera' ? 'primary.main' : isDisabled ? 'grey.300' : 'grey.300',
+                                  backgroundColor: isDisabled 
+                                    ? 'grey.200'
+                                    : flightClass === 'primera' ? 'primary.50' : 'grey.50',
+                                  opacity: isDisabled ? 0.6 : 1,
+                                  transition: 'all 0.3s ease-in-out',
+                                  borderRadius: '16px',
+                                  position: 'relative',
+                                  overflow: 'hidden',
+                                  minHeight: '160px',
                                   display: 'flex',
+                                  flexDirection: 'column',
                                   alignItems: 'center',
                                   justifyContent: 'center',
-                                  animation: 'checkmark 0.6s ease-out'
+                                  '&:hover': !isDisabled ? {
+                                    borderColor: flightClass === 'primera' ? 'primary.dark' : 'grey.400',
+                                    backgroundColor: flightClass === 'primera' ? 'primary.100' : 'grey.100',
+                                    transform: 'translateY(-4px) scale(1.02)',
+                                    boxShadow: flightClass === 'primera' 
+                                      ? '0 20px 40px rgba(96, 165, 250, 0.3)' 
+                                      : '0 10px 30px rgba(0,0,0,0.1)'
+                                  } : {},
+                                  ...(flightClass === 'primera' && !isDisabled && {
+                                    '&::before': {
+                                      content: '""',
+                                      position: 'absolute',
+                                      inset: 0,
+                                      background: 'linear-gradient(45deg, rgba(96, 165, 250, 0.1), rgba(34, 211, 238, 0.1))',
+                                      animation: 'shimmer 2s ease-in-out infinite'
+                                    }
+                                  })
                                 }}
                               >
-                                <Icon name="CheckCircle" className="w-4 h-4 text-white" />
-                              </Box>
-                            )}
+                                {/* Indicador de agotado */}
+                                {isDisabled && (
+                                  <Box
+                                    sx={{
+                                      position: 'absolute',
+                                      top: 8,
+                                      right: 8,
+                                      width: 32,
+                                      height: 32,
+                                      borderRadius: '50%',
+                                      backgroundColor: 'error.main',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <Icon name="Close" className="w-4 h-4 text-white" />
+                                  </Box>
+                                )}
+                                
+                                {/* Indicador de selección animado */}
+                                {flightClass === 'primera' && !isDisabled && (
+                                  <Box
+                                    sx={{
+                                      position: 'absolute',
+                                      top: 12,
+                                      right: 12,
+                                      width: 28,
+                                      height: 28,
+                                      borderRadius: '50%',
+                                      background: 'linear-gradient(45deg, #60a5fa, #22d3ee)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      animation: 'checkmark 0.6s ease-out'
+                                    }}
+                                  >
+                                    <Icon name="CheckCircle" className="w-4 h-4 text-white" />
+                                  </Box>
+                                )}
 
-                            <Box
-                              sx={{
-                                p: 1.5,
-                                borderRadius: '50%',
-                                background: 'linear-gradient(45deg, #60a5fa, #22d3ee)',
-                                mb: 2
-                              }}
-                            >
-                              <Icon name="FlightTakeoff" className="w-6 h-6 text-white" />
-                            </Box>
-                            <Typography variant="h6" fontWeight="bold" color="primary.main" textAlign="center">
-                              Primera Clase
-                            </Typography>
-                          </Card>
+                                <Box
+                                  sx={{
+                                    p: 1.5,
+                                    borderRadius: '50%',
+                                    background: isDisabled 
+                                      ? 'linear-gradient(45deg, #9ca3af, #d1d5db)'
+                                      : 'linear-gradient(45deg, #60a5fa, #22d3ee)',
+                                    mb: 2
+                                  }}
+                                >
+                                  <Icon name="FlightTakeoff" className="w-6 h-6 text-white" />
+                                </Box>
+                                <Typography variant="h6" fontWeight="bold" color={isDisabled ? "text.disabled" : "primary.main"} textAlign="center" sx={{ mb: 1 }}>
+                                  Primera Clase
+                                </Typography>
+                                {isDisabled ? (
+                                  <Typography variant="caption" color="error.main" sx={{ fontWeight: 'bold', textAlign: 'center' }}>
+                                    Asientos agotados
+                                  </Typography>
+                                ) : (
+                                  !loadingSeatAvailability && (
+                                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.75rem', textAlign: 'center' }}>
+                                      {Object.entries(seatAvailability).map(([flightId, availability]) => {
+                                        const flight = flights.find(f => f.idVuelo === parseInt(flightId));
+                                        return flight ? `${flight.codigoVuelo}: ${availability.premium} disponibles` : null;
+                                      }).filter(Boolean).join(' | ')}
+                                    </Typography>
+                                  )
+                                )}
+                              </Card>
+                            );
+                          })()}
                         </Box>
 
                         {/* CSS para las animaciones */}
@@ -1785,34 +2004,51 @@ function CheckoutContent() {
                           
                           {/* Controles globales */}
                           <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
-                            <button
-                              onClick={() => applyClassToAll('economica')}
-                              className={cn(
-                                "py-3 px-5 bg-gradient-to-r from-blue-600 to-blue-700",
-                                "hover:from-blue-700 hover:to-blue-800",
-                                "text-white font-semibold rounded-xl",
-                                "transition-all duration-300 shadow-lg hover:shadow-xl",
-                                "hover:scale-105 active:scale-95",
-                                "flex items-center gap-2 text-sm"
-                              )}
-                            >
-                              <Icon name="Flight" className="w-4 h-4" />
-                              Aplicar Económica a Todos
-                            </button>
-                            <button
-                              onClick={() => applyClassToAll('primera')}
-                              className={cn(
-                                "py-3 px-5 bg-gradient-to-r from-purple-600 to-blue-600",
-                                "hover:from-purple-700 hover:to-blue-700",
-                                "text-white font-semibold rounded-xl",
-                                "transition-all duration-300 shadow-lg hover:shadow-xl",
-                                "hover:scale-105 active:scale-95",
-                                "flex items-center gap-2 text-sm"
-                              )}
-                            >
-                              <Icon name="FlightTakeoff" className="w-4 h-4" />
-                              Aplicar Primera a Todos
-                            </button>
+                            {(() => {
+                              const economyAvailability = canSelectClass('economica');
+                              const premiumAvailability = canSelectClass('primera');
+                              
+                              return (
+                                <>
+                                  <button
+                                    onClick={() => applyClassToAll('economica')}
+                                    disabled={!economyAvailability.allowed}
+                                    className={cn(
+                                      "py-3 px-5 bg-gradient-to-r from-blue-600 to-blue-700",
+                                      "hover:from-blue-700 hover:to-blue-800",
+                                      "text-white font-semibold rounded-xl",
+                                      "transition-all duration-300 shadow-lg hover:shadow-xl",
+                                      "hover:scale-105 active:scale-95",
+                                      "flex items-center gap-2 text-sm",
+                                      "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100",
+                                      "disabled:bg-gray-400 disabled:shadow-none"
+                                    )}
+                                    title={!economyAvailability.allowed ? economyAvailability.message : ""}
+                                  >
+                                    <Icon name="Flight" className="w-4 h-4" />
+                                    {!economyAvailability.allowed ? "Económica Agotada" : "Aplicar Económica a Todos"}
+                                  </button>
+                                  <button
+                                    onClick={() => applyClassToAll('primera')}
+                                    disabled={!premiumAvailability.allowed}
+                                    className={cn(
+                                      "py-3 px-5 bg-gradient-to-r from-purple-600 to-blue-600",
+                                      "hover:from-purple-700 hover:to-blue-700",
+                                      "text-white font-semibold rounded-xl",
+                                      "transition-all duration-300 shadow-lg hover:shadow-xl",
+                                      "hover:scale-105 active:scale-95",
+                                      "flex items-center gap-2 text-sm",
+                                      "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100",
+                                      "disabled:bg-gray-400 disabled:shadow-none"
+                                    )}
+                                    title={!premiumAvailability.allowed ? premiumAvailability.message : ""}
+                                  >
+                                    <Icon name="FlightTakeoff" className="w-4 h-4" />
+                                    {!premiumAvailability.allowed ? "Primera Agotada" : "Aplicar Primera a Todos"}
+                                  </button>
+                                </>
+                              );
+                            })()}
                           </Box>
 
                           {/* Lista de viajeros con selección de clase */}

@@ -45,15 +45,21 @@ const COLUMNS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 const FLIGHT_CONFIG = {
   nacional: {
-    totalRows: 25,
-    premiumRows: 5,
-    width: 'w-[380px]', // Ancho fijo para evitar estiramiento
+    totalRows: 28, // Premium: filas 1-7, Económico: filas 8-28 (21 filas × 6 - 1 = 125 asientos)
+    premiumRows: 7, // 7 filas × 4 asientos = 28, pero limitado a 25 asientos premium
+    premiumSeatsTotal: 25,
+    economyRows: 21, // Filas 8-28 para completar 125 asientos económicos
+    totalSeats: 150,
+    width: 'w-[380px]',
     label: 'Avión Nacional (Airbus A320)'
   },
   internacional: {
-    totalRows: 42,
-    premiumRows: 8,
-    width: 'w-[600px]', // Ancho fijo un poco mayor
+    totalRows: 47, // Premium: filas 1-13, Económico: filas 14-47 (34 filas para 200 asientos)
+    premiumRows: 13, // 13 filas × 4 asientos = 52, pero limitado a 50 asientos premium
+    premiumSeatsTotal: 50,
+    economyRows: 34, // Filas 14-47 para completar 200 asientos económicos
+    totalSeats: 250,
+    width: 'w-[600px]',
     label: 'Avión Internacional (Boeing 787)'
   }
 };
@@ -353,14 +359,45 @@ function SeleccionAsientoContent() {
       const isInternational = flight?.tipo?.toLowerCase() === 'internacional';
       const config = isInternational ? FLIGHT_CONFIG.internacional : FLIGHT_CONFIG.nacional;
       
-      // Generar todos los asientos posibles
-      for (let row = 1; row <= config.totalRows; row++) {
-        const type: SeatType = row <= config.premiumRows ? 'premium' : 'economy';
+      // Generar asientos premium (filas 1 a premiumRows, columnas A, C, D, F)
+      let premiumCount = 0;
+      for (let row = 1; row <= config.premiumRows && premiumCount < config.premiumSeatsTotal; row++) {
+        for (const column of ['A', 'C', 'D', 'F']) {
+          if (premiumCount >= config.premiumSeatsTotal) break;
+          
+          const seatName = `${column}${row}`;
+          const backendSeat = data.asientos.find(s => s.nombre === seatName);
+          
+          formattedSeats.push({
+            nombre: seatName,
+            estado: backendSeat ? backendSeat.estado : 'disponible',
+            row,
+            column,
+            type: 'premium'
+          });
+          premiumCount++;
+        }
+      }
+      
+      // Generar asientos económicos (resto de filas, todas las columnas)
+      const economyStartRow = config.premiumRows + 1;
+      const economyTargetSeats = config.totalSeats - config.premiumSeatsTotal;
+      let economyCount = 0;
+      
+      for (let row = economyStartRow; row <= config.totalRows; row++) {
+        let seatsInThisRow = 0;
         
         for (const column of COLUMNS) {
-          // Para vuelos internacionales, la última fila solo tiene 4 asientos (A-D) para completar 250
-          if (isInternational && row === config.totalRows && (column === 'E' || column === 'F')) {
-            continue;
+          if (economyCount >= economyTargetSeats) break;
+          
+          // Para aviones nacionales: en la última fila (28) solo poner 5 asientos (omitir F) para llegar exactamente a 125
+          if (!isInternational && row === config.totalRows && column === 'F') {
+            continue; // Omitir el asiento F en la fila 28 para nacional
+          }
+          
+          // Para vuelos internacionales: ajustar las últimas filas para llegar exactamente a 200
+          if (isInternational && economyCount >= economyTargetSeats - 4 && (column === 'E' || column === 'F')) {
+            continue; // Omitir E y F en las últimas filas para internacional
           }
 
           const seatName = `${column}${row}`;
@@ -371,8 +408,15 @@ function SeleccionAsientoContent() {
             estado: backendSeat ? backendSeat.estado : 'disponible',
             row,
             column,
-            type
+            type: 'economy'
           });
+          economyCount++;
+          seatsInThisRow++;
+        }
+        
+        // Si no se agregaron asientos en esta fila, detener la generación
+        if (seatsInThisRow === 0) {
+          break;
         }
       }
       
@@ -779,22 +823,25 @@ function SeleccionAsientoContent() {
                           <h3 className="text-center text-amber-900/70 font-bold mb-4 text-xs uppercase tracking-wider">Clase Premium</h3>
                           
                           {/* Column headers */}
-                          <div className="flex justify-center items-center gap-2 mb-2">
+                          <div className="flex justify-center items-center gap-4 mb-2">
                             <div className="w-8 text-xs text-gray-500"></div>
-                            {COLUMNS.slice(0, 3).map(col => (
-                              <div key={col} className="w-10 text-center text-gray-400 font-bold text-xs">{col}</div>
+                            {/* Encabezados lado izquierdo: A y C */}
+                            {['A', 'C'].map(col => (
+                              <div key={col} className="w-10 text-center text-gray-400 font-bold text-xs mx-2">{col}</div>
                             ))}
-                            <div className="w-6 text-center text-gray-400 text-xs"></div>
-                            {COLUMNS.slice(3, 6).map(col => (
-                              <div key={col} className="w-10 text-center text-gray-400 font-bold text-xs">{col}</div>
+                            <div className="w-12 text-center text-gray-400 text-xs"></div>
+                            {/* Encabezados lado derecho: D y F */}
+                            {['D', 'F'].map(col => (
+                              <div key={col} className="w-10 text-center text-gray-400 font-bold text-xs mx-2">{col}</div>
                             ))}
                           </div>
 
                           {/* Premium rows */}
                           {Array.from({ length: config.premiumRows }, (_, i) => i + 1).map(row => (
-                            <div key={row} className="flex justify-center items-center gap-2 mb-2">
+                            <div key={row} className="flex justify-center items-center gap-4 mb-3">
                               <div className="w-8 text-center text-gray-400 font-bold text-xs">{row}</div>
-                              {COLUMNS.slice(0, 3).map(column => {
+                              {/* Lado izquierdo: A y C */}
+                              {['A', 'C'].map(column => {
                                 const seat = getSeatByPosition(row, column);
                                 return seat ? (
                                   <Seat
@@ -805,12 +852,14 @@ function SeleccionAsientoContent() {
                                     type={seat.type}
                                     onSelect={() => handleSeatSelect(row, column)}
                                   />
-                                ) : <div key={`${row}-${column}`} className="w-10 h-10"></div>;
+                                ) : <div key={`${row}-${column}`} className="w-10 h-10 mx-2"></div>;
                               })}
-                              <div className="w-6 flex items-center justify-center">
+                              {/* Pasillo más ancho para premium */}
+                              <div className="w-12 flex items-center justify-center">
                                 <div className="h-full w-px bg-gray-200"></div>
                               </div>
-                              {COLUMNS.slice(3, 6).map(column => {
+                              {/* Lado derecho: D y F */}
+                              {['D', 'F'].map(column => {
                                 const seat = getSeatByPosition(row, column);
                                 return seat ? (
                                   <Seat
@@ -821,7 +870,7 @@ function SeleccionAsientoContent() {
                                     type={seat.type}
                                     onSelect={() => handleSeatSelect(row, column)}
                                   />
-                                ) : <div key={`${row}-${column}`} className="w-10 h-10"></div>;
+                                ) : <div key={`${row}-${column}`} className="w-10 h-10 mx-2"></div>;
                               })}
                             </div>
                           ))}
@@ -833,7 +882,7 @@ function SeleccionAsientoContent() {
                         <h3 className="text-center text-blue-900/70 font-bold mb-4 text-xs uppercase tracking-wider">Clase Económica</h3>
                         
                         {/* Economy rows */}
-                        {Array.from({ length: config.totalRows - config.premiumRows }, (_, i) => i + config.premiumRows + 1).map(row => (
+                        {Array.from({ length: config.economyRows }, (_, i) => i + config.premiumRows + 1).map(row => (
                           <div key={row} className="flex justify-center items-center gap-2 mb-2">
                             <div className="w-8 text-center text-gray-400 font-bold text-xs">{row}</div>
                             {COLUMNS.slice(0, 3).map(column => {

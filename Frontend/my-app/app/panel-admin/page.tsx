@@ -123,14 +123,7 @@ export default function DashboardPage() {
   };
 
   const dashboardItems = [
-    {
-      title: "Reservas",
-      description: isCliente ? "Ver mis reservas" : "Gestionar reservas",
-      icon: "Calendar",
-      colorClass: "text-emerald-600",
-      bgClass: "bg-emerald-100",
-      action: () => router.push("/reservas"),
-    },
+    
     {
       title: "Mi Perfil",
       description: "Ver y editar perfil",

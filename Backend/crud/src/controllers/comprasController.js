@@ -25,15 +25,13 @@ function esAsientoPremium(nombreAsiento, tipoVuelo) {
   const fila = parseInt(nombreAsiento.substring(1));
   
   if (tipoVuelo === 'nacional') {
-    // Para vuelos nacionales: primeras 5 filas (30 asientos) son premium
-    // Filas 1-5, todas las letras (A, B, C, D, E, F)
-    return fila <= 5;
+    // Para vuelos nacionales: filas 1-7, solo columnas A, C, D, F son premium (25 asientos)
+    // Económico: filas 8-28 (125 asientos)
+    return fila <= 7 && ['A', 'C', 'D', 'F'].includes(letra);
   } else {
-    // Para vuelos internacionales: primeros 50 asientos son premium
-    // Con 6 asientos por fila: 50 asientos = primeras 8 filas completas + 2 asientos de la fila 9
-    if (fila <= 8) return true;
-    if (fila === 9 && ['A', 'B'].includes(letra)) return true;
-    return false;
+    // Para vuelos internacionales: filas 1-13, solo columnas A, C, D, F son premium (50 asientos)
+    // Económico: filas 14-47 (200 asientos)
+    return fila <= 13 && ['A', 'C', 'D', 'F'].includes(letra);
   }
 }
 
