@@ -150,7 +150,7 @@ export default function OnlineCheckIn() {
     return {
       id: historyItem.idvuelo.toString(), // Usar ID del vuelo, no de la compra
       uniqueKey: `${historyItem.tipo}-${historyItem.id}`, // Key única para React
-      flightNumber: historyItem.codigoVuelo,
+      flightNumber: historyItem.codigovuelo || historyItem.codigoVuelo || historyItem.numeroVuelo || `VV-${historyItem.idvuelo}`,
       route: `${historyItem.origen} → ${historyItem.destino}`,
       origin: historyItem.origen,
       destination: historyItem.destino,

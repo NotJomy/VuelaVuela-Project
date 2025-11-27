@@ -190,7 +190,7 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
     precio: precioTotal,
     estado: estado,
     fechaCompleta: compra.fechasalida.split('T')[0], // Formato YYYY-MM-DD
-    codigoVuelo: `VV-${compra.idvuelo}`,
+    codigoVuelo: compra.codigovuelo || compra.codigoVuelo || 'ERROR: Código no disponible',
     horaSalida: compra.horasalida,
     horaLlegada: compra.horallegada,
     codigoCompra: compra.codigocompra,
@@ -235,7 +235,7 @@ const transformReservaToHistoryItem = (reserva: any): FlightHistoryItem => {
     precio: precioTotal,
     estado: estado,
     fechaCompleta: reserva.fechasalida.split('T')[0], // Formato YYYY-MM-DD
-    codigoVuelo: `VV-${reserva.idvuelo}`,
+    codigoVuelo: reserva.codigovuelo || reserva.codigoVuelo || 'ERROR: Código no disponible',
     horaSalida: reserva.horasalida,
     horaLlegada: reserva.horallegada,
     codigoReserva: reserva.codigoreserva,

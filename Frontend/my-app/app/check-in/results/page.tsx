@@ -15,6 +15,7 @@ import {
   Alert,
 } from "@mui/material";
 import { Header, Icon } from "../../../src/components";
+import { cn } from "../../../src/styles/tailwind-components";
 
 export default function CheckInResultsPage() {
   const router = useRouter();
@@ -62,11 +63,12 @@ export default function CheckInResultsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
+      <div className="min-h-screen bg-white flex flex-col">
         <Header showCartButton={false} />
-        <Container maxWidth="lg" className="flex-grow py-8">
-          <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
-            <Typography variant="h6" color="white">Cargando vuelos...</Typography>
+        <Container maxWidth="lg" sx={{ flexGrow: 1, py: 4, pt: "120px" }}>
+          <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" minHeight="400px" gap={3}>
+            <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            <Typography variant="h6" color="primary.main" fontWeight="bold">Cargando vuelos...</Typography>
           </Box>
         </Container>
       </div>
@@ -74,26 +76,40 @@ export default function CheckInResultsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-blue-900 flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <Header showCartButton={false} />
       
-      <Container maxWidth="lg" className="flex-grow py-8">
+      <Container maxWidth="xl" sx={{ flexGrow: 1, py: 4, pt: "120px", px: 4 }}>
         <Fade in timeout={800}>
-          <Paper className="bg-white/95 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/20">
+          <Paper 
+            elevation={12}
+            sx={{
+              borderRadius: '24px',
+              background: '#ffffff',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(59, 130, 246, 0.2)',
+              p: { xs: 4, sm: 5, md: 6 },
+            }}
+          >
             {/* Header */}
-            <div className="flex items-center mb-8">
-              <Button
+            <div className="mb-8">
+              <button
                 onClick={handleBackClick}
-                startIcon={<Icon name="ArrowBack" />}
-                className="text-slate-500 hover:bg-slate-500/10"
+                className={cn(
+                  "flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-6",
+                  "py-2 px-3 rounded-lg hover:bg-blue-50",
+                  "transition-all duration-300 font-medium",
+                  "hover:scale-105 active:scale-95"
+                )}
               >
-                Volver
-              </Button>
-              <div className="ml-4">
-                <Typography variant="h4" sx={{ fontWeight: "bold", color: "#1e3a8a" }}>
+                <Icon name="ArrowBack" className="w-5 h-5" />
+                <span>Volver</span>
+              </button>
+              <div>
+                <Typography variant="h4" sx={{ fontWeight: "bold", color: "primary.main", mb: 1, fontSize: { xs: "1.5rem", md: "2rem" } }}>
                   Vuelos Encontrados
                 </Typography>
-                <Typography variant="body1" sx={{ color: "#64748b" }}>
+                <Typography variant="body1" sx={{ color: "text.secondary", fontSize: "1.1rem" }}>
                   Selecciona el vuelo para el cual deseas hacer check-in
                 </Typography>
               </div>
@@ -101,12 +117,12 @@ export default function CheckInResultsPage() {
 
             {/* Results */}
             {flights.length === 0 ? (
-              <Alert severity="info" className="rounded-xl">
+              <Alert severity="info" sx={{ borderRadius: '12px', p: 2 }}>
                 No se encontraron vuelos para el documento ingresado.
               </Alert>
             ) : (
               <Box>
-                <Typography variant="h6" sx={{ mb: 3, color: "#374151" }}>
+                <Typography variant="h5" sx={{ mb: 4, color: "primary.main", fontWeight: 600 }}>
                   {flights.length} vuelo{flights.length !== 1 ? 's' : ''} encontrado{flights.length !== 1 ? 's' : ''}
                 </Typography>
                 
@@ -114,19 +130,36 @@ export default function CheckInResultsPage() {
                   <Card
                     key={index}
                     onClick={() => handleFlightSelect(flight)}
-                    className="mb-4 rounded-2xl transition-all duration-300 cursor-pointer hover:-translate-y-0.5 hover:shadow-2xl"
+                    variant="outlined"
+                    sx={{
+                      mb: 3,
+                      borderRadius: '16px',
+                      backgroundColor: 'background.paper',
+                      border: '2px solid',
+                      borderColor: flight.checkInStatus === 'available' ? 'primary.main' : 'divider',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease',
+                      '&:hover': {
+                        transform: 'translateY(-4px)',
+                        boxShadow: '0 12px 24px rgba(59, 130, 246, 0.2)',
+                        borderColor: flight.checkInStatus === 'available' ? 'primary.dark' : 'grey.400',
+                      }
+                    }}
                   >
-                    <CardContent>
+                    <CardContent sx={{ p: 4 }}>
                       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "start", mb: 2 }}>
                         <Box>
-                          <Typography variant="h6" sx={{ fontWeight: "bold", mb: 1 }}>
-                            {flight.flightNumber} - {flight.route}
+                          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                            <Icon name="Flight" className="w-5 h-5 text-blue-600 mr-2" />
+                            <Typography variant="h6" sx={{ fontWeight: "bold", color: "primary.main" }}>
+                              {(flight.codigoVuelo || flight.numeroVuelo || flight.codigovuelo || flight.flightNumber)} - {flight.route}
+                            </Typography>
+                          </Box>
+                          <Typography variant="body1" sx={{ color: "text.secondary", mb: 1, fontWeight: 500 }}>
+                            📅 {flight.date} • 🕒 {flight.departureTime}
                           </Typography>
-                          <Typography variant="body2" sx={{ color: "#64748b", mb: 1 }}>
-                            {flight.date} • {flight.departureTime}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: "#64748b" }}>
-                            Clase: {flight.class}
+                          <Typography variant="body1" sx={{ color: "text.secondary", fontWeight: 500 }}>
+                            ✈️ Clase: {flight.class}
                           </Typography>
                         </Box>
                         <Box sx={{ textAlign: "right" }}>
@@ -136,14 +169,20 @@ export default function CheckInResultsPage() {
                             sx={{ mb: 2 }}
                           />
                           {flight.checkInStatus === 'available' && (
-                            <Button
-                              variant="contained"
-                              color="primary"
-                              startIcon={<Icon name="FlightTakeoff" />}
-                              className="rounded-xl py-3 px-6 font-semibold normal-case"
+                            <button
+                              onClick={() => handleFlightSelect(flight)}
+                              className={cn(
+                                "flex items-center gap-2 px-6 py-3",
+                                "bg-blue-600 hover:bg-blue-700 text-white",
+                                "font-bold rounded-xl",
+                                "transition-all duration-200",
+                                "hover:scale-105 active:scale-95",
+                                "shadow-lg hover:shadow-xl"
+                              )}
                             >
+                              <Icon name="FlightTakeoff" sx={{ fontSize: 20 }} />
                               Hacer Check-In
-                            </Button>
+                            </button>
                           )}
                         </Box>
                       </Box>

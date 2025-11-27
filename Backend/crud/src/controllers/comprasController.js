@@ -412,6 +412,7 @@ export const getCompraByCodigo = async (req, res) => {
         v.fechallegada,
         v.horallegada,
         v.duracion,
+        v.codigovuelo,
         cl.nombre as cliente_nombre,
         cl.apellido as cliente_apellido,
         vc.documento,
@@ -484,7 +485,9 @@ export const getCompraByCodigo = async (req, res) => {
         viajeros,
         checkInStatus,
         checkInWindow,
-        flightNumber: `VV-${compra.idvuelo}`,
+        flightNumber: compra.codigovuelo || `VV-${compra.idvuelo}`,
+        numeroVuelo: compra.codigovuelo,
+        codigoVuelo: compra.codigovuelo,
         route: `${compra.origen} → ${compra.destino}`,
         aerolinea: 'VuelaVuela' // Valor por defecto ya que no está en la BD
       }
@@ -580,7 +583,7 @@ export const getComprasByDocumento = async (req, res) => {
       return {
         ...compra,
         checkInStatus,
-        flightNumber: `VV-${compra.idvuelo}`,
+        flightNumber: compra.codigovuelo || `VV-${compra.idvuelo}`,
         numeroVuelo: compra.codigovuelo,
         codigoVuelo: compra.codigovuelo,
         route: `${compra.origen} → ${compra.destino}`,

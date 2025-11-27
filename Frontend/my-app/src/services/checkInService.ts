@@ -308,7 +308,7 @@ const transformCompraToFlight = (compra: any): Flight => {
 
   const transformedFlight: Flight = {
     id: (compra.idcompra || compra.id || 'unknown').toString(),
-    flightNumber: `VV-${compra.idvuelo || compra.flightId || 'N/A'}`,
+    flightNumber: compra.codigovuelo || compra.codigoVuelo || compra.numeroVuelo || 'ERROR: Código de vuelo no disponible',
     route: `${compra.origen || 'N/A'} → ${compra.destino || 'N/A'}`,
     origin: compra.origen || 'N/A',
     destination: compra.destino || 'N/A',
@@ -366,7 +366,7 @@ const transformReservaToFlight = (reserva: any): Flight => {
 
   const transformedFlight: Flight = {
     id: (reserva.idreserva || reserva.id || 'unknown').toString(),
-    flightNumber: `VV-${reserva.idvuelo || reserva.flightId || 'N/A'}`,
+    flightNumber: reserva.codigovuelo || reserva.codigoVuelo || reserva.numeroVuelo || 'ERROR: Código de vuelo no disponible',
     route: `${reserva.origen || 'N/A'} → ${reserva.destino || 'N/A'}`,
     origin: reserva.origen || 'N/A',
     destination: reserva.destino || 'N/A',

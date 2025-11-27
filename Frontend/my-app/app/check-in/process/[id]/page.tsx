@@ -76,29 +76,11 @@ export default function CheckInProcessPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Simular carga de datos del vuelo
-    // En una implementación real, aquí harías una llamada a la API con el flightId
-    const simulateFlight = {
-      id: flightId,
-      flightNumber: `VV-${flightId}`,
-      route: "Cartagena → Pereira",
-      origin: "Cartagena",
-      destination: "Pereira", 
-      date: "23 de noviembre de 2025",
-      departureTime: "13:25",
-      arrivalTime: "15:10",
-      class: "Económica",
-      terminal: "Terminal 1",
-      gate: "A12",
-      passenger: "Jonathan Morales",
-      document: "1287237801",
-      seat: "12A"
-    };
-
-    setTimeout(() => {
-      setFlight(simulateFlight);
-      setLoading(false);
-    }, 1000);
+    // IMPORTANTE: Esta página está deprecada
+    // Use el flujo de check-in online en /check-in/online/process
+    // que obtiene datos reales de la base de datos con codigovuelo correcto
+    setError("Esta página requiere datos reales de la base de datos. Use el flujo de check-in online.");
+    setLoading(false);
   }, [flightId]);
 
   const handleBackClick = () => {
@@ -214,12 +196,6 @@ export default function CheckInProcessPage() {
                     </Typography>
                   </Box>
                   <Box sx={{ textAlign: "right" }}>
-                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                      Terminal: {flight.terminal}
-                    </Typography>
-                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                      Puerta: {flight.gate}
-                    </Typography>
                     <Typography variant="body2" sx={{ opacity: 0.9 }}>
                       Asiento: {flight.seat}
                     </Typography>

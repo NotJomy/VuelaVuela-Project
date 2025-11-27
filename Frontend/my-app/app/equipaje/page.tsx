@@ -403,10 +403,25 @@ export default function EquipajePage() {
         showNotification(`¡Pago procesado exitosamente!`, 'success');
         showNotification(`Equipaje añadido: ${quantity} maleta(s) por $${totalAmount.toLocaleString()} COP`, 'info');
         
-        // Continuar al paso de confirmación del check-in después del pago de equipaje
+        // Guardar equipaje en sessionStorage para que el flujo de check-in lo recoja
+        sessionStorage.setItem('selectedBaggage', JSON.stringify({
+          quantity: quantity,
+          cost: totalAmount,
+          pricePerBag: pricePerBag
+        }));
+        
+        // Continuar al flujo correcto después del pago de equipaje
         setTimeout(() => {
-          if (flightId) {
-            // Ir directamente al paso de confirmación con el equipaje pagado
+          // Verificar si hay una URL de retorno del check-in online
+          const checkInReturnUrl = sessionStorage.getItem('checkInReturnUrl');
+          
+          if (checkInReturnUrl) {
+            // Regresar al flujo del wizard de check-in online
+            showNotification('Equipaje confirmado. Regresando al check-in...', 'success');
+            sessionStorage.removeItem('checkInReturnUrl'); // Limpiar después de usar
+            router.push(checkInReturnUrl);
+          } else if (flightId) {
+            // Si no hay URL de retorno pero sí flightId, ir a la página de confirmación antigua
             showNotification('Equipaje confirmado. Finalizando check-in...', 'success');
             router.push(`/check-in/confirmation?flightId=${flightId}&equipaje=${quantity}&fromEquipaje=true`);
           } else {
@@ -435,8 +450,15 @@ export default function EquipajePage() {
   };
 
   const handleBack = () => {
-    // Siempre volver al check-in principal ya que el equipaje solo se gestiona durante el check-in
-    if (flightId) {
+    // Verificar si hay una URL de retorno del check-in online
+    const checkInReturnUrl = sessionStorage.getItem('checkInReturnUrl');
+    
+    if (checkInReturnUrl) {
+      // Regresar al flujo del wizard de check-in online sin guardar equipaje
+      sessionStorage.removeItem('checkInReturnUrl'); // Limpiar después de usar
+      router.push(checkInReturnUrl);
+    } else if (flightId) {
+      // Si no hay URL de retorno, volver al check-in principal con flightId
       router.push(`/check-in/main?flightId=${flightId}`);
     } else {
       // Si no hay flightId específico, ir al check-in principal

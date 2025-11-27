@@ -508,9 +508,16 @@ export const updateAsientoEstado = async (vueloId, nombreAsiento, nuevoEstado) =
 
 /**
  * Obtiene los asientos de un vuelo específico
+ * @param {string|number} vueloId - Puede ser el ID numérico o el código de vuelo (ej: "VV9760")
  */
 export const getAsientosByVueloId = async (vueloId) => {
-  const result = await executeQuery("SELECT asientos FROM Vuelo WHERE idVuelo=$1", [vueloId], `getAsientosByVueloId(${vueloId})`);
+  // Determinar si es un ID numérico o un código de vuelo
+  const isNumericId = !isNaN(vueloId);
+  const query = isNumericId 
+    ? "SELECT asientos FROM Vuelo WHERE idVuelo=$1"
+    : "SELECT asientos FROM Vuelo WHERE codigoVuelo=$1";
+    
+  const result = await executeQuery(query, [vueloId], `getAsientosByVueloId(${vueloId})`);
   const vuelo = result.rows[0];
   
   if (!vuelo) {
@@ -527,12 +534,17 @@ export const getAsientosByVueloId = async (vueloId) => {
 
 /**
  * Obtiene estadísticas de asientos de un vuelo usando una sola consulta optimizada
+ * @param {string|number} vueloId - Puede ser el ID numérico o el código de vuelo (ej: "VV9760")
  */
 export const getAsientosStats = async (vueloId) => {
   let client = null;
   try {
     console.log(`🔗 Obteniendo conexión para getAsientosStats: ${vueloId}...`);
     client = await pool.connect();
+    
+    // Determinar si es un ID numérico o un código de vuelo
+    const isNumericId = !isNaN(vueloId);
+    const whereClause = isNumericId ? "WHERE idVuelo=$1" : "WHERE codigoVuelo=$1";
     
     // CORRECCIÓN: Usar una consulta más simple sin CASE anidado problemático
     const result = await client.query(
@@ -560,7 +572,7 @@ export const getAsientosStats = async (vueloId) => {
             WHERE asiento->>'estado' = 'ocupado'),
            0
          ) as ocupados
-       FROM Vuelo WHERE idVuelo=$1`,
+       FROM Vuelo ${whereClause}`,
       [vueloId]
     );
     
