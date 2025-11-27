@@ -11,25 +11,51 @@ const transporter = nodemailer.createTransport({
   }
 });
 
-// Verificar si ya se realizó check-in para un vuelo
+// Verificar si ya se realizó check-in para un vuelo (verificando si existe tiquete)
+// Nota: idcliente en este contexto puede ser el idviajero o el idcliente del usuario
+// La función buscará en ambas tablas de viajeros para encontrar si existe un tiquete
 export const verificarCheckinRealizado = async (req, res) => {
   try {
     const { idvuelo, idcliente } = req.params;
 
-    console.log(`🔍 Verificando check-in para vuelo: ${idvuelo}, cliente: ${idcliente}`);
+    console.log(`🔍 Verificando check-in (tiquete) para vuelo: ${idvuelo}, parámetro: ${idcliente}`);
 
-    // Buscar si existe algún check-in para este vuelo y cliente a través de la tabla tiquete
-    const result = await pool.query(
-      `SELECT c.* FROM checkin c
-       INNER JOIN tiquete t ON c.idtiquete = t.idtiquete
-       WHERE t.idvuelo = $1 AND c.idcliente = $2
-       ORDER BY c.fechacheckin DESC
+    // Primero intentar como idviajero directo en tiquete
+    let result = await pool.query(
+      `SELECT * FROM tiquete 
+       WHERE idvuelo = $1 AND idcliente = $2
+       ORDER BY fechaemision DESC
        LIMIT 1`,
       [idvuelo, idcliente]
     );
 
+    // Si no se encuentra, buscar en viajeros_compra y viajeros_reserva
+    // asociados a compras/reservas del cliente
+    if (result.rows.length === 0) {
+      result = await pool.query(
+        `SELECT t.* FROM tiquete t
+         WHERE t.idvuelo = $1 
+         AND (
+           t.idcliente IN (
+             SELECT vc.idviajero FROM viajeros_compra vc
+             INNER JOIN compra c ON vc.idcompra = c.idcompra
+             WHERE c.idcliente = $2
+           )
+           OR
+           t.idcliente IN (
+             SELECT vr.idviajero FROM viajeros_reserva vr
+             INNER JOIN reserva r ON vr.idreserva = r.idreserva
+             WHERE r.idcliente = $2
+           )
+         )
+         ORDER BY t.fechaemision DESC
+         LIMIT 1`,
+        [idvuelo, idcliente]
+      );
+    }
+
     const checkinRealizado = result.rows.length > 0;
-    console.log(`✅ Resultado verificación: ${checkinRealizado ? 'Ya existe check-in' : 'No existe check-in'}`);
+    console.log(`✅ Resultado verificación: ${checkinRealizado ? 'Ya existe tiquete (check-in realizado)' : 'No existe tiquete'}`);
 
     res.json({
       success: true,
@@ -220,7 +246,7 @@ const enviarPDFPorCorreo = async (correoDestino, pdfBuffer, datosCheckin) => {
   }
 };
 
-// Registrar check-in completo
+// Registrar check-in completo - CREA EL TIQUETE al completar el check-in
 export const registrarCheckin = async (req, res) => {
   const client = await pool.connect();
   
@@ -232,118 +258,192 @@ export const registrarCheckin = async (req, res) => {
       idreserva,
       idcliente,
       idvuelo,
-      numerosilla,
+      asiento, // Asiento seleccionado
       documento,
-      datosVuelo
+      datosVuelo,
+      maleta = false // Indica si el cliente compró maleta adicional en equipaje
     } = req.body;
 
-    console.log('📝 Datos recibidos para check-in:', { idcompra, idreserva, idcliente, idvuelo, numerosilla, documento });
+    console.log('📝 Datos recibidos para check-in:', { 
+      idcompra, 
+      idreserva, 
+      idcliente, 
+      idvuelo, 
+      asiento, 
+      documento,
+      maleta 
+    });
 
     // Validar que tenga al menos idcompra o idreserva
     if (!idcompra && !idreserva) {
       throw new Error('Debe proporcionar idcompra o idreserva');
     }
 
-    // Buscar el idtiquete correspondiente
-    let tiqueteQuery;
-    let tiqueteParams;
+    // Validar datos requeridos
+    if (!idvuelo || !asiento || !documento) {
+      throw new Error('Faltan datos requeridos: idvuelo, asiento o documento');
+    }
+
+    console.log('🔍 Buscando información del viajero...');
+    console.log('📋 Parámetros de búsqueda:', {
+      idcompra,
+      documento,
+      idvuelo
+    });
+
+    // Buscar el viajero en viajeros_compra
+    const viajeroQuery = `
+      SELECT idviajero, correo, nombres, apellidos, documento, numerosilla 
+      FROM viajeros_compra 
+      WHERE idcompra = $1
+    `;
+    const viajeroParams = [idcompra];
+    console.log('🔍 Buscando en viajeros_compra con idcompra:', idcompra);
+
+    const viajeroResult = await client.query(viajeroQuery, viajeroParams);
+
+    console.log(`📊 Viajeros encontrados: ${viajeroResult.rows.length}`);
     
-    if (idcompra) {
-      tiqueteQuery = `SELECT idtiquete FROM tiquete WHERE idcompra = $1 AND idvuelo = $2 AND idcliente = $3 AND numerosilla = $4`;
-      tiqueteParams = [idcompra, idvuelo, idcliente, numerosilla];
+    if (viajeroResult.rows.length === 0) {
+      throw new Error('No se encontraron viajeros para esta compra/reserva');
+    }
+
+    // Si hay múltiples viajeros, intentar encontrar por documento
+    let viajero;
+    if (viajeroResult.rows.length === 1) {
+      viajero = viajeroResult.rows[0];
+      console.log('✅ Un solo viajero encontrado, usando ese');
     } else {
-      tiqueteQuery = `SELECT idtiquete FROM tiquete WHERE idreserva = $1 AND idvuelo = $2 AND idcliente = $3 AND numerosilla = $4`;
-      tiqueteParams = [idreserva, idvuelo, idcliente, numerosilla];
+      // Buscar por documento si se proporcionó
+      if (documento) {
+        viajero = viajeroResult.rows.find(v => v.documento === documento);
+        if (!viajero) {
+          console.log('⚠️ No se encontró viajero con documento exacto, intentando buscar por similitud');
+          // Intentar encontrar por similitud (quitar espacios, guiones, etc)
+          const documentoLimpio = documento.replace(/[-\s]/g, '');
+          viajero = viajeroResult.rows.find(v => 
+            v.documento.replace(/[-\s]/g, '') === documentoLimpio
+          );
+        }
+      }
+      
+      // Si aún no se encuentra, usar el primer viajero que coincida con el asiento
+      if (!viajero && asiento) {
+        viajero = viajeroResult.rows.find(v => v.numerosilla === asiento);
+        console.log('🔍 Buscando por asiento:', asiento);
+      }
+
+      // Si todavía no se encuentra, usar el primer viajero
+      if (!viajero) {
+        viajero = viajeroResult.rows[0];
+        console.log('⚠️ Usando el primer viajero por defecto');
+      }
     }
 
-    const tiqueteResult = await client.query(tiqueteQuery, tiqueteParams);
-
-    if (tiqueteResult.rows.length === 0) {
-      throw new Error('No se encontró el tiquete correspondiente');
+    if (!viajero) {
+      console.log('❌ Viajeros disponibles:', viajeroResult.rows.map(v => ({
+        documento: v.documento,
+        nombres: v.nombres,
+        numerosilla: v.numerosilla
+      })));
+      throw new Error(`No se encontró el viajero. Documento buscado: ${documento}`);
     }
+    const idviajero = viajero.idviajero; // Este será el idcliente del tiquete
+    const correoViajero = viajero.correo;
+    const nombreViajero = `${viajero.nombres} ${viajero.apellidos}`;
+    
+    console.log(`✅ Viajero encontrado: ${nombreViajero}`);
+    console.log(`📧 Email del viajero: ${correoViajero}`);
+    console.log(`🆔 ID viajero: ${idviajero}`);
 
-    const idtiquete = tiqueteResult.rows[0].idtiquete;
-    console.log(`🎫 Tiquete encontrado: ${idtiquete}`);
-
-    // Obtener el email del cliente desde la base de datos
-    const clienteResult = await client.query(
-      'SELECT email FROM cliente WHERE idcliente = $1',
-      [idcliente]
+    // Verificar si ya existe tiquete para este vuelo y viajero
+    const tiqueteExistente = await client.query(
+      `SELECT * FROM tiquete WHERE idvuelo = $1 AND idcliente = $2`,
+      [idvuelo, idviajero]
     );
 
-    if (clienteResult.rows.length === 0) {
-      throw new Error('Cliente no encontrado');
-    }
-
-    const correoCliente = clienteResult.rows[0].email;
-    console.log(`📧 Email del cliente: ${correoCliente}`);
-
-    // Verificar si ya existe check-in para este tiquete
-    const checkExistente = await client.query(
-      `SELECT * FROM checkin WHERE idtiquete = $1`,
-      [idtiquete]
-    );
-
-    if (checkExistente.rows.length > 0) {
+    if (tiqueteExistente.rows.length > 0) {
       await client.query('ROLLBACK');
-      console.log('⚠️ Check-in ya existe para este tiquete');
+      console.log('⚠️ Ya existe tiquete para este vuelo y viajero');
       return res.status(400).json({
         success: false,
-        error: 'Ya se ha realizado el check-in para este tiquete'
+        error: 'El check-in ya fue realizado para este pasajero en este vuelo. El pase de abordar fue enviado previamente al correo electrónico registrado.'
       });
     }
 
-    // Registrar check-in en la base de datos
-    console.log('💾 Insertando check-in en la base de datos...');
-    const result = await client.query(
-      `INSERT INTO checkin (idtiquete, idcliente, asientoasignado)
-       VALUES ($1, $2, $3)
-       RETURNING *`,
-      [idtiquete, idcliente, numerosilla]
-    );
+    // Generar código único para el tiquete
+    // Generar un código de tiquete único pero corto (máximo 20 caracteres)
+    // Formato: TKT-XXXXX-YYYYY (20 caracteres exactos)
+    // Usar los últimos 5 dígitos del timestamp + 5 caracteres aleatorios
+    const timestamp = Date.now().toString().slice(-5); // Últimos 5 dígitos
+    const random = Math.random().toString(36).substr(2, 5).toUpperCase(); // 5 caracteres aleatorios
+    const codigoTiquete = `TKT-${timestamp}-${random}`;
+    
+    console.log('🎫 Código de tiquete generado:', codigoTiquete, `(longitud: ${codigoTiquete.length})`);
 
-    console.log('✅ Check-in insertado correctamente');
+    // CREAR EL TIQUETE
+    console.log('🎫 Creando tiquete...');
+    const tiqueteQuery = `
+      INSERT INTO tiquete (
+        idcompra, 
+        idreserva, 
+        idvuelo, 
+        idcliente, 
+        codigotiquete,
+        asiento,
+        maleta
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING *
+    `;
+    
+    const tiqueteParams = [
+      idcompra || null,
+      idreserva || null,
+      idvuelo,
+      idviajero, // Usar idviajero en lugar de idcliente
+      codigoTiquete,
+      asiento,
+      maleta
+    ];
 
-    const checkinRegistrado = result.rows[0];
+    const tiqueteResult = await client.query(tiqueteQuery, tiqueteParams);
+    const tiqueteCreado = tiqueteResult.rows[0];
+    
+    console.log(`✅ Tiquete creado exitosamente: ID ${tiqueteCreado.idtiquete}, Código: ${tiqueteCreado.codigotiquete}`);
 
-    // Generar PDF
+    // Generar PDF del pase de abordar
     const datosCheckin = {
-      codigoVuelo: datosVuelo.codigoVuelo,
-      origen: datosVuelo.origen,
-      destino: datosVuelo.destino,
-      fecha: datosVuelo.fecha,
-      horaSalida: datosVuelo.horaSalida,
-      nombrePasajero: datosVuelo.nombrePasajero,
+      codigoVuelo: datosVuelo.codigoVuelo || 'N/A',
+      origen: datosVuelo.origen || 'N/A',
+      destino: datosVuelo.destino || 'N/A',
+      fecha: datosVuelo.fecha || new Date().toLocaleDateString('es-CO'),
+      horaSalida: datosVuelo.horaSalida || 'N/A',
+      nombrePasajero: datosVuelo.nombrePasajero || nombreViajero, // Usar nombreViajero
       documento: documento,
-      asiento: numerosilla,
-      clase: datosVuelo.clase,
-      codigoCompra: datosVuelo.codigoCompra,
-      codigoReserva: datosVuelo.codigoReserva,
-      fechaCheckin: checkinRegistrado.fechacheckin
+      asiento: asiento,
+      clase: datosVuelo.clase || 'Económica',
+      codigoCompra: datosVuelo.codigoCompra || null,
+      codigoReserva: datosVuelo.codigoReserva || null,
+      fechaCheckin: tiqueteCreado.fechaemision || new Date()
     };
 
     const pdfBuffer = await generarPDFPaseAbordar(datosCheckin);
 
-    // Enviar PDF por correo del cliente
-    const correoEnviado = await enviarPDFPorCorreo(correoCliente, pdfBuffer, datosCheckin);
-
-    // Actualizar registro si el correo se envió exitosamente
-    if (correoEnviado) {
-      await client.query(
-        'UPDATE checkin SET pdfenviado = true WHERE idcheckin = $1',
-        [checkinRegistrado.idcheckin]
-      );
-    }
+    // Enviar PDF por correo del viajero
+    const correoEnviado = await enviarPDFPorCorreo(correoViajero, pdfBuffer, datosCheckin); // Usar correoViajero
 
     await client.query('COMMIT');
 
     res.json({
       success: true,
-      message: 'Check-in registrado exitosamente',
+      message: 'Check-in registrado exitosamente. Tiquete creado.',
       data: {
-        idcheckin: checkinRegistrado.idcheckin,
+        idtiquete: tiqueteCreado.idtiquete,
+        codigotiquete: tiqueteCreado.codigotiquete,
+        asiento: tiqueteCreado.asiento,
+        maleta: tiqueteCreado.maleta,
         pdfenviado: correoEnviado,
-        pdf: Buffer.from(pdfBuffer).toString('base64') // Enviar PDF en base64 para descarga
+        pdf: Buffer.from(pdfBuffer).toString('base64')
       }
     });
 
@@ -359,25 +459,31 @@ export const registrarCheckin = async (req, res) => {
   }
 };
 
-// Obtener historial de check-ins de un cliente
+// Obtener historial de tiquetes (check-ins realizados) de un cliente
+// Busca todos los tiquetes de los viajeros asociados a las compras/reservas del cliente
 export const obtenerCheckinsCliente = async (req, res) => {
   try {
     const { idcliente } = req.params;
 
     const result = await pool.query(
-      `SELECT 
-        c.*,
+      `SELECT DISTINCT
+        t.*,
         v.codigovuelo,
         v.origen,
         v.destino,
         v.fechasalida,
         v.horasalida,
-        t.numerosilla
-       FROM checkin c
-       INNER JOIN tiquete t ON c.idtiquete = t.idtiquete
+        COALESCE(vc.nombres, vr.nombres) as nombres_viajero,
+        COALESCE(vc.apellidos, vr.apellidos) as apellidos_viajero,
+        COALESCE(vc.correo, vr.correo) as correo_viajero
+       FROM tiquete t
        INNER JOIN vuelo v ON t.idvuelo = v.idvuelo
-       WHERE c.idcliente = $1
-       ORDER BY c.fechacheckin DESC`,
+       LEFT JOIN viajeros_compra vc ON t.idcliente = vc.idviajero
+       LEFT JOIN compra c ON vc.idcompra = c.idcompra
+       LEFT JOIN viajeros_reserva vr ON t.idcliente = vr.idviajero
+       LEFT JOIN reserva r ON vr.idreserva = r.idreserva
+       WHERE c.idcliente = $1 OR r.idcliente = $1
+       ORDER BY t.fechaemision DESC`,
       [idcliente]
     );
 
@@ -386,10 +492,10 @@ export const obtenerCheckinsCliente = async (req, res) => {
       data: result.rows
     });
   } catch (error) {
-    console.error('Error obteniendo check-ins:', error);
+    console.error('Error obteniendo tiquetes:', error);
     res.status(500).json({
       success: false,
-      error: 'Error al obtener el historial de check-ins'
+      error: 'Error al obtener el historial de tiquetes'
     });
   }
 };

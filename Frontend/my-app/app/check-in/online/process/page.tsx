@@ -84,7 +84,7 @@ interface FlightData {
   class: string;
   terminal: string;
   gate?: string;
-  codigoReserva?: string;
+  idcompra?: number; // ID de la compra
   codigoCompra?: string;
   viajeros?: Array<{
     numerosilla: string;
@@ -110,6 +110,7 @@ interface SeatData {
 interface BaggageData {
   quantity: number;
   cost: number;
+  hasExtraBaggage?: boolean; // Indica si compró maleta adicional
 }
 
 const steps = ["Verificación", "Asiento", "Equipaje", "Confirmación"];
@@ -136,6 +137,7 @@ function CheckInProcessContent() {
   const [baggageData, setBaggageData] = useState<BaggageData>({
     quantity: 0,
     cost: 0,
+    hasExtraBaggage: false,
   });
   const [ticketCode, setTicketCode] = useState("");
   const [error, setError] = useState("");
@@ -175,10 +177,18 @@ function CheckInProcessContent() {
             class: foundFlight.clase || "Económica", 
             terminal: "",
             gate: "",
-            codigoReserva: foundFlight.codigoReserva,
+            idcompra: foundFlight.idcompra, // Ya viene parseado de transformCompraToFlight
             codigoCompra: foundFlight.codigoCompra,
             viajeros: foundFlight.viajeros || [], // Incluir información de viajeros
           };
+          
+          console.log('✅ FlightData construido:', {
+            id: flightInfo.id,
+            idcompra: flightInfo.idcompra,
+            codigoCompra: flightInfo.codigoCompra,
+            flightNumber: flightInfo.flightNumber
+          });
+          
           setFlightData(flightInfo);
           
           // Verificar si ya se realizó el check-in para este vuelo
@@ -188,7 +198,8 @@ function CheckInProcessContent() {
               parseInt(String(user.idcliente))
             );
             
-            if (verificacion.success && verificacion.data && verificacion.data.checkinRealizado) {
+            // El backend devuelve { success: true, data: { checkinRealizado: true/false } }
+            if (verificacion.success && verificacion.data?.checkinRealizado) {
               console.log('⚠️ Check-in ya fue realizado previamente');
               setCheckinYaRealizado(true);
               setError('Ya se realizó el check-in para este vuelo. No es posible realizar otro check-in.');
@@ -284,13 +295,11 @@ function CheckInProcessContent() {
       // Simular validación del código
       await new Promise(resolve => setTimeout(resolve, 1500));
       
-      // Verificar contra los códigos de reserva/compra del vuelo
+      // Verificar contra el código de compra del vuelo
       const validCodes = [
-        flightData?.codigoReserva,
         flightData?.codigoCompra,
         // Códigos adicionales para testing
         "CMP-3VCYPXXYHS",
-        "RES-ABC123",
         "TICKET-" + flightId
       ].filter(Boolean);
       
@@ -343,14 +352,54 @@ function CheckInProcessContent() {
         throw new Error('Faltan datos del vuelo o del usuario');
       }
 
+      if (!seatData.seatNumber) {
+        throw new Error('No se ha seleccionado un asiento');
+      }
+
+      // Validar datos requeridos
+      const idcliente = parseInt(String(user.idcliente || user.id));
+      const idvuelo = parseInt(flightData.id);
+      const asiento = seatData.seatNumber;
+
+      console.log('🔍 Validando datos para check-in:', {
+        idcliente,
+        idvuelo,
+        asiento,
+        flightDataId: flightData.id,
+        userId: user.idcliente || user.id
+      });
+
+      if (!idcliente || isNaN(idcliente)) {
+        throw new Error('ID de cliente inválido');
+      }
+
+      if (!idvuelo || isNaN(idvuelo)) {
+        throw new Error('ID de vuelo inválido');
+      }
+
+      if (!asiento) {
+        throw new Error('Asiento no seleccionado');
+      }
+
+      // Depuración: Ver qué datos tenemos del vuelo
+      console.log('🔍 DEBUG - flightData completo:', flightData);
+      console.log('🔑 DEBUG - flightData.idcompra:', flightData.idcompra, 'tipo:', typeof flightData.idcompra);
+      console.log('📝 DEBUG - flightData.codigoCompra:', flightData.codigoCompra);
+      console.log('🆔 DEBUG - flightData.id:', flightData.id);
+
+      // Validar que tenemos idcompra
+      if (!flightData.idcompra) {
+        throw new Error('No se encontró el ID de compra. El check-in solo está disponible para vuelos comprados.');
+      }
+
       // Preparar datos para el check-in
       const checkinData: CheckinData = {
-        idcompra: flightData.codigoCompra ? parseInt(flightData.id) : undefined,
-        idreserva: flightData.codigoReserva ? parseInt(flightData.id) : undefined,
-        idcliente: parseInt(String(user.idcliente || user.id)),
-        idvuelo: parseInt(flightData.id),
-        numerosilla: seatData.seatNumber,
+        idcompra: flightData.idcompra, // Usar directamente idcompra (ya es requerido)
+        idcliente: idcliente,
+        idvuelo: idvuelo,
+        asiento: asiento,
         documento: String(passengerData.documentNumber || user.cedula || ''),
+        maleta: baggageData?.hasExtraBaggage || false,
         datosVuelo: {
           codigoVuelo: flightData.flightNumber,
           origen: flightData.origin,
@@ -359,12 +408,26 @@ function CheckInProcessContent() {
           horaSalida: flightData.departureTime,
           nombrePasajero: passengerData.name || `${user.nombre} ${user.apellido}`,
           clase: flightData.class,
-          codigoCompra: flightData.codigoCompra,
-          codigoReserva: flightData.codigoReserva
+          codigoCompra: flightData.codigoCompra
         }
       };
 
-      console.log('📝 Registrando check-in:', checkinData);
+      console.log('📝 Registrando check-in con datos validados:', checkinData);
+      
+      // Verificación final antes de registrar
+      console.log('🔍 Verificación final de check-in...');
+      const verificacionFinal = await verificarCheckinRealizado(idvuelo, idcliente);
+      
+      // El backend devuelve { success: true, data: { checkinRealizado: true/false } }
+      if (verificacionFinal.success && verificacionFinal.data?.checkinRealizado) {
+        setError('✅ El check-in ya fue realizado para este vuelo. Tu pase de abordar fue enviado a tu correo electrónico. Si no lo encuentras, revisa tu bandeja de spam o contacta con nuestro servicio de atención al cliente.');
+        setProcessing(false);
+        // Redirigir después de 5 segundos
+        setTimeout(() => {
+          router.push('/check-in/main');
+        }, 5000);
+        return;
+      }
       
       // Registrar check-in en la base de datos y enviar por correo
       const resultado = await registrarCheckin(checkinData);
@@ -517,7 +580,8 @@ function CheckInProcessContent() {
           console.log('🎒 Equipaje seleccionado:', baggage);
           setBaggageData({
             quantity: baggage.quantity || 0,
-            cost: baggage.cost || 0
+            cost: baggage.cost || 0,
+            hasExtraBaggage: (baggage.quantity || 0) > 0 // true si compró al menos una maleta
           });
           sessionStorage.removeItem('selectedBaggage');
         } catch (error) {
@@ -586,14 +650,6 @@ function CheckInProcessContent() {
                 }}
               />
               
-              {flightData?.codigoReserva && (
-                <Alert severity="info" sx={{ borderRadius: "12px", p: 2 }}>
-                  <Typography variant="body1" sx={{ fontSize: "1rem" }}>
-                    <strong>Código de Reserva:</strong> {flightData.codigoReserva}
-                  </Typography>
-                </Alert>
-              )}
-              
               {flightData?.codigoCompra && (
                 <Alert severity="info" sx={{ borderRadius: "12px", p: 2 }}>
                   <Typography variant="body1" sx={{ fontSize: "1rem" }}>
@@ -603,7 +659,7 @@ function CheckInProcessContent() {
               )}
               
               <Typography variant="caption" sx={{ color: "#64748b", mt: 1 }}>
-                Puedes encontrar el código en tu confirmación de compra o reserva
+                Puedes encontrar el código en tu confirmación de compra
               </Typography>
             </Box>
           </StepContent>
@@ -1188,11 +1244,6 @@ function CheckInProcessContent() {
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
                 doc.text(`Código de compra: ${flightData.codigoCompra}`, 20, yPos);
-                yPos += 5;
-              }
-              if (flightData?.codigoReserva) {
-                doc.setFontSize(10);
-                doc.text(`Código de reserva: ${flightData.codigoReserva}`, 20, yPos);
                 yPos += 5;
               }
               

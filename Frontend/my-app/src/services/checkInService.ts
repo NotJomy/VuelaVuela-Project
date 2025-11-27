@@ -18,6 +18,7 @@ export interface Flight {
   checkInStatus: "pending" | "available" | "closed" | "completed";
   checkInWindow?: string;
   timeUntilCheckIn?: string;
+  idcompra?: number; // ID de la compra (solo compras, no reservas)
   codigoReserva?: string;
   codigoCompra?: string;
   viajeros?: any[];
@@ -270,6 +271,9 @@ export const getUserFlights = async (clientId: string): Promise<CheckInResponse>
 // Transformar datos de compra a formato Flight
 const transformCompraToFlight = (compra: any): Flight => {
   console.log('🔄 Transformando compra:', compra);
+  console.log('  ↳ compra.idcompra:', compra.idcompra, '(tipo:', typeof compra.idcompra, ')');
+  console.log('  ↳ compra.idvuelo:', compra.idvuelo, '(tipo:', typeof compra.idvuelo, ')');
+  console.log('  ↳ compra.codigocompra:', compra.codigocompra);
   
   // Construir fecha y hora completa del vuelo
   const fechaVuelo = new Date(compra.fechasalida);
@@ -307,7 +311,7 @@ const transformCompraToFlight = (compra: any): Flight => {
   console.log(`🎫 Estado del check-in: ${checkInStatus} - ${checkInWindow}`);
 
   const transformedFlight: Flight = {
-    id: (compra.idcompra || compra.id || 'unknown').toString(),
+    id: (compra.idvuelo || compra.id || 'unknown').toString(), // Usar idvuelo como ID principal
     flightNumber: compra.codigovuelo || compra.codigoVuelo || compra.numeroVuelo || 'ERROR: Código de vuelo no disponible',
     route: `${compra.origen || 'N/A'} → ${compra.destino || 'N/A'}`,
     origin: compra.origen || 'N/A',
@@ -326,11 +330,21 @@ const transformCompraToFlight = (compra: any): Flight => {
     checkInStatus,
     checkInWindow,
     timeUntilCheckIn: `${Math.ceil(Math.max(0, horasHastaVuelo))}h`,
+    idcompra: compra.idcompra, // DEBE existir - viene de la tabla compra
     codigoCompra: compra.codigocompra || compra.codigoCompra,
     viajeros: compra.viajeros || []
   };
   
-  console.log('✈️ Vuelo transformado desde compra:', transformedFlight);
+  console.log('✈️ Vuelo transformado desde compra:');
+  console.log('  ↳ transformedFlight.idcompra:', transformedFlight.idcompra);
+  console.log('  ↳ transformedFlight.codigoCompra:', transformedFlight.codigoCompra);
+  
+  // Validar que idcompra existe
+  if (!transformedFlight.idcompra) {
+    console.error('❌ ERROR: No se pudo obtener idcompra de la compra', compra);
+    throw new Error('Datos de compra inválidos: falta idcompra');
+  }
+  
   return transformedFlight;
 };
 
@@ -365,7 +379,7 @@ const transformReservaToFlight = (reserva: any): Flight => {
   }
 
   const transformedFlight: Flight = {
-    id: (reserva.idreserva || reserva.id || 'unknown').toString(),
+    id: (reserva.idvuelo || reserva.id || 'unknown').toString(), // Usar idvuelo como ID principal
     flightNumber: reserva.codigovuelo || reserva.codigoVuelo || reserva.numeroVuelo || 'ERROR: Código de vuelo no disponible',
     route: `${reserva.origen || 'N/A'} → ${reserva.destino || 'N/A'}`,
     origin: reserva.origen || 'N/A',
@@ -384,6 +398,7 @@ const transformReservaToFlight = (reserva: any): Flight => {
     checkInStatus,
     checkInWindow,
     timeUntilCheckIn: 'No disponible',
+    idreserva: reserva.idreserva || reserva.id, // Agregar idreserva
     codigoReserva: reserva.codigoreserva || reserva.codigoReserva,
     viajeros: reserva.viajeros || []
   };
@@ -394,12 +409,12 @@ const transformReservaToFlight = (reserva: any): Flight => {
 
 // Interfaces para el sistema de check-in
 export interface CheckinData {
-  idcompra?: number;
-  idreserva?: number;
+  idcompra: number; // Requerido - el check-in solo es para compras
   idcliente: number;
   idvuelo: number;
-  numerosilla: string;
+  asiento: string; // Cambiado de 'numerosilla' a 'asiento'
   documento: string;
+  maleta?: boolean; // Indica si compró maleta adicional en equipaje
   datosVuelo: {
     codigoVuelo: string;
     origen: string;

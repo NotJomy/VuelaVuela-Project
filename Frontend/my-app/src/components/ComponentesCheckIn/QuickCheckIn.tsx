@@ -16,7 +16,7 @@ import {
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { Icon } from "../index";
-import { searchByCode, searchByDocument, type Flight } from "../../services/checkInService";
+import { searchByCode, searchByDocument, type Flight, verificarCheckinRealizado } from "../../services/checkInService";
 
 // Styled TextField con diseño de checkout
 const StyledTextField = styled(TextField)(({ error }) => ({
@@ -139,6 +139,27 @@ export default function QuickCheckIn() {
           console.log('🎫 Estado del check-in:', flight.checkInStatus);
           
           if (flight.checkInStatus === 'available') {
+            // Verificar si ya se realizó el check-in
+            try {
+              // flight.id ya contiene el idvuelo directamente
+              const idvuelo = parseInt(flight.id);
+              const idcliente = flight.idcompra; // Usar idcompra como referencia
+              
+              if (idcliente && !isNaN(idvuelo)) {
+                console.log('🔍 Verificando check-in previo:', { idvuelo, idcliente, flightId: flight.id });
+                const verificacion = await verificarCheckinRealizado(idvuelo, idcliente);
+                
+                // El backend devuelve { success: true, checkinRealizado: true/false, data: {...} }
+                if (verificacion.success && verificacion.checkinRealizado) {
+                  setError('✅ El check-in ya fue realizado para este vuelo. Tu pase de abordar fue enviado a tu correo electrónico. Revisa tu bandeja de entrada o spam.');
+                  return;
+                }
+              }
+            } catch (err) {
+              console.error('Error verificando check-in:', err);
+              // Continuar en caso de error (fail-safe)
+            }
+            
             // Redirigir directamente al proceso de check-in
             console.log('✅ Check-in disponible, redirigiendo...');
             sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
