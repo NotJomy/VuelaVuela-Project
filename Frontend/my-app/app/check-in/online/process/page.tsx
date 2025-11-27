@@ -28,6 +28,7 @@ import { Header, Icon } from "../../../../src/components";
 import { useAuth } from "../../../../src/contexts/AuthContext";
 import { cn } from "../../../../src/styles/tailwind-components";
 import { styled } from "@mui/material/styles";
+import { verificarCheckinRealizado, registrarCheckin, CheckinData } from "../../../../src/services/checkInService";
 
 // Styled TextField con el estilo exacto del checkout
 const StyledTextField = styled(TextField)(({ error }) => ({
@@ -140,6 +141,8 @@ function CheckInProcessContent() {
   const [error, setError] = useState("");
   const [processing, setProcessing] = useState(false);
   const [showPDF, setShowPDF] = useState(false);
+  const [checkinYaRealizado, setCheckinYaRealizado] = useState(false);
+  const [checkinCompletado, setCheckinCompletado] = useState(false);
 
   const flightId = searchParams.get("flightId");
 
@@ -177,6 +180,25 @@ function CheckInProcessContent() {
             viajeros: foundFlight.viajeros || [], // Incluir información de viajeros
           };
           setFlightData(flightInfo);
+          
+          // Verificar si ya se realizó el check-in para este vuelo
+          if (user && user.idcliente) {
+            const verificacion = await verificarCheckinRealizado(
+              parseInt(foundFlight.id),
+              parseInt(String(user.idcliente))
+            );
+            
+            if (verificacion.success && verificacion.data && verificacion.data.checkinRealizado) {
+              console.log('⚠️ Check-in ya fue realizado previamente');
+              setCheckinYaRealizado(true);
+              setError('Ya se realizó el check-in para este vuelo. No es posible realizar otro check-in.');
+              // Redirigir después de 3 segundos
+              setTimeout(() => {
+                router.push('/check-in/main');
+              }, 3000);
+              return;
+            }
+          }
           
           // Primero verificar si hay datos de asiento guardados del check-in
           const savedSeatData = sessionStorage.getItem('checkInSeatData');
@@ -317,16 +339,45 @@ function CheckInProcessContent() {
   const generatePDF = async () => {
     setProcessing(true);
     try {
-      // Simular generación de PDF
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      if (!flightData || !user) {
+        throw new Error('Faltan datos del vuelo o del usuario');
+      }
+
+      // Preparar datos para el check-in
+      const checkinData: CheckinData = {
+        idcompra: flightData.codigoCompra ? parseInt(flightData.id) : undefined,
+        idreserva: flightData.codigoReserva ? parseInt(flightData.id) : undefined,
+        idcliente: parseInt(String(user.idcliente || user.id)),
+        idvuelo: parseInt(flightData.id),
+        numerosilla: seatData.seatNumber,
+        documento: String(passengerData.documentNumber || user.cedula || ''),
+        datosVuelo: {
+          codigoVuelo: flightData.flightNumber,
+          origen: flightData.origin,
+          destino: flightData.destination,
+          fecha: flightData.date,
+          horaSalida: flightData.departureTime,
+          nombrePasajero: passengerData.name || `${user.nombre} ${user.apellido}`,
+          clase: flightData.class,
+          codigoCompra: flightData.codigoCompra,
+          codigoReserva: flightData.codigoReserva
+        }
+      };
+
+      console.log('📝 Registrando check-in:', checkinData);
       
-      // En una implementación real, aquí se generaría el PDF
-      console.log('✅ Generando pasabordo PDF para:', {
-        flight: flightData,
-        passenger: passengerData,
-        seat: seatData,
-        baggage: baggageData
-      });
+      // Registrar check-in en la base de datos y enviar por correo
+      const resultado = await registrarCheckin(checkinData);
+      
+      if (!resultado.success) {
+        throw new Error(resultado.error || 'Error al registrar el check-in');
+      }
+
+      console.log('✅ Check-in registrado exitosamente');
+      console.log('📧 PDF enviado al correo del cliente');
+      
+      // Marcar como completado
+      setCheckinCompletado(true);
       
       // Limpiar datos guardados del check-in al completar
       sessionStorage.removeItem('checkInSeatData');
@@ -334,9 +385,9 @@ function CheckInProcessContent() {
       sessionStorage.removeItem('checkInStep');
       
       setShowPDF(true);
-    } catch (err) {
-      console.error('❌ Error al generar el pasabordo:', err);
-      setError("Error al generar el pasabordo");
+    } catch (err: any) {
+      console.error('❌ Error al completar el check-in:', err);
+      setError(err.message || "Error al completar el check-in");
     } finally {
       setProcessing(false);
     }
@@ -368,6 +419,11 @@ function CheckInProcessContent() {
   };
 
   const handleBack = () => {
+    // No permitir retroceder si ya se completó el check-in
+    if (checkinCompletado) {
+      return;
+    }
+    
     if (activeStep === 0) {
       router.push("/check-in/main");
     } else {
@@ -1298,12 +1354,14 @@ function CheckInProcessContent() {
             <Box sx={{ display: "flex", justifyContent: "space-between", mt: 5, flexWrap: "wrap", gap: 3, pt: 3, borderTop: "2px solid #e5e7eb" }}>
               <button
                 onClick={handleBack}
+                disabled={checkinCompletado}
                 className={cn(
                   "flex items-center gap-2 px-8 py-4",
-                  "bg-gray-100 hover:bg-gray-200 text-gray-700",
+                  checkinCompletado 
+                    ? "bg-gray-300 text-gray-500 cursor-not-allowed" 
+                    : "bg-gray-100 hover:bg-gray-200 text-gray-700 hover:scale-105 active:scale-95",
                   "font-bold rounded-xl text-base",
                   "transition-all duration-200",
-                  "hover:scale-105 active:scale-95",
                   "shadow-md hover:shadow-lg"
                 )}
               >

@@ -94,12 +94,12 @@ export default function QuickCheckIn() {
     const inputValue = checkInMethod === "codigo" ? reservationCode : documentNumber;
     
     if (!inputValue.trim()) {
-      setError(`Por favor ingrese su ${checkInMethod === "codigo" ? "código de reserva" : "número de documento"}`);
+      setError(`Por favor ingrese su ${checkInMethod === "codigo" ? "código de compra" : "número de documento"}`);
       return;
     }
 
     if (checkInMethod === "codigo" && inputValue.length < 6) {
-      setError("El código de reserva debe tener al menos 6 caracteres");
+      setError("El código de compra debe tener al menos 6 caracteres");
       return;
     }
 
@@ -132,7 +132,7 @@ export default function QuickCheckIn() {
           console.log('✈️ Vuelo encontrado:', flight);
           
           if (!flight) {
-            setError('No se encontró ninguna reserva o compra con ese código');
+            setError('No se encontró ninguna compra con ese código');
             return;
           }
           
@@ -178,7 +178,7 @@ export default function QuickCheckIn() {
           errorMessage = 'Error de conexión. Verifique su conexión a internet e intente nuevamente.';
         } else {
           errorMessage = result.message || result.error || 
-            `No se encontró una reserva o compra con el ${checkInMethod === "codigo" ? "código" : "número de documento"} proporcionado`;
+            `No se encontró una o compra con el ${checkInMethod === "codigo" ? "código" : "número de documento"} proporcionado`;
         }
         
         console.log('📄 Mensaje de error:', errorMessage);
@@ -201,7 +201,7 @@ export default function QuickCheckIn() {
   };
 
   const getInputLabel = () => {
-    return checkInMethod === "codigo" ? "Código de Reserva" : "Número de Documento (DNI)";
+    return checkInMethod === "codigo" ? "Código de Compra" : "Número de Documento (DNI)";
   };
 
   return (
@@ -329,7 +329,7 @@ export default function QuickCheckIn() {
                           mb: 0.5,
                         }}
                       >
-                        Código de Reserva
+                        {checkInMethod === "codigo" ? "Código de Compra" : "Código de Reserva"}
                       </Typography>
                       <Typography 
                         sx={{
@@ -338,7 +338,7 @@ export default function QuickCheckIn() {
                           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                         }}
                       >
-                        Utiliza el código que recibiste al hacer tu reserva
+                        Utiliza el código que recibiste al hacer tu compra
                       </Typography>
                     </Box>
                   </Box>
@@ -441,7 +441,7 @@ export default function QuickCheckIn() {
               mb: 3,
             }}
           >
-            {checkInMethod === "codigo" ? "Ingresa tu código de reserva" : "Ingresa tu número de documento"}
+            {checkInMethod === "codigo" ? "Ingresa tu código de compra" : "Ingresa tu número de documento"}
           </Typography>
           
           <StyledTextField
@@ -489,7 +489,7 @@ export default function QuickCheckIn() {
             }}
           >
             {checkInMethod === "codigo" 
-              ? "Tu código de reserva tiene formato: ABC123XYZ" 
+              ? "Tu código de compra tiene formato: ABC123XYZ" 
               : "Ingresa solo números, sin espacios ni guiones"
             }
           </Typography>
@@ -585,32 +585,7 @@ export default function QuickCheckIn() {
             >
               Formato: <strong>CMP-XXXXXX</strong> - Lo encuentras en tu email de confirmación de pago
             </Typography>
-          </div>
-          
-          <div className="bg-white p-3 rounded-lg border border-blue-100">
-            <Typography 
-              sx={{
-                fontSize: '0.875rem',
-                fontWeight: '600',
-                color: '#374151',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                mb: 1,
-              }}
-            >
-              📅 Código de Reserva
-            </Typography>
-            <Typography 
-              sx={{
-                fontSize: '0.8125rem',
-                color: '#6b7280',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                lineHeight: 1.4,
-              }}
-            >
-              Formato: <strong>RSV-XXXXXX</strong> - Lo encuentras en tu email de reserva (debes completar el pago primero)
-            </Typography>
-          </div>
-          
+          </div>               
           <div className="bg-amber-50 p-3 rounded-lg border border-amber-200">
             <Typography 
               sx={{

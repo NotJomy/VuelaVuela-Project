@@ -392,8 +392,132 @@ const transformReservaToFlight = (reserva: any): Flight => {
   return transformedFlight;
 };
 
+// Interfaces para el sistema de check-in
+export interface CheckinData {
+  idcompra?: number;
+  idreserva?: number;
+  idcliente: number;
+  idvuelo: number;
+  numerosilla: string;
+  documento: string;
+  datosVuelo: {
+    codigoVuelo: string;
+    origen: string;
+    destino: string;
+    fecha: string;
+    horaSalida: string;
+    nombrePasajero: string;
+    clase: string;
+    codigoCompra?: string;
+    codigoReserva?: string;
+  };
+}
+
+// Verificar si ya se realizó check-in
+export const verificarCheckinRealizado = async (idvuelo: number, idcliente: number): Promise<CheckInResponse> => {
+  try {
+    const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+    
+    if (!token) {
+      console.warn('⚠️ No hay token de autenticación');
+      return {
+        success: true,
+        data: { checkinRealizado: false }
+      };
+    }
+
+    console.log(`🔍 Verificando check-in: vuelo=${idvuelo}, cliente=${idcliente}`);
+    
+    const response = await fetch(`${API_BASE_URL}/checkin/verificar/${idvuelo}/${idcliente}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`❌ Error al verificar check-in: ${response.status} - ${errorText}`);
+      return {
+        success: true,
+        data: { checkinRealizado: false }
+      };
+    }
+
+    const result = await response.json();
+    console.log('✅ Resultado verificación check-in:', result);
+    return result;
+  } catch (error) {
+    console.error('❌ Error verificando check-in:', error);
+    return {
+      success: true,
+      data: { checkinRealizado: false }
+    };
+  }
+};
+
+// Registrar check-in
+export const registrarCheckin = async (datos: CheckinData): Promise<CheckInResponse> => {
+  try {
+    const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+    
+    const response = await fetch(`${API_BASE_URL}/checkin/registrar`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(datos)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Error al registrar check-in');
+    }
+
+    return await response.json();
+  } catch (error: any) {
+    console.error('Error registrando check-in:', error);
+    return {
+      success: false,
+      error: error.message || 'Error al registrar el check-in'
+    };
+  }
+};
+
+// Obtener historial de check-ins
+export const obtenerCheckinsCliente = async (idcliente: number): Promise<CheckInResponse> => {
+  try {
+    const token = localStorage.getItem('vuelavuela_token') || localStorage.getItem('token');
+    
+    const response = await fetch(`${API_BASE_URL}/checkin/cliente/${idcliente}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Error al obtener check-ins');
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error obteniendo check-ins:', error);
+    return {
+      success: false,
+      error: 'Error al obtener el historial de check-ins'
+    };
+  }
+};
+
 export default {
   searchByCode,
   searchByDocument,
-  getUserFlights
+  getUserFlights,
+  verificarCheckinRealizado,
+  registrarCheckin,
+  obtenerCheckinsCliente
 };
