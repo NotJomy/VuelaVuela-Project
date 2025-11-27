@@ -358,6 +358,7 @@ export const getComprasByCliente = async (req, res) => {
         v.fechallegada,
         v.horallegada,
         v.duracion,
+        v.codigovuelo,
         COALESCE(
           json_agg(
             json_build_object(

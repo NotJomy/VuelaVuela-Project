@@ -299,6 +299,8 @@ const formatDateWithoutTimezone = (dateString: string): string => {
 // Transformar compra a FlightHistoryItem
 const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
   console.log('🔄 Transformando compra:', compra);
+  console.log('🎫 Código de vuelo recibido:', compra.codigovuelo);
+  console.log('🔍 Campos disponibles en compra:', Object.keys(compra));
   
   // Combinar fecha y hora para obtener el momento exacto de salida
   const fechaCompleta = compra.fechasalida.split('T')[0]; // Obtener solo la fecha YYYY-MM-DD
@@ -344,6 +346,9 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
   console.log('🎫 Información de viajeros:', compra.viajeros);
   console.log('💺 Asiento del primer viajero:', compra.viajeros?.[0]?.numerosilla || compra.viajeros?.[0]?.asiento);
 
+  const codigoVueloFinal = compra.codigovuelo || `VV-${compra.idvuelo}`;
+  console.log('✈️ Código de vuelo final asignado:', codigoVueloFinal);
+
   return {
     id: compra.idcompra,
     idvuelo: compra.idvuelo,
@@ -355,7 +360,7 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
     precio: precioTotal,
     estado: estado,
     fechaCompleta: compra.fechasalida.split('T')[0],
-    codigoVuelo: compra.codigovuelo || `VV-${compra.idvuelo}`,
+    codigoVuelo: codigoVueloFinal,
     horaSalida: compra.horasalida || '00:00',
     horaLlegada: compra.horallegada || '00:00',
     codigoCompra: compra.codigocompra,
