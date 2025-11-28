@@ -269,20 +269,29 @@ export const getReservasByCliente = async (req, res) => {
 
     const result = await pool.query(`
       SELECT 
-        r.*,
-        v.origen,
-        v.destino,
-        v.fechasalida,
-        v.horasalida,
-        v.fechallegada,
-        v.horallegada,
-        v.duracion,
-        v.costo,
+        r.idreserva,
+        r.idcliente,
+        r.idvuelo,
+        r.fechareserva,
+        r.fechaexpiracion,
+        r.estado,
+        r.codigoreserva,
         CASE 
           WHEN r.totalreserva IS NOT NULL THEN r.totalreserva
           ELSE v.costo
         END as totalreserva,
-        v as vuelo
+        jsonb_build_object(
+          'idvuelo', v.idvuelo,
+          'origen', v.origen,
+          'destino', v.destino,
+          'fechasalida', v.fechasalida,
+          'horasalida', v.horasalida,
+          'fechallegada', v.fechallegada,
+          'horallegada', v.horallegada,
+          'duracion', v.duracion,
+          'costo', v.costo,
+          'tipo', v.tipo
+        ) as vuelo
       FROM reserva r
       INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
       WHERE r.idcliente = $1 

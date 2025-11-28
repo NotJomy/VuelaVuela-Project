@@ -134,7 +134,11 @@ function HistorialVuelosContent() {
   // Calcular estadísticas
   const stats = {
     totalFlights: flights.length,
-    totalSpent: flights.reduce((sum, flight) => sum + flight.precio, 0),
+    totalSpent: flights.reduce((sum, flight) => {
+      // Asegurar que el precio sea un número válido
+      const precio = typeof flight.precio === 'number' && !isNaN(flight.precio) ? flight.precio : 0;
+      return sum + precio;
+    }, 0),
     upcomingFlights: flights.filter(flight => flight.estado === "proximo").length,
     completedFlights: flights.filter(flight => flight.estado === "completado").length
   };

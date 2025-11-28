@@ -329,11 +329,27 @@ const transformCompraToHistoryItem = (compra: any): FlightHistoryItem => {
     estado = "cancelado";
   }
 
-  // Obtener información de pasajeros - puede ser 1 o el número total pagado
-  const pasajeros = compra.viajeros ? compra.viajeros.length : (compra.totalpagado || 1);
+  // Obtener información de pasajeros
+  const pasajeros = compra.viajeros && compra.viajeros.length > 0 ? compra.viajeros.length : 1;
   
   // El precio viene directamente de totalpagado en la compra
-  const precioTotal = compra.totalpagado || compra.precio || 0;
+  // Asegurar que siempre sea un número válido
+  let precioTotal = 0;
+  
+  // Intentar obtener el precio de múltiples fuentes
+  if (typeof compra.totalpagado === 'number' && !isNaN(compra.totalpagado)) {
+    precioTotal = compra.totalpagado;
+  } else if (typeof compra.precio === 'number' && !isNaN(compra.precio)) {
+    precioTotal = compra.precio;
+  } else if (typeof compra.costo === 'number' && !isNaN(compra.costo)) {
+    precioTotal = compra.costo;
+  } else {
+    // Intentar parsear como número si viene como string
+    const totalParsed = parseFloat(compra.totalpagado || compra.precio || compra.costo || '0');
+    precioTotal = !isNaN(totalParsed) ? totalParsed : 0;
+  }
+  
+  console.log('💰 Precio calculado para compra:', precioTotal, '(fuente: totalpagado:', compra.totalpagado, ', precio:', compra.precio, ', costo:', compra.costo, ')');
 
   // Determinar clase basándose en viajeros si existen
   let claseVuelo = 'Económica';
@@ -394,9 +410,27 @@ const transformReservaToHistoryItem = (reserva: any): FlightHistoryItem => {
     estado = "completado";
   }
 
-  const pasajeros = reserva.viajeros ? reserva.viajeros.length : 1;
-  const precioTotal = reserva.preciototal || (reserva.viajeros ? 
-    reserva.viajeros.reduce((sum: number, v: any) => sum + (v.precio || 0), 0) : 0);
+  const pasajeros = reserva.viajeros && reserva.viajeros.length > 0 ? reserva.viajeros.length : 1;
+  
+  // Calcular precio total de manera robusta
+  let precioTotal = 0;
+  
+  if (typeof reserva.totalreserva === 'number' && !isNaN(reserva.totalreserva)) {
+    precioTotal = reserva.totalreserva;
+  } else if (typeof reserva.preciototal === 'number' && !isNaN(reserva.preciototal)) {
+    precioTotal = reserva.preciototal;
+  } else if (reserva.viajeros && Array.isArray(reserva.viajeros)) {
+    precioTotal = reserva.viajeros.reduce((sum: number, v: any) => {
+      const precio = parseFloat(v.precio || 0);
+      return sum + (!isNaN(precio) ? precio : 0);
+    }, 0);
+  } else {
+    // Intentar parsear como número si viene como string
+    const totalParsed = parseFloat(reserva.totalreserva || reserva.preciototal || '0');
+    precioTotal = !isNaN(totalParsed) ? totalParsed : 0;
+  }
+  
+  console.log('💰 Precio calculado para reserva:', precioTotal, '(fuente: totalreserva:', reserva.totalreserva, ', preciototal:', reserva.preciototal, ')');
 
   return {
     id: reserva.idreserva,
