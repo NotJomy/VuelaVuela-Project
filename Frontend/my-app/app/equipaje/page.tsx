@@ -26,6 +26,7 @@ import { styled, keyframes } from "@mui/material/styles";
 import { Header } from "../../src/components";
 import { useAuth } from "../../src/contexts/AuthContext";
 import TarjetasService from "../../src/services/TarjetasService";
+import { cn } from "../../src/styles/tailwind-components";
 
 // Animaciones keyframes
 const float = keyframes`
@@ -68,24 +69,15 @@ const scaleIn = keyframes`
   }
 `;
 
-// Contenedor principal con gradiente de fondo similar al diseño principal
+// Contenedor principal con fondo blanco
 const MainContainer = styled(Box)({
   minHeight: '100vh',
-  background: 'linear-gradient(135deg, #4f46e5 0%, #3b82f6 25%, #0ea5e9 50%, #06b6d4 75%, #0891b2 100%)',
+  background: '#ffffff',
   paddingTop: '100px',
+  paddingBottom: '80px',
   position: 'relative',
   overflow: 'hidden',
   animation: `${slideInUp} 0.8s ease-out`,
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'radial-gradient(ellipse at top, rgba(255, 255, 255, 0.1) 0%, transparent 70%)',
-    pointerEvents: 'none',
-  }
 });
 
 // Elementos decorativos flotantes
@@ -105,11 +97,10 @@ const FloatingElement = styled(Box)<{ delay?: number; size?: number; top?: strin
 
 // Card principal estilizada
 const EquipmentCard = styled(Card)({
-  background: 'rgba(255, 255, 255, 0.95)',
-  backdropFilter: 'blur(20px)',
+  background: '#f9fafb',
   borderRadius: '24px',
-  boxShadow: '0 25px 50px rgba(0, 0, 0, 0.15)',
-  border: '1px solid rgba(255, 255, 255, 0.2)',
+  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+  border: '1px solid #e5e7eb',
   overflow: 'hidden',
   position: 'relative',
   animation: `${scaleIn} 0.6s ease-out 0.2s both`,
@@ -121,40 +112,29 @@ const LuggageIconContainer = styled(Box)({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  height: '200px',
-  background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+  minHeight: '200px',
+  height: 'auto',
+  background: '#ffffff',
   borderRadius: '16px',
   margin: '20px 0',
-  overflow: 'hidden',
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: -50,
-    right: -50,
-    width: 100,
-    height: 100,
-    background: 'radial-gradient(circle, rgba(14, 165, 233, 0.1) 0%, transparent 70%)',
-    borderRadius: '50%',
+  overflow: 'visible',
+  border: '1px solid #e5e7eb',
+  padding: '20px',
+  '@media (max-width: 768px)': {
+    minHeight: '180px',
+    padding: '30px 20px 80px 20px',
   },
-  '&::after': {
-    content: '""',
-    position: 'absolute',
-    bottom: -30,
-    left: -30,
-    width: 80,
-    height: 80,
-    background: 'radial-gradient(circle, rgba(59, 130, 246, 0.08) 0%, transparent 70%)',
-    borderRadius: '50%',
-  }
 });
 
 // Icono animado de equipaje
 const LuggageIcon = styled(Box)({
   fontSize: '120px',
-  filter: 'drop-shadow(0 8px 16px rgba(0, 0, 0, 0.15))',
   position: 'relative',
   zIndex: 2,
   animation: `${bounce} 4s ease-in-out infinite`,
+  '@media (max-width: 768px)': {
+    fontSize: '80px',
+  },
 });
 
 // Botón contador estilizado
@@ -163,41 +143,50 @@ const CounterButton = styled(IconButton)<{ variant?: 'increment' | 'decrement' }
     width: '48px',
     height: '48px',
     borderRadius: '12px',
-    backgroundColor: variant === 'increment' ? '#0ea5e9' : '#64748b',
+    backgroundColor: variant === 'increment' ? '#3b82f6' : '#64748b',
     color: 'white',
     fontSize: '24px',
     fontWeight: 'bold',
-    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-    transition: 'all 0.3s ease',
+    boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
+    transition: 'all 0.2s ease',
     '&:hover': {
-      backgroundColor: variant === 'increment' ? '#0284c7' : '#475569',
-      transform: 'translateY(-2px)',
-      boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
+      backgroundColor: variant === 'increment' ? '#2563eb' : '#475569',
+      transform: 'translateY(-1px)',
+      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
     },
     '&:active': {
       transform: 'translateY(0)',
+    },
+    '&:disabled': {
+      backgroundColor: '#e5e7eb',
+      color: '#9ca3af',
     }
   })
 );
 
 // Botón principal estilizado
 const ActionButton = styled(Button)({
-  background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 50%, #2563eb 100%)',
+  background: '#3b82f6',
   color: 'white',
-  fontSize: '18px',
-  fontWeight: 'bold',
-  padding: '16px 48px',
-  borderRadius: '16px',
+  fontSize: '16px',
+  fontWeight: '600',
+  padding: '14px 32px',
+  borderRadius: '12px',
   textTransform: 'none',
-  boxShadow: '0 8px 24px rgba(30, 64, 175, 0.4)',
-  transition: 'all 0.3s ease',
+  boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
+  transition: 'all 0.2s ease',
   '&:hover': {
-    background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #1d4ed8 100%)',
-    transform: 'translateY(-3px)',
-    boxShadow: '0 12px 32px rgba(30, 64, 175, 0.5)',
+    background: '#2563eb',
+    transform: 'translateY(-1px)',
+    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
   },
   '&:active': {
-    transform: 'translateY(-1px)',
+    transform: 'translateY(0)',
+  },
+  '&:disabled': {
+    background: '#e5e7eb',
+    color: '#9ca3af',
+    cursor: 'not-allowed',
   }
 });
 
@@ -220,11 +209,11 @@ const AnimatedCounter = styled(Typography, {
 
 // Contenedor de total animado
 const TotalContainer = styled(Box)({
-  backgroundColor: '#eff6ff',
+  backgroundColor: '#f0f9ff',
   borderRadius: '16px',
   padding: '24px',
   marginBottom: '32px',
-  border: '2px solid #dbeafe',
+  border: '2px solid #bae6fd',
   animation: `${slideInUp} 0.3s ease-out`,
 });
 
@@ -505,37 +494,30 @@ export default function EquipajePage() {
       )}
       
       <MainContainer>
-        {/* Elementos decorativos flotantes */}
-        <FloatingElement delay={0} size={80} top="15%" left="8%" />
-        <FloatingElement delay={2} size={60} top="25%" left="85%" />
-        <FloatingElement delay={4} size={100} top="60%" left="5%" />
-        <FloatingElement delay={1} size={70} top="70%" left="90%" />
-        <FloatingElement delay={3} size={50} top="40%" left="50%" />
-
         <Container maxWidth="md">
           {/* Título principal */}
-          <Box sx={{ textAlign: 'center', mb: 6 }}>
+          <Box sx={{ textAlign: 'center', mb: 8, mt: 4 }}>
             <Typography
               variant="h3"
-              sx={{
-                color: 'white',
-                fontWeight: 'bold',
-                mb: 2,
-                textShadow: '0 4px 8px rgba(0, 0, 0, 0.3)',
-                fontSize: { xs: '2rem', md: '3rem' }
-              }}
+              className={cn(
+                "font-bold mb-4 text-gray-900 text-center",
+                "text-3xl md:text-4xl lg:text-5xl"
+              )}
             >
               📦 Equipaje para Check-In
             </Typography>
             <Typography
               variant="h6"
-              sx={{
-                color: 'rgba(255, 255, 255, 0.9)',
-                fontWeight: 400,
-                textShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                maxWidth: 600,
-                mx: 'auto'
+              sx={{ 
+                textAlign: 'center',
+                maxWidth: '700px',
+                mx: 'auto',
+                px: 2
               }}
+              className={cn(
+                "text-gray-600 font-normal",
+                "text-base md:text-lg"
+              )}
             >
               Añade equipaje adicional para tu vuelo durante el proceso de check-in
             </Typography>
@@ -565,13 +547,13 @@ export default function EquipajePage() {
                     backdropFilter: 'blur(10px)'
                   }}
                 >
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.8rem' }}>
+                  <Box sx={{ textAlign: 'center', flex: 1 }}>
+                    <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 500 }}>
                       📏 Max 158 cm
                     </Typography>
                   </Box>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.8rem' }}>
+                  <Box sx={{ textAlign: 'center', flex: 1 }}>
+                    <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 500 }}>
                       ⚖️ Max 23 kg
                     </Typography>
                   </Box>
@@ -696,7 +678,10 @@ export default function EquipajePage() {
                             <Button
                               variant="contained"
                               onClick={() => router.push('/password/login')}
-                              sx={{ borderRadius: '12px' }}
+                              className={cn(
+                                "rounded-xl normal-case font-semibold",
+                                "bg-blue-600 hover:bg-blue-700"
+                              )}
                             >
                               Iniciar Sesión
                             </Button>
@@ -723,7 +708,10 @@ export default function EquipajePage() {
                             <Button
                               variant="contained"
                               onClick={handleAddCard}
-                              sx={{ borderRadius: '12px' }}
+                              className={cn(
+                                "rounded-xl normal-case font-semibold",
+                                "bg-blue-600 hover:bg-blue-700"
+                              )}
                             >
                               + Agregar Tarjeta
                             </Button>
@@ -740,11 +728,10 @@ export default function EquipajePage() {
                                 variant="outlined"
                                 size="small"
                                 onClick={handleAddCard}
-                                sx={{
-                                  borderRadius: '10px',
-                                  textTransform: 'none',
-                                  fontWeight: 600
-                                }}
+                                className={cn(
+                                  "rounded-lg normal-case font-semibold",
+                                  "border-blue-500 text-blue-600 hover:bg-blue-50"
+                                )}
                               >
                                 + Agregar Tarjeta
                               </Button>
@@ -778,11 +765,10 @@ export default function EquipajePage() {
                                     variant="outlined"
                                     size="small"
                                     onClick={() => setShowAddBalance(!showAddBalance)}
-                                    sx={{
-                                      borderRadius: '10px',
-                                      textTransform: 'none',
-                                      fontWeight: 600
-                                    }}
+                                    className={cn(
+                                      "rounded-lg normal-case font-semibold",
+                                      "border-blue-500 text-blue-600 hover:bg-blue-50"
+                                    )}
                                   >
                                     + Agregar Saldo
                                   </Button>
@@ -812,11 +798,10 @@ export default function EquipajePage() {
                                           variant="contained"
                                           onClick={handleAddBalance}
                                           disabled={!addBalanceAmount || parseInt(addBalanceAmount) <= 0}
-                                          sx={{
-                                            borderRadius: '10px',
-                                            textTransform: 'none',
-                                            fontWeight: 600
-                                          }}
+                                          className={cn(
+                                            "rounded-lg normal-case font-semibold",
+                                            "bg-blue-600 hover:bg-blue-700"
+                                          )}
                                         >
                                           Agregar
                                         </Button>
@@ -943,20 +928,11 @@ export default function EquipajePage() {
                   <Button
                     onClick={handleBack}
                     variant="outlined"
-                    sx={{
-                      borderColor: '#d1d5db',
-                      color: '#6b7280',
-                      borderRadius: '16px',
-                      px: 4,
-                      py: 2,
-                      fontSize: '16px',
-                      fontWeight: 600,
-                      textTransform: 'none',
-                      '&:hover': {
-                        borderColor: '#9ca3af',
-                        backgroundColor: '#f9fafb'
-                      }
-                    }}
+                    className={cn(
+                      "border-gray-300 text-gray-700 rounded-xl px-6 py-3",
+                      "font-semibold normal-case transition-all",
+                      "hover:border-gray-400 hover:bg-gray-50"
+                    )}
                   >
                     Volver
                   </Button>

@@ -4,6 +4,8 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Seat, SeatStatus, SeatType } from '../../src/components/Seat';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { Header } from '../../src/components';
+import { cn } from '../../src/styles/tailwind-components';
 
 interface SeatData {
   nombre: string;
@@ -648,39 +650,35 @@ function SeleccionAsientoContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-200">
-      {/* Header */}
-      <div className="bg-slate-900 text-white py-4">
-        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="bg-white rounded-full px-6 py-2 mr-4">
-              <div className="flex items-center">
-                <div className="w-8 h-8 bg-blue-500 rounded-full mr-2"></div>
-                <span className="text-slate-900 font-bold text-xl">VUELAVUELA</span>
-              </div>
-            </div>
-          </div>
-          <h1 className="text-2xl font-semibold">Selección de asiento</h1>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="text-center mb-8">
-          <h2 className="text-4xl font-bold text-slate-900 mb-2">Selecciona tu asiento</h2>
-          <p className="text-gray-600">Elige un vuelo y selecciona tu asiento preferido</p>
+    <>
+      <Header showCartButton={true} />
+      <div className={cn("min-h-screen bg-white pt-20 pb-12")}>
+        {/* Main Content */}
+        <div className="max-w-7xl mx-auto px-4 py-8">
+        <div className={cn("text-center mb-8")}>
+          <h2 className={cn(
+            "text-4xl font-bold text-gray-900 mb-3",
+            "md:text-5xl"
+          )}>Selecciona tu asiento</h2>
+          <p className={cn("text-gray-600 text-lg")}>Elige un vuelo y selecciona tu asiento preferido</p>
           
           {/* Selector de vuelos - Solo mostrar si no viene del check-in o hay múltiples vuelos */}
           {(returnTo !== 'checkin' && flights.length > 1) && (
-            <div className="mt-6 max-w-2xl mx-auto">
-              <label htmlFor="flight-selector" className="block text-sm font-medium text-gray-700 mb-2">
+            <div className={cn("mt-6 max-w-2xl mx-auto")}>
+              <label htmlFor="flight-selector" className={cn(
+                "block text-sm font-semibold text-gray-700 mb-2"
+              )}>
                 Selecciona un vuelo:
               </label>
               <select
                 id="flight-selector"
                 value={selectedFlight?.idvuelo || ''}
                 onChange={handleFlightChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#051438] focus:border-transparent bg-white text-gray-900"
+                className={cn(
+                  "w-full px-4 py-3 border border-gray-300 rounded-xl",
+                  "focus:ring-2 focus:ring-blue-500 focus:border-transparent",
+                  "bg-white text-gray-900 font-medium transition-all"
+                )}
               >
                 {flights.map(flight => (
                   <option key={flight.idvuelo} value={flight.idvuelo}>
@@ -692,11 +690,14 @@ function SeleccionAsientoContent() {
           )}
             
             {selectedFlight && (
-              <div className="mt-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <h3 className="font-semibold text-blue-900">
+              <div className={cn(
+                "mt-4 p-5 bg-blue-50 rounded-2xl border-2 border-blue-200",
+                "shadow-sm"
+              )}>
+                <h3 className={cn("font-bold text-blue-900 text-lg mb-3")}>
                   {returnTo === 'checkin' ? 'Vuelo de tu check-in:' : 'Detalles del vuelo seleccionado:'}
                 </h3>
-                <div className="grid grid-cols-2 gap-4 mt-2 text-sm">
+                <div className={cn("grid grid-cols-2 gap-4 mt-2 text-sm")}>
                   <div key="codigo"><strong>Código:</strong> {selectedFlight.codigovuelo}</div>
                   <div key="ruta"><strong>Ruta:</strong> {selectedFlight.origen} → {selectedFlight.destino}</div>
                   <div key="salida"><strong>Salida:</strong> {selectedFlight.fechasalida} a las {selectedFlight.horasalida}</div>
@@ -705,20 +706,27 @@ function SeleccionAsientoContent() {
                   <div key="tipo"><strong>Tipo:</strong> {selectedFlight.tipo}</div>
                 </div>
                 {returnTo === 'checkin' && currentUserSeat && (
-                  <div className="mt-3 p-2 bg-green-50 rounded border border-green-200">
-                    <span className="text-green-800 font-medium">Tu asiento actual: {currentUserSeat}</span>
+                  <div className={cn(
+                    "mt-4 p-3 bg-green-50 rounded-xl border-2 border-green-200"
+                  )}>
+                    <span className={cn("text-green-800 font-semibold")}>Tu asiento actual: {currentUserSeat}</span>
                   </div>
                 )}
               </div>
             )}
           </div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className={cn("grid lg:grid-cols-3 gap-8")}>
           {/* Mapa de asientos */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-3xl shadow-2xl overflow-visible">
+          <div className={cn("lg:col-span-2")}>
+            <div className={cn(
+              "bg-blue-50 rounded-3xl shadow-lg overflow-visible",
+              "border-2 border-blue-200"
+            )}>
               {/* Airplane silhouette container */}
-              <div className="relative bg-slate-200 px-4 py-20 flex justify-center min-h-[1200px]">
+              <div className={cn(
+                "relative bg-blue-50 px-4 py-20 flex justify-center min-h-[1200px] rounded-3xl"
+              )}>
                 {/* Airplane shape - Improved Model based on reference */}
                 <div className={`relative transition-all duration-500 ${config.width}`}>
                   
@@ -952,7 +960,7 @@ function SeleccionAsientoContent() {
           </div>
 
           {/* Sidebar with legends and confirmation */}
-          <div className="space-y-6">
+          <div className="space-y-6 relative z-10">
             {/* Selected seat and confirmation */}
             <div className="bg-white rounded-2xl shadow-xl p-6">
               <h3 className="text-xl font-bold text-gray-800 mb-4">Confirmación</h3>
@@ -1137,7 +1145,8 @@ function SeleccionAsientoContent() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -28,7 +28,6 @@ import { Header, Icon } from "../../../../src/components";
 import { useAuth } from "../../../../src/contexts/AuthContext";
 import { cn } from "../../../../src/styles/tailwind-components";
 import { styled } from "@mui/material/styles";
-import { verificarCheckinRealizado, registrarCheckin, CheckinData } from "../../../../src/services/checkInService";
 
 // Styled TextField con el estilo exacto del checkout
 const StyledTextField = styled(TextField)(({ error }) => ({
@@ -84,7 +83,7 @@ interface FlightData {
   class: string;
   terminal: string;
   gate?: string;
-  idcompra?: number; // ID de la compra
+  codigoReserva?: string;
   codigoCompra?: string;
   viajeros?: Array<{
     numerosilla: string;
@@ -110,7 +109,6 @@ interface SeatData {
 interface BaggageData {
   quantity: number;
   cost: number;
-  hasExtraBaggage?: boolean; // Indica si compró maleta adicional
 }
 
 const steps = ["Verificación", "Asiento", "Equipaje", "Confirmación"];
@@ -137,14 +135,11 @@ function CheckInProcessContent() {
   const [baggageData, setBaggageData] = useState<BaggageData>({
     quantity: 0,
     cost: 0,
-    hasExtraBaggage: false,
   });
   const [ticketCode, setTicketCode] = useState("");
   const [error, setError] = useState("");
   const [processing, setProcessing] = useState(false);
   const [showPDF, setShowPDF] = useState(false);
-  const [checkinYaRealizado, setCheckinYaRealizado] = useState(false);
-  const [checkinCompletado, setCheckinCompletado] = useState(false);
 
   const flightId = searchParams.get("flightId");
 
@@ -164,9 +159,12 @@ function CheckInProcessContent() {
         }
         
         if (foundFlight) {
+          console.log('🔍 Vuelo encontrado para check-in:', foundFlight);
+          console.log('👥 Viajeros del vuelo:', foundFlight.viajeros);
+          
           const flightInfo: FlightData = {
             id: foundFlight.id,
-            flightNumber: foundFlight.codigovuelo || foundFlight.flightNumber || foundFlight.codigoVuelo || `VV-${foundFlight.id}`,
+            flightNumber: foundFlight.flightNumber || foundFlight.codigovuelo || foundFlight.codigoVuelo || 'ERROR: Código de vuelo no disponible',
             route: foundFlight.route || `${foundFlight.origen} → ${foundFlight.destino}`,
             origin: foundFlight.origen || foundFlight.origin,
             destination: foundFlight.destino || foundFlight.destination,
@@ -177,39 +175,11 @@ function CheckInProcessContent() {
             class: foundFlight.clase || "Económica", 
             terminal: "",
             gate: "",
-            idcompra: foundFlight.idcompra, // Ya viene parseado de transformCompraToFlight
+            codigoReserva: foundFlight.codigoReserva,
             codigoCompra: foundFlight.codigoCompra,
             viajeros: foundFlight.viajeros || [], // Incluir información de viajeros
           };
-          
-          console.log('✅ FlightData construido:', {
-            id: flightInfo.id,
-            idcompra: flightInfo.idcompra,
-            codigoCompra: flightInfo.codigoCompra,
-            flightNumber: flightInfo.flightNumber
-          });
-          
           setFlightData(flightInfo);
-          
-          // Verificar si ya se realizó el check-in para este vuelo
-          if (user && user.idcliente) {
-            const verificacion = await verificarCheckinRealizado(
-              parseInt(foundFlight.id),
-              parseInt(String(user.idcliente))
-            );
-            
-            // El backend devuelve { success: true, data: { checkinRealizado: true/false } }
-            if (verificacion.success && verificacion.data?.checkinRealizado) {
-              console.log('⚠️ Check-in ya fue realizado previamente');
-              setCheckinYaRealizado(true);
-              setError('Ya se realizó el check-in para este vuelo. No es posible realizar otro check-in.');
-              // Redirigir después de 3 segundos
-              setTimeout(() => {
-                router.push('/check-in/main');
-              }, 3000);
-              return;
-            }
-          }
           
           // Primero verificar si hay datos de asiento guardados del check-in
           const savedSeatData = sessionStorage.getItem('checkInSeatData');
@@ -223,7 +193,9 @@ function CheckInProcessContent() {
             }
           } else if (foundFlight.viajeros && foundFlight.viajeros.length > 0) {
             // Si no hay datos guardados, usar el asiento original del vuelo
-            const userSeat = foundFlight.viajeros[0].numerosilla;
+            const userSeat = foundFlight.viajeros[0].numerosilla || foundFlight.viajeros[0].asiento;
+            console.log('🪑 Asiento del primer viajero:', userSeat);
+            
             if (userSeat) {
               const row = parseInt(userSeat.slice(1));
               const column = userSeat.charAt(0);
@@ -237,7 +209,11 @@ function CheckInProcessContent() {
               
               console.log('🪑 Estableciendo asiento original:', originalSeatData);
               setSeatData(originalSeatData as SeatData);
+            } else {
+              console.warn('⚠️ No se encontró asiento para el viajero. Datos del viajero:', foundFlight.viajeros[0]);
             }
+          } else {
+            console.warn('⚠️ No hay información de viajeros en el vuelo');
           }
         } else {
           // Mock data si no se encuentra
@@ -295,11 +271,13 @@ function CheckInProcessContent() {
       // Simular validación del código
       await new Promise(resolve => setTimeout(resolve, 1500));
       
-      // Verificar contra el código de compra del vuelo
+      // Verificar contra los códigos de reserva/compra del vuelo
       const validCodes = [
+        flightData?.codigoReserva,
         flightData?.codigoCompra,
         // Códigos adicionales para testing
         "CMP-3VCYPXXYHS",
+        "RES-ABC123",
         "TICKET-" + flightId
       ].filter(Boolean);
       
@@ -348,99 +326,16 @@ function CheckInProcessContent() {
   const generatePDF = async () => {
     setProcessing(true);
     try {
-      if (!flightData || !user) {
-        throw new Error('Faltan datos del vuelo o del usuario');
-      }
-
-      if (!seatData.seatNumber) {
-        throw new Error('No se ha seleccionado un asiento');
-      }
-
-      // Validar datos requeridos
-      const idcliente = parseInt(String(user.idcliente || user.id));
-      const idvuelo = parseInt(flightData.id);
-      const asiento = seatData.seatNumber;
-
-      console.log('🔍 Validando datos para check-in:', {
-        idcliente,
-        idvuelo,
-        asiento,
-        flightDataId: flightData.id,
-        userId: user.idcliente || user.id
+      // Simular generación de PDF
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // En una implementación real, aquí se generaría el PDF
+      console.log('✅ Generando pasabordo PDF para:', {
+        flight: flightData,
+        passenger: passengerData,
+        seat: seatData,
+        baggage: baggageData
       });
-
-      if (!idcliente || isNaN(idcliente)) {
-        throw new Error('ID de cliente inválido');
-      }
-
-      if (!idvuelo || isNaN(idvuelo)) {
-        throw new Error('ID de vuelo inválido');
-      }
-
-      if (!asiento) {
-        throw new Error('Asiento no seleccionado');
-      }
-
-      // Depuración: Ver qué datos tenemos del vuelo
-      console.log('🔍 DEBUG - flightData completo:', flightData);
-      console.log('🔑 DEBUG - flightData.idcompra:', flightData.idcompra, 'tipo:', typeof flightData.idcompra);
-      console.log('📝 DEBUG - flightData.codigoCompra:', flightData.codigoCompra);
-      console.log('🆔 DEBUG - flightData.id:', flightData.id);
-
-      // Validar que tenemos idcompra
-      if (!flightData.idcompra) {
-        throw new Error('No se encontró el ID de compra. El check-in solo está disponible para vuelos comprados.');
-      }
-
-      // Preparar datos para el check-in
-      const checkinData: CheckinData = {
-        idcompra: flightData.idcompra, // Usar directamente idcompra (ya es requerido)
-        idcliente: idcliente,
-        idvuelo: idvuelo,
-        asiento: asiento,
-        documento: String(passengerData.documentNumber || user.cedula || ''),
-        maleta: baggageData?.hasExtraBaggage || false,
-        datosVuelo: {
-          codigoVuelo: flightData.flightNumber,
-          origen: flightData.origin,
-          destino: flightData.destination,
-          fecha: flightData.date,
-          horaSalida: flightData.departureTime,
-          nombrePasajero: passengerData.name || `${user.nombre} ${user.apellido}`,
-          clase: flightData.class,
-          codigoCompra: flightData.codigoCompra
-        }
-      };
-
-      console.log('📝 Registrando check-in con datos validados:', checkinData);
-      
-      // Verificación final antes de registrar
-      console.log('🔍 Verificación final de check-in...');
-      const verificacionFinal = await verificarCheckinRealizado(idvuelo, idcliente);
-      
-      // El backend devuelve { success: true, data: { checkinRealizado: true/false } }
-      if (verificacionFinal.success && verificacionFinal.data?.checkinRealizado) {
-        setError('✅ El check-in ya fue realizado para este vuelo. Tu pase de abordar fue enviado a tu correo electrónico. Si no lo encuentras, revisa tu bandeja de spam o contacta con nuestro servicio de atención al cliente.');
-        setProcessing(false);
-        // Redirigir después de 5 segundos
-        setTimeout(() => {
-          router.push('/check-in/main');
-        }, 5000);
-        return;
-      }
-      
-      // Registrar check-in en la base de datos y enviar por correo
-      const resultado = await registrarCheckin(checkinData);
-      
-      if (!resultado.success) {
-        throw new Error(resultado.error || 'Error al registrar el check-in');
-      }
-
-      console.log('✅ Check-in registrado exitosamente');
-      console.log('📧 PDF enviado al correo del cliente');
-      
-      // Marcar como completado
-      setCheckinCompletado(true);
       
       // Limpiar datos guardados del check-in al completar
       sessionStorage.removeItem('checkInSeatData');
@@ -448,9 +343,9 @@ function CheckInProcessContent() {
       sessionStorage.removeItem('checkInStep');
       
       setShowPDF(true);
-    } catch (err: any) {
-      console.error('❌ Error al completar el check-in:', err);
-      setError(err.message || "Error al completar el check-in");
+    } catch (err) {
+      console.error('❌ Error al generar el pasabordo:', err);
+      setError("Error al generar el pasabordo");
     } finally {
       setProcessing(false);
     }
@@ -482,11 +377,6 @@ function CheckInProcessContent() {
   };
 
   const handleBack = () => {
-    // No permitir retroceder si ya se completó el check-in
-    if (checkinCompletado) {
-      return;
-    }
-    
     if (activeStep === 0) {
       router.push("/check-in/main");
     } else {
@@ -580,8 +470,7 @@ function CheckInProcessContent() {
           console.log('🎒 Equipaje seleccionado:', baggage);
           setBaggageData({
             quantity: baggage.quantity || 0,
-            cost: baggage.cost || 0,
-            hasExtraBaggage: (baggage.quantity || 0) > 0 // true si compró al menos una maleta
+            cost: baggage.cost || 0
           });
           sessionStorage.removeItem('selectedBaggage');
         } catch (error) {
@@ -650,6 +539,14 @@ function CheckInProcessContent() {
                 }}
               />
               
+              {flightData?.codigoReserva && (
+                <Alert severity="info" sx={{ borderRadius: "12px", p: 2 }}>
+                  <Typography variant="body1" sx={{ fontSize: "1rem" }}>
+                    <strong>Código de Reserva:</strong> {flightData.codigoReserva}
+                  </Typography>
+                </Alert>
+              )}
+              
               {flightData?.codigoCompra && (
                 <Alert severity="info" sx={{ borderRadius: "12px", p: 2 }}>
                   <Typography variant="body1" sx={{ fontSize: "1rem" }}>
@@ -659,7 +556,7 @@ function CheckInProcessContent() {
               )}
               
               <Typography variant="caption" sx={{ color: "#64748b", mt: 1 }}>
-                Puedes encontrar el código en tu confirmación de compra
+                Puedes encontrar el código en tu confirmación de compra o reserva
               </Typography>
             </Box>
           </StepContent>
@@ -1107,14 +1004,6 @@ function CheckInProcessContent() {
             </Box>
             <Box>
               <Typography variant="caption" sx={{ color: "#64748b" }}>
-                Embarque
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                Terminal 1 - Puerta A5
-              </Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: "#64748b" }}>
                 Fecha
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: "500" }}>
@@ -1244,6 +1133,11 @@ function CheckInProcessContent() {
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
                 doc.text(`Código de compra: ${flightData.codigoCompra}`, 20, yPos);
+                yPos += 5;
+              }
+              if (flightData?.codigoReserva) {
+                doc.setFontSize(10);
+                doc.text(`Código de reserva: ${flightData.codigoReserva}`, 20, yPos);
                 yPos += 5;
               }
               
@@ -1405,14 +1299,12 @@ function CheckInProcessContent() {
             <Box sx={{ display: "flex", justifyContent: "space-between", mt: 5, flexWrap: "wrap", gap: 3, pt: 3, borderTop: "2px solid #e5e7eb" }}>
               <button
                 onClick={handleBack}
-                disabled={checkinCompletado}
                 className={cn(
                   "flex items-center gap-2 px-8 py-4",
-                  checkinCompletado 
-                    ? "bg-gray-300 text-gray-500 cursor-not-allowed" 
-                    : "bg-gray-100 hover:bg-gray-200 text-gray-700 hover:scale-105 active:scale-95",
+                  "bg-gray-100 hover:bg-gray-200 text-gray-700",
                   "font-bold rounded-xl text-base",
                   "transition-all duration-200",
+                  "hover:scale-105 active:scale-95",
                   "shadow-md hover:shadow-lg"
                 )}
               >

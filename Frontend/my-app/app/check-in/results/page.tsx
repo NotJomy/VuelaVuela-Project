@@ -146,51 +146,134 @@ export default function CheckInResultsPage() {
                       }
                     }}
                   >
-                    <CardContent sx={{ p: 4 }}>
-                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "start", mb: 2 }}>
-                        <Box>
-                          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                    <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+                      <Box sx={{ 
+                        display: "flex", 
+                        flexDirection: { xs: "column", md: "row" },
+                        justifyContent: "space-between", 
+                        alignItems: { xs: "stretch", md: "start" },
+                        gap: { xs: 3, md: 2 }
+                      }}>
+                        {/* Información del vuelo */}
+                        <Box sx={{ flex: 1 }}>
+                          <Box sx={{ 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            mb: 2,
+                            justifyContent: { xs: 'center', md: 'flex-start' }
+                          }}>
                             <Icon name="Flight" className="w-5 h-5 text-blue-600 mr-2" />
-                            <Typography variant="h6" sx={{ fontWeight: "bold", color: "primary.main" }}>
+                            <Typography 
+                              variant="h6" 
+                              sx={{ 
+                                fontWeight: "bold", 
+                                color: "primary.main",
+                                fontSize: { xs: "1rem", sm: "1.25rem" },
+                                textAlign: { xs: 'center', md: 'left' }
+                              }}
+                            >
                               {(flight.codigoVuelo || flight.numeroVuelo || flight.codigovuelo || flight.flightNumber)} - {flight.route}
                             </Typography>
                           </Box>
-                          <Typography variant="body1" sx={{ color: "text.secondary", mb: 1, fontWeight: 500 }}>
-                            📅 {flight.date} • 🕒 {flight.departureTime}
-                          </Typography>
-                          <Typography variant="body1" sx={{ color: "text.secondary", fontWeight: 500 }}>
-                            ✈️ Clase: {flight.class}
-                          </Typography>
+                          
+                          <Box sx={{ 
+                            display: 'flex', 
+                            flexDirection: 'column', 
+                            gap: 1.5,
+                            alignItems: { xs: 'center', md: 'flex-start' }
+                          }}>
+                            <Typography 
+                              variant="body1" 
+                              sx={{ 
+                                color: "text.secondary", 
+                                fontWeight: 500,
+                                fontSize: { xs: "0.9rem", sm: "1rem" },
+                                textAlign: { xs: 'center', md: 'left' }
+                              }}
+                            >
+                              📅 {flight.date}
+                            </Typography>
+                            <Typography 
+                              variant="body1" 
+                              sx={{ 
+                                color: "text.secondary", 
+                                fontWeight: 500,
+                                fontSize: { xs: "0.9rem", sm: "1rem" },
+                                textAlign: { xs: 'center', md: 'left' }
+                              }}
+                            >
+                              🕒 Salida: {flight.departureTime}
+                            </Typography>
+                            <Typography 
+                              variant="body1" 
+                              sx={{ 
+                                color: "text.secondary", 
+                                fontWeight: 500,
+                                fontSize: { xs: "0.9rem", sm: "1rem" },
+                                textAlign: { xs: 'center', md: 'left' }
+                              }}
+                            >
+                              ✈️ Clase: {flight.class}
+                            </Typography>
+                          </Box>
                         </Box>
-                        <Box sx={{ textAlign: "right" }}>
+
+                        {/* Estado y botón */}
+                        <Box sx={{ 
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: { xs: 'center', md: 'flex-end' },
+                          gap: 2,
+                          minWidth: { xs: '100%', md: '200px' }
+                        }}>
                           <Chip
                             label={flight.checkInWindow || 'Estado desconocido'}
                             color={getStatusColor(flight.checkInStatus)}
-                            sx={{ mb: 2 }}
+                            sx={{ 
+                              fontSize: { xs: '0.75rem', sm: '0.875rem' },
+                              height: { xs: '28px', sm: '32px' },
+                              px: { xs: 1, sm: 2 }
+                            }}
                           />
                           {flight.checkInStatus === 'available' && (
                             <button
                               onClick={() => handleFlightSelect(flight)}
                               className={cn(
-                                "flex items-center gap-2 px-6 py-3",
+                                "flex items-center justify-center gap-2",
+                                "px-4 py-3 sm:px-6",
                                 "bg-blue-600 hover:bg-blue-700 text-white",
                                 "font-bold rounded-xl",
                                 "transition-all duration-200",
                                 "hover:scale-105 active:scale-95",
-                                "shadow-lg hover:shadow-xl"
+                                "shadow-lg hover:shadow-xl",
+                                "w-full md:w-auto"
                               )}
                             >
                               <Icon name="FlightTakeoff" sx={{ fontSize: 20 }} />
-                              Hacer Check-In
+                              <span className="text-sm sm:text-base">Hacer Check-In</span>
                             </button>
                           )}
                         </Box>
                       </Box>
                       
                       {flight.codigoCompra && (
-                        <Typography variant="caption" sx={{ color: "#9ca3af" }}>
-                          Código de compra: {flight.codigoCompra}
-                        </Typography>
+                        <Box sx={{ 
+                          mt: 3, 
+                          pt: 2, 
+                          borderTop: '1px solid',
+                          borderColor: 'divider',
+                          textAlign: { xs: 'center', md: 'left' }
+                        }}>
+                          <Typography 
+                            variant="caption" 
+                            sx={{ 
+                              color: "#9ca3af",
+                              fontSize: { xs: '0.7rem', sm: '0.75rem' }
+                            }}
+                          >
+                            Código de compra: {flight.codigoCompra}
+                          </Typography>
+                        </Box>
                       )}
                     </CardContent>
                   </Card>

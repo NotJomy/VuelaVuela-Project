@@ -525,7 +525,7 @@ export const getComprasByDocumento = async (req, res) => {
     const cliente = clienteResult.rows[0];
     console.log(`✅ Cliente encontrado: ${cliente.nombre} ${cliente.apellido} (ID: ${cliente.idcliente})`);
 
-    // Buscar compras del cliente
+    // Buscar compras del cliente con información de viajeros
     const result = await pool.query(`
       SELECT 
         c.*,
@@ -539,15 +539,35 @@ export const getComprasByDocumento = async (req, res) => {
         v.codigovuelo,
         cl.nombre as nombres,
         cl.apellido as apellidos,
-        cl.cedula as documento
+        cl.cedula as documento,
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'documento', vc.documento,
+              'nombres', vc.nombres,
+              'apellidos', vc.apellidos,
+              'numerosilla', vc.numerosilla,
+              'clase', vc.clase,
+              'asiento', vc.numerosilla,
+              'telefono', vc.telefono,
+              'correo', vc.correo
+            )
+          ) FILTER (WHERE vc.documento IS NOT NULL),
+          '[]'::json
+        ) as viajeros
       FROM compra c
       INNER JOIN vuelo v ON c.idvuelo = v.idvuelo
       INNER JOIN cliente cl ON c.idcliente = cl.idcliente
+      LEFT JOIN viajeros_compra vc ON c.idcompra = vc.idcompra
       WHERE c.idcliente = $1 AND c.estado = 'completada'
+      GROUP BY c.idcompra, v.idvuelo, cl.nombre, cl.apellido, cl.cedula
       ORDER BY c.fechacompra DESC
     `, [cliente.idcliente]);
 
     console.log(`✅ Compras encontradas: ${result.rows.length}`);
+    result.rows.forEach((compra, idx) => {
+      console.log(`  Compra ${idx + 1}: ID ${compra.idcompra}, Viajeros:`, compra.viajeros);
+    });
 
     const comprasConEstado = result.rows.map(compra => {
       // Construir fecha y hora completa del vuelo
@@ -589,8 +609,7 @@ export const getComprasByDocumento = async (req, res) => {
         codigoVuelo: compra.codigovuelo,
         route: `${compra.origen} → ${compra.destino}`,
         checkInWindow,
-        numerosilla: '12A', // Valor por defecto
-        clase: 'economica', // Valor por defecto
+        viajeros: compra.viajeros || [],
         aerolinea: 'VuelaVuela' // Valor por defecto
       };
     });

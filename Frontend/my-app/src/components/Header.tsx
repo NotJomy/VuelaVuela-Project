@@ -227,21 +227,32 @@ export default function Header({ showCartButton = true }: HeaderProps) {
                         ? user.imagen 
                         : `data:image/jpeg;base64,${user.imagen}`
                     ) : undefined}
-                    sx={MuiStyles.headerUserAvatarMobile}
+                    sx={{
+                      ...MuiStyles.headerUserAvatarMobile,
+                      width: 32,
+                      height: 32,
+                    }}
                   >
                     {user.usuario?.charAt(0).toUpperCase() || "U"}
                   </Avatar>
                 }
-                label=""
+                label={user.usuario || "Usuario"}
                 variant="outlined"
                 size="small"
                 sx={{
                   ...MuiStyles.headerUserChipMobile,
                   display: { xs: 'flex', md: 'none' },
+                  maxWidth: '140px',
                   '& .MuiChip-label': {
-                    display: 'none'
+                    display: 'block',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    fontSize: '0.75rem',
+                    px: 1
                   },
-                  px: 0.5
+                  px: 0.5,
+                  height: 36
                 }}
                 onClick={handleProfileMenuOpen}
                 clickable

@@ -34,7 +34,7 @@ export const getReservaByCodigo = async (codigo) => {
     SELECT 
       r.*,
       v.origen, v.destino, v.fechaSalida, v.horaSalida, v.fechaLlegada, v.horaLlegada,
-      v.costo, v.duracion, v.codigovuelo,
+      v.costo, v.duracion,
       c.nombre as cliente_nombre, c.apellido as cliente_apellido,
       vr.documento, vr.nombres, vr.apellidos, vr.numerosilla, vr.clase
     FROM reserva r
@@ -71,7 +71,7 @@ export const getReservasByDocumento = async (documento) => {
     SELECT 
       r.*,
       v.origen, v.destino, v.fechaSalida, v.horaSalida, v.fechaLlegada, v.horaLlegada,
-      v.costo, v.duracion, v.codigovuelo,
+      v.costo, v.duracion,
       vr.nombres, vr.apellidos, vr.numerosilla, vr.clase
     FROM viajeros_reserva vr
     JOIN reserva r ON vr.idreserva = r.idreserva
@@ -90,7 +90,7 @@ export const getReservasByCliente = async (idCliente) => {
     SELECT 
       r.*,
       v.origen, v.destino, v.fechaSalida, v.horaSalida, v.fechaLlegada, v.horaLlegada,
-      v.costo, v.duracion, v.codigovuelo
+      v.costo, v.duracion
     FROM reserva r
     JOIN Vuelo v ON r.idvuelo = v.idVuelo
     WHERE r.idcliente = $1

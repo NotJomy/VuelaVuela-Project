@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import { Icon } from "../index";
 import { useAuth } from "../../contexts/AuthContext";
-import { getUserFlights, type Flight, verificarCheckinRealizado } from "../../services/checkInService";
+import { getUserFlights, type Flight } from "../../services/checkInService";
 import { getUserFlightHistory, FlightHistoryItem } from "../../services/flightHistoryService_v2";
 import { getTextFieldStyles } from "../../styles/tailwind-components";
 
@@ -150,8 +150,7 @@ export default function OnlineCheckIn() {
     return {
       id: historyItem.idvuelo.toString(), // Usar ID del vuelo, no de la compra
       uniqueKey: `${historyItem.tipo}-${historyItem.id}`, // Key única para React
-      idcompra: historyItem.tipo === 'compra' ? historyItem.id : undefined, // Agregar idcompra si es una compra
-      flightNumber: historyItem.codigoVuelo || `VV-${historyItem.idvuelo}`,
+      flightNumber: historyItem.codigoVuelo || historyItem.numeroVuelo || historyItem.codigovuelo || 'ERROR: Código no disponible',
       route: `${historyItem.origen} → ${historyItem.destino}`,
       origin: historyItem.origen,
       destination: historyItem.destino,
@@ -210,51 +209,7 @@ export default function OnlineCheckIn() {
           
           // Transformar a formato Flight para compatibilidad con la UI
           const transformedFlights = result.data.map(transformHistoryToFlight);
-          
-          console.log('🔄 Transformados:', transformedFlights.length, 'vuelos');
-          console.log('🔍 Iniciando verificación de check-in para cada vuelo...');
-          
-          // Verificar el estado de check-in para cada vuelo
-          const flightsWithCheckInStatus = await Promise.all(
-            transformedFlights.map(async (flight, index) => {
-              try {
-                const idvuelo = parseInt(flight.id);
-                console.log(`🎫 [${index + 1}/${transformedFlights.length}] Verificando vuelo ${flight.flightNumber} (ID: ${idvuelo})`);
-                
-                if (isNaN(idvuelo)) {
-                  console.warn(`⚠️ ID de vuelo inválido para ${flight.flightNumber}:`, flight.id);
-                  return flight;
-                }
-                
-                const verificacion = await verificarCheckinRealizado(idvuelo, clienteId);
-                console.log(`📋 Resultado para vuelo ${flight.flightNumber}:`, verificacion);
-                
-                // El backend devuelve { success: true, checkinRealizado: true/false, data: {...} }
-                if (verificacion.success && verificacion.checkinRealizado) {
-                  console.log(`✅ Check-in YA REALIZADO para vuelo ${flight.flightNumber} - Actualizando estado a COMPLETED`);
-                  return {
-                    ...flight,
-                    checkInStatus: 'completed' as const,
-                    checkInWindow: 'Check-in completado'
-                  };
-                }
-                
-                console.log(`⏳ Check-in NO realizado para vuelo ${flight.flightNumber} - Manteniendo estado: ${flight.checkInStatus}`);
-                return flight;
-              } catch (err) {
-                console.error(`❌ Error verificando check-in para vuelo ${flight.flightNumber}:`, err);
-                return flight;
-              }
-            })
-          );
-          
-          console.log('📊 Estados finales de vuelos:', flightsWithCheckInStatus.map(f => ({
-            vuelo: f.flightNumber,
-            estado: f.checkInStatus
-          })));
-          
-          setFlights(flightsWithCheckInStatus);
-          console.log('✅ Vuelos actualizados en el estado');
+          setFlights(transformedFlights);
         } else {
           console.log('❌ Error cargando vuelos:', result.error);
           setError(result.error || "No se pudieron cargar tus vuelos");
@@ -406,48 +361,11 @@ export default function OnlineCheckIn() {
     }
   }, [user]);
 
-  const handleCheckIn = async (flight: Flight) => {
+  const handleCheckIn = (flight: Flight) => {
     if (flight.checkInStatus === "available") {
-      // Verificar si ya se realizó el check-in para este vuelo
-      try {
-        setLoading(true);
-        // flight.id ya contiene el idvuelo directamente
-        const idvuelo = parseInt(flight.id);
-        const idcliente = user?.idcliente;
-        
-        if (!idcliente) {
-          setError('No se encontró información del usuario');
-          setLoading(false);
-          return;
-        }
-        
-        if (isNaN(idvuelo)) {
-          console.error('❌ ID de vuelo inválido:', flight.id);
-          // Continuar sin verificación en caso de error
-          sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
-          router.push(`/check-in/online/process?flightId=${flight.id}`);
-          return;
-        }
-        
-        console.log('🔍 Verificando check-in previo:', { idvuelo, idcliente, flightId: flight.id });
-        const verificacion = await verificarCheckinRealizado(idvuelo, idcliente);
-        
-        // El backend devuelve { success: true, checkinRealizado: true/false, data: {...} }
-        if (verificacion.success && verificacion.checkinRealizado) {
-          setError('✅ Ya realizaste el check-in para este vuelo. Tu pase de abordar fue enviado a tu correo electrónico. Revisa tu bandeja de entrada o spam.');
-          setLoading(false);
-          return;
-        }        // Si no hay check-in previo, continuar con el proceso
-        sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
-        router.push(`/check-in/online/process?flightId=${flight.id}`);
-      } catch (err) {
-        console.error('Error verificando check-in:', err);
-        // En caso de error, permitir continuar (fail-safe)
-        sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
-        router.push(`/check-in/online/process?flightId=${flight.id}`);
-      } finally {
-        setLoading(false);
-      }
+      // Guardar datos del vuelo en sessionStorage para el proceso de check-in
+      sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
+      router.push(`/check-in/online/process?flightId=${flight.id}`);
     }
   };
 
@@ -478,29 +396,14 @@ export default function OnlineCheckIn() {
           }}
         />
       );
-    } else if (flight.checkInStatus === "completed") {
-      return (
-        <Chip
-          icon={<Icon name="CheckCircle" sx={{ fontSize: '0.875rem !important', color: '#0369a1 !important' }} />}
-          label="Check-in Realizado"
-          size="small"
-          sx={{
-            backgroundColor: "#dbeafe",
-            color: "#0369a1",
-            fontWeight: "600",
-            fontSize: "0.75rem",
-            border: "1px solid #93c5fd",
-          }}
-        />
-      );
     } else {
       return (
         <Chip
-          label="Pendiente"
+          label="Completado"
           size="small"
           sx={{
-            backgroundColor: "#fef3c7",
-            color: "#92400e",
+            backgroundColor: "#f0f9ff",
+            color: "#0369a1",
             fontWeight: "600",
             fontSize: "0.75rem",
           }}
@@ -511,12 +414,15 @@ export default function OnlineCheckIn() {
 
 
 
-  // Usar directamente los vuelos del estado (ya están transformados y con check-in verificado)
-  // NO re-transformar desde realFlights para no perder el estado de check-in actualizado
+  // Filtrar solo compras (excluir reservas)
+  const purchasedFlights = realFlights.filter(flight => flight.tipo === 'compra');
+  
+  // Transformar vuelos reales a formato de la UI
+  const transformedFlights = purchasedFlights.map(transformHistoryToFlight);
   
   // Filtrar vuelos: excluir vuelos pasados
   const now = new Date();
-  const upcomingFlights = flights.filter(flight => {
+  const upcomingFlights = transformedFlights.filter(flight => {
     // No mostrar vuelos completados o cancelados
     if (flight.checkInStatus === 'completed' || flight.checkInStatus === 'closed') {
       // Solo excluir si el vuelo ya pasó (closed por tiempo, no por cancelación)
@@ -619,7 +525,7 @@ export default function OnlineCheckIn() {
 
           <Box className="text-center p-4 rounded-xl bg-yellow-50 border border-yellow-100">
             <Typography variant="h4" className="font-bold text-yellow-700">
-              {flights.filter(f => f.checkInStatus === "pending").length}
+              {transformedFlights.filter(f => f.checkInStatus === "pending").length}
             </Typography>
             <Typography variant="body2" className="text-slate-600 font-medium">
               Vuelos Próximos
@@ -710,42 +616,13 @@ export default function OnlineCheckIn() {
                         >
                           Hacer Check-In
                         </Button>
-                      ) : flight.checkInStatus === "completed" ? (
-                        <Box sx={{ textAlign: 'right' }}>
-                          <Box sx={{ 
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 1,
-                            px: 2.5,
-                            py: 1.5,
-                            backgroundColor: '#dbeafe',
-                            borderRadius: '12px',
-                            border: '1px solid #93c5fd'
-                          }}>
-                            <Icon name="CheckCircle" sx={{ color: '#0369a1', fontSize: '1.25rem' }} />
-                            <Typography sx={{ 
-                              color: '#0369a1', 
-                              fontSize: '0.875rem', 
-                              fontWeight: '600',
-                              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-                            }}>
-                              Check-in Completado
-                            </Typography>
-                          </Box>
-                          <Typography sx={{ 
-                            color: '#64748b', 
-                            fontSize: '0.75rem',
-                            mt: 0.5,
-                            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-                          }}>
-                            Revisa tu correo electrónico
-                          </Typography>
-                        </Box>
                       ) : (
                         <Typography className="text-gray-400 text-sm font-medium">
                           {flight.checkInStatus === "closed" 
                             ? "Check-in No Disponible" 
-                            : "Check-in Aún No Disponible"}
+                            : flight.checkInStatus === "pending"
+                            ? "Check-in Aún No Disponible"
+                            : "Check-in Completado"}
                         </Typography>
                       )}
                     </Box>

@@ -277,11 +277,11 @@ export const getReservasByCliente = async (req, res) => {
         v.horallegada,
         v.duracion,
         v.costo,
-        v.codigovuelo,
         CASE 
           WHEN r.totalreserva IS NOT NULL THEN r.totalreserva
           ELSE v.costo
-        END as totalreserva
+        END as totalreserva,
+        v as vuelo
       FROM reserva r
       INNER JOIN vuelo v ON r.idvuelo = v.idvuelo
       WHERE r.idcliente = $1 
