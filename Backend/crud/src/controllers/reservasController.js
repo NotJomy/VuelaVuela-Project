@@ -43,11 +43,12 @@ export const crearReserva = async (req, res) => {
       idcliente,
       idvuelo,
       viajeros,
-      clase
+      clase,
+      totalreserva
     } = req.body;
 
     console.log('📅 === INICIANDO CREACIÓN DE RESERVA ===');
-    console.log('📦 Datos recibidos:', { idcliente, idvuelo, viajeros: viajeros?.length, clase });
+    console.log('📦 Datos recibidos:', { idcliente, idvuelo, viajeros: viajeros?.length, clase, totalreserva });
 
     // Validaciones básicas
     if (!idcliente || !idvuelo || !viajeros || !clase) {
@@ -138,10 +139,10 @@ export const crearReserva = async (req, res) => {
     
     // 5. Crear la reserva usando timestamp correcto
     const reservaResult = await client.query(`
-      INSERT INTO reserva (idcliente, idvuelo, fechareserva, fechaexpiracion, estado, codigoreserva)
-      VALUES ($1, $2, NOW() AT TIME ZONE 'America/Bogota', NOW() AT TIME ZONE 'America/Bogota' + INTERVAL '24 hours', $3, $4)
+      INSERT INTO reserva (idcliente, idvuelo, fechareserva, fechaexpiracion, estado, codigoreserva, totalreserva)
+      VALUES ($1, $2, NOW() AT TIME ZONE 'America/Bogota', NOW() AT TIME ZONE 'America/Bogota' + INTERVAL '24 hours', $3, $4, $5)
       RETURNING *
-    `, [idcliente, idvuelo, 'activa', codigoreserva]);
+    `, [idcliente, idvuelo, 'activa', codigoreserva, totalreserva || vuelo.costo]);
 
     const reserva = reservaResult.rows[0];
     console.log('✅ Reserva creada:', reserva.idreserva);
@@ -422,10 +423,14 @@ export const confirmarReserva = async (req, res) => {
     await client.query('BEGIN');
 
     const { idreserva } = req.params;
-    const { metodopago } = req.body;
+    const { idmetodopago } = req.body;
 
     console.log('✨ === CONFIRMANDO RESERVA ===');
-    console.log('📦 Datos:', { idreserva, metodopago });
+    console.log('📦 Datos:', { idreserva, idmetodopago });
+
+    if (!idmetodopago) {
+      throw new Error('Método de pago es requerido');
+    }
 
     // Obtener reserva
     const reservaResult = await client.query(`
@@ -441,8 +446,8 @@ export const confirmarReserva = async (req, res) => {
 
     const reserva = reservaResult.rows[0];
 
-    if (reserva.estado !== 'pendiente') {
-      throw new Error('La reserva no está pendiente');
+    if (reserva.estado !== 'pendiente' && reserva.estado !== 'activa') {
+      throw new Error('La reserva no está disponible para confirmar. Estado actual: ' + reserva.estado);
     }
 
     // Verificar que no haya expirado
@@ -469,7 +474,7 @@ export const confirmarReserva = async (req, res) => {
     // Validar método de pago
     const tarjetaResult = await client.query(
       'SELECT * FROM metodopago WHERE idmetodo = $1 AND idcliente = $2',
-      [metodopago, reserva.idcliente]
+      [idmetodopago, reserva.idcliente]
     );
 
     if (tarjetaResult.rows.length === 0) {
@@ -486,7 +491,7 @@ export const confirmarReserva = async (req, res) => {
     // Descontar saldo
     await client.query(
       'UPDATE metodopago SET saldo = saldo - $1 WHERE idmetodo = $2',
-      [totalPagado, metodopago]
+      [totalPagado, idmetodopago]
     );
 
     // Crear la compra
@@ -497,7 +502,7 @@ export const confirmarReserva = async (req, res) => {
       INSERT INTO compra (idcliente, idvuelo, fechacompra, totalpagado, estado, metodopago, referenciapago, codigocompra)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING *
-    `, [reserva.idcliente, reserva.idvuelo, new Date().toISOString(), totalPagado, 'completada', metodopago.toString(), referenciapago, codigocompra]);
+    `, [reserva.idcliente, reserva.idvuelo, new Date().toISOString(), totalPagado, 'completada', idmetodopago.toString(), referenciapago, codigocompra]);
 
     const compra = compraResult.rows[0];
 
@@ -551,10 +556,10 @@ export const confirmarReserva = async (req, res) => {
       ]);
     }
 
-    // Marcar reserva como confirmada
+    // Marcar reserva como cancelada (ya fue procesada y convertida a compra)
     await client.query(
       'UPDATE reserva SET estado = $1 WHERE idreserva = $2',
-      ['confirmada', idreserva]
+      ['cancelada', idreserva]
     );
 
     await client.query('COMMIT');

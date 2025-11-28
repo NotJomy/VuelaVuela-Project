@@ -138,39 +138,47 @@ export default function QuickCheckIn() {
           
           console.log('🎫 Estado del check-in:', flight.checkInStatus);
           
-          if (flight.checkInStatus === 'available') {
-            // Verificar si ya se realizó el check-in
-            try {
-              // flight.id ya contiene el idvuelo directamente
-              const idvuelo = parseInt(flight.id);
-              const idcliente = flight.idcompra; // Usar idcompra como referencia
-              
-              if (idcliente && !isNaN(idvuelo)) {
-                console.log('🔍 Verificando check-in previo:', { idvuelo, idcliente, flightId: flight.id });
-                const verificacion = await verificarCheckinRealizado(idvuelo, idcliente);
-                
-                // El backend devuelve { success: true, checkinRealizado: true/false, data: {...} }
-                if (verificacion.success && verificacion.checkinRealizado) {
-                  setError('✅ El check-in ya fue realizado para este vuelo. Tu pase de abordar fue enviado a tu correo electrónico. Revisa tu bandeja de entrada o spam.');
-                  return;
-                }
-              }
-            } catch (err) {
-              console.error('Error verificando check-in:', err);
-              // Continuar en caso de error (fail-safe)
+          // SIEMPRE verificar si ya se realizó el check-in antes de continuar
+          try {
+            const idvuelo = parseInt(flight.id);
+            const idcliente = flight.idcompra || flight.idreserva;
+            
+            if (!idcliente || isNaN(idvuelo)) {
+              console.error('❌ Datos incompletos:', { idvuelo, idcliente });
+              setError('Error al validar los datos del vuelo');
+              return;
             }
             
-            // Redirigir directamente al proceso de check-in
-            console.log('✅ Check-in disponible, redirigiendo...');
-            sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
-            router.push(`/check-in/online/process?flightId=${flight.id}`);
-          } else {
-            console.log('❌ Check-in no disponible:', flight.checkInWindow);
-            let errorMsg = 'Check-in no disponible';
-            if (flight.checkInWindow) {
-              errorMsg += `: ${flight.checkInWindow}`;
+            console.log('🔍 Verificando check-in previo:', { idvuelo, idcliente, flightId: flight.id });
+            const verificacion = await verificarCheckinRealizado(idvuelo, idcliente);
+            console.log('📊 Respuesta verificación:', verificacion);
+            
+            // Si el check-in ya fue realizado, mostrar error inmediatamente
+            if (verificacion.success && verificacion.data?.checkinRealizado === true) {
+              console.log('❌ Check-in YA REALIZADO - Bloqueando acceso');
+              setError('✈️ El check-in para este vuelo ya fue realizado anteriormente. Tu pase de abordar fue enviado a tu correo electrónico. Si no lo encuentras, revisa tu bandeja de spam.');
+              return;
             }
-            setError(errorMsg);
+            
+            console.log('✅ Check-in NO realizado - Verificando disponibilidad...');
+            
+            // Ahora verificar si está disponible
+            if (flight.checkInStatus === 'available') {
+              console.log('✅ Check-in disponible, redirigiendo...');
+              sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
+              router.push(`/check-in/online/process?flightId=${flight.id}`);
+            } else {
+              console.log('❌ Check-in no disponible:', flight.checkInWindow);
+              let errorMsg = 'Check-in no disponible';
+              if (flight.checkInWindow) {
+                errorMsg += `: ${flight.checkInWindow}`;
+              }
+              setError(errorMsg);
+            }
+          } catch (err) {
+            console.error('❌ Error verificando check-in:', err);
+            setError('Error al verificar el estado del check-in. Por favor, intenta nuevamente.');
+            return;
           }
         } else {
           // Múltiples resultados para documento
@@ -180,12 +188,83 @@ export default function QuickCheckIn() {
           if (flights.length === 0) {
             setError('No se encontraron vuelos asociados a este documento. Verifique que el número de documento sea correcto.');
           } else {
-            // Verificar si hay vuelos con check-in disponible
-            const vuelosDisponibles = flights.filter((f: Flight) => f.checkInStatus === 'available');
-            if (vuelosDisponibles.length === 0) {
-              setError(`Se encontraron ${flights.length} vuelo(s) pero ninguno tiene check-in disponible en este momento.`);
-            } else {
-              // Guardar resultados en sessionStorage para mostrarlos
+            // Verificar estado de check-in para cada vuelo
+            try {
+              const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+              const token = localStorage.getItem('token');
+              
+              console.log('🔍 Verificando check-in para cada vuelo...');
+              
+              const flightsConEstado = await Promise.all(
+                flights.map(async (flight: Flight) => {
+                  try {
+                    const idvuelo = parseInt(flight.id);
+                    const idcliente = flight.idcompra || flight.idreserva;
+                    
+                    if (!idcliente || isNaN(idvuelo)) {
+                      console.warn(`⚠️ Datos incompletos para vuelo ${flight.flightNumber}`);
+                      return flight;
+                    }
+                    
+                    const checkResponse = await fetch(
+                      `${apiUrl}/checkin/verificar/${idvuelo}/${idcliente}`,
+                      {
+                        headers: {
+                          'Authorization': token ? `Bearer ${token}` : '',
+                          'Content-Type': 'application/json'
+                        }
+                      }
+                    );
+                    
+                    if (checkResponse.ok) {
+                      const checkData = await checkResponse.json();
+                      const tieneCheckin = Boolean(checkData.success && checkData.data?.checkinRealizado === true);
+                      
+                      console.log(`🎫 Vuelo ${flight.flightNumber} - Check-in realizado:`, tieneCheckin);
+                      
+                      if (tieneCheckin) {
+                        // Marcar el vuelo como completado
+                        return {
+                          ...flight,
+                          checkInStatus: 'completed',
+                          checkInWindow: 'Check-in ya realizado'
+                        };
+                      }
+                    }
+                    
+                    return flight;
+                  } catch (error) {
+                    console.error(`Error verificando vuelo ${flight.flightNumber}:`, error);
+                    return flight;
+                  }
+                })
+              );
+              
+              // Contar vuelos disponibles (excluyendo los que ya tienen check-in)
+              const vuelosDisponibles = flightsConEstado.filter(
+                (f: Flight) => f.checkInStatus === 'available'
+              );
+              
+              console.log(`📊 Vuelos disponibles para check-in: ${vuelosDisponibles.length} de ${flightsConEstado.length}`);
+              
+              if (vuelosDisponibles.length === 0) {
+                const vuelosConCheckin = flightsConEstado.filter(
+                  (f: Flight) => f.checkInStatus === 'completed'
+                ).length;
+                
+                if (vuelosConCheckin > 0) {
+                  setError(`Se encontraron ${flights.length} vuelo(s), pero el check-in ya fue realizado para ${vuelosConCheckin === 1 ? 'este vuelo' : 'estos vuelos'}.`);
+                } else {
+                  setError(`Se encontraron ${flights.length} vuelo(s) pero ninguno tiene check-in disponible en este momento.`);
+                }
+              } else {
+                // Guardar resultados en sessionStorage para mostrarlos
+                sessionStorage.setItem('checkInFlights', JSON.stringify(flightsConEstado));
+                router.push('/check-in/results');
+              }
+            } catch (err) {
+              console.error('Error verificando check-ins:', err);
+              // En caso de error, mostrar los vuelos sin verificar
               sessionStorage.setItem('checkInFlights', JSON.stringify(flights));
               router.push('/check-in/results');
             }

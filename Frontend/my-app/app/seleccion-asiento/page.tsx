@@ -135,7 +135,36 @@ function SeleccionAsientoContent() {
       const checkInFlightData = sessionStorage.getItem('checkInFlightData');
       if (checkInFlightData && returnTo === 'checkin') {
         const flightData = JSON.parse(checkInFlightData);
-        return flightData.class || flightData.clase || 'Económica';
+        
+        // Verificar si hay información de viajeros con clase
+        if (flightData.viajeros && flightData.viajeros.length > 0) {
+          const firstTravelerClass = flightData.viajeros[0].clase;
+          console.log('🎫 Clase del primer viajero desde viajeros:', firstTravelerClass);
+          
+          if (firstTravelerClass) {
+            // Normalizar la clase (puede venir como 'primera', 'premium', 'economica', etc.)
+            const normalizedClass = firstTravelerClass.toLowerCase();
+            if (normalizedClass === 'primera' || normalizedClass === 'premium') {
+              return 'Premium';
+            } else if (normalizedClass === 'economica' || normalizedClass === 'economy') {
+              return 'Económica';
+            }
+          }
+        }
+        
+        // Fallback: usar la clase del vuelo si está disponible
+        const flightClass = flightData.class || flightData.clase;
+        console.log('🎫 Clase del vuelo desde flightData:', flightClass);
+        
+        if (flightClass) {
+          const normalizedClass = flightClass.toLowerCase();
+          if (normalizedClass === 'primera' || normalizedClass === 'premium') {
+            return 'Premium';
+          }
+        }
+        
+        // Si llegamos aquí y no hay información clara, asumir Económica
+        return 'Económica';
       }
     } catch (e) {
       console.error('Error parsing check-in flight data:', e);
@@ -151,7 +180,6 @@ function SeleccionAsientoContent() {
   // Marcar el componente como montado y actualizar la clase del usuario
   useEffect(() => {
     setMounted(true);
-    setUserClass(getUserClass());
     
     // Si viene del check-in, cargar la información del vuelo y asiento actual
     if (returnTo === 'checkin' && typeof window !== 'undefined') {
@@ -161,6 +189,9 @@ function SeleccionAsientoContent() {
         if (checkInData) {
           const flightData = JSON.parse(checkInData);
           setCheckInFlightData(flightData);
+          
+          console.log('🔍 Datos del check-in cargados:', flightData);
+          console.log('👥 Viajeros:', flightData.viajeros);
           
           // Determinar el ID correcto del vuelo - PRIORIZAR flightIdParam de la URL
           let vueloId;
@@ -208,9 +239,33 @@ function SeleccionAsientoContent() {
           // Si hay información de viajeros, obtener el asiento actual
           if (flightData.viajeros && flightData.viajeros.length > 0) {
             const userSeat = flightData.viajeros[0].numerosilla;
+            const userClase = flightData.viajeros[0].clase;
+            
+            console.log('🪑 Asiento del primer viajero:', userSeat);
+            console.log('🎫 Clase del primer viajero:', userClase);
+            
             if (userSeat) {
               console.log('🪑 Asiento actual del usuario desde check-in:', userSeat);
               setCurrentUserSeat(userSeat);
+            }
+            
+            // IMPORTANTE: Actualizar la clase del usuario basándose en los datos del viajero
+            if (userClase) {
+              const normalizedClass = userClase.toLowerCase();
+              let detectedClass = 'Económica';
+              
+              if (normalizedClass === 'primera' || normalizedClass === 'premium') {
+                detectedClass = 'Premium';
+              }
+              
+              console.log('✅ Clase detectada del viajero:', detectedClass);
+              console.log('🎯 Estableciendo clase final del usuario:', detectedClass);
+              setUserClass(detectedClass);
+            } else {
+              // Si no hay clase en viajeros, intentar obtenerla de getUserClass
+              const fallbackClass = getUserClass();
+              console.log('⚠️ No hay clase en viajeros, usando fallback:', fallbackClass);
+              setUserClass(fallbackClass);
             }
           }
           
@@ -228,6 +283,9 @@ function SeleccionAsientoContent() {
         setError('Error al cargar los datos del check-in.');
         setLoading(false);
       }
+    } else {
+      // Si no viene del check-in, actualizar la clase normalmente
+      setUserClass(getUserClass());
     }
   }, [user, returnTo, flightIdParam]);
   
@@ -273,13 +331,17 @@ function SeleccionAsientoContent() {
       return true;
     }
     
-    // Si la clase del usuario es Premium, puede seleccionar ambos tipos
+    // Restricción estricta por clase: cada clase solo puede seleccionar su propio tipo
     if (userClass === 'Premium') {
-      return true;
+      return seatType === 'premium'; // Solo asientos premium
     }
     
-    // Si la clase del usuario es Económica, solo puede seleccionar asientos económicos
-    return seatType === 'economy';
+    if (userClass === 'Económica') {
+      return seatType === 'economy'; // Solo asientos económicos
+    }
+    
+    // Por defecto, denegar acceso
+    return false;
   };
 
   // Cargar vuelos disponibles al montar el componente (solo si no viene del check-in)
@@ -474,7 +536,11 @@ function SeleccionAsientoContent() {
       // Verificar restricciones de clase
       if (!canSelectSeat(seat.type, 'disponible')) {
         if (seat.type === 'premium' && userClass === 'Económica') {
-          alert('No tienes acceso a asientos de clase Premium. Para acceder a estos asientos, necesitas tener una reserva de clase Premium.');
+          alert('No tienes acceso a asientos de clase Premium. Tu reserva es de clase Económica.');
+          return;
+        }
+        if (seat.type === 'economy' && userClass === 'Premium') {
+          alert('No puedes seleccionar asientos de clase Económica. Tu reserva es de clase Premium.');
           return;
         }
       }
@@ -710,6 +776,22 @@ function SeleccionAsientoContent() {
                     "mt-4 p-3 bg-green-50 rounded-xl border-2 border-green-200"
                   )}>
                     <span className={cn("text-green-800 font-semibold")}>Tu asiento actual: {currentUserSeat}</span>
+                  </div>
+                )}
+                {returnTo === 'checkin' && (
+                  <div className={cn(
+                    "mt-4 p-3 rounded-xl border-2",
+                    userClass === 'Premium' ? "bg-amber-50 border-amber-300" : "bg-sky-50 border-sky-300"
+                  )}>
+                    <span className={cn(
+                      "font-semibold",
+                      userClass === 'Premium' ? "text-amber-900" : "text-sky-900"
+                    )}>
+                      Tu clase: {userClass}
+                    </span>
+                    <span className={cn("text-xs ml-2", userClass === 'Premium' ? "text-amber-700" : "text-sky-700")}>
+                      {userClass === 'Premium' ? '(Puedes seleccionar solo asientos Premium)' : '(Puedes seleccionar solo asientos Económicos)'}
+                    </span>
                   </div>
                 )}
               </div>

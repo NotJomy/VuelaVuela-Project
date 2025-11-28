@@ -16,11 +16,13 @@ import {
 } from "@mui/material";
 import { Header, Icon } from "../../../src/components";
 import { cn } from "../../../src/styles/tailwind-components";
+import { verificarCheckinRealizado } from "../../../src/services/checkInService";
 
 export default function CheckInResultsPage() {
   const router = useRouter();
   const [flights, setFlights] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checkInError, setCheckInError] = useState("");
 
   useEffect(() => {
     // Obtener vuelos desde sessionStorage
@@ -40,16 +42,50 @@ export default function CheckInResultsPage() {
     router.push('/check-in/main');
   };
 
-  const handleFlightSelect = (flight: any) => {
-    if (flight.checkInStatus === 'available') {
+  const handleFlightSelect = async (flight: any) => {
+    if (flight.checkInStatus !== 'available') {
+      return;
+    }
+
+    setCheckInError("");
+
+    try {
+      // Verificar si ya se realizó el check-in antes de continuar
+      const idvuelo = parseInt(flight.id);
+      const idcliente = flight.idcompra || flight.idreserva;
+      
+      if (!idcliente || isNaN(idvuelo)) {
+        console.error('❌ Datos incompletos en results:', { idvuelo, idcliente });
+        setCheckInError('Error al validar los datos del vuelo');
+        return;
+      }
+      
+      console.log('🔍 Verificando check-in previo desde results:', { idvuelo, idcliente, flightId: flight.id });
+      const verificacion = await verificarCheckinRealizado(idvuelo, idcliente);
+      console.log('📊 Respuesta verificación desde results:', verificacion);
+      
+      // Si el check-in ya fue realizado, mostrar error inmediatamente
+      if (verificacion.success && verificacion.data?.checkinRealizado === true) {
+        console.log('❌ Check-in YA REALIZADO - Bloqueando acceso desde results');
+        setCheckInError('✈️ El check-in para este vuelo ya fue realizado anteriormente. Tu pase de abordar fue enviado a tu correo electrónico. Si no lo encuentras, revisa tu bandeja de spam.');
+        return;
+      }
+      
+      console.log('✅ Check-in NO realizado - Procediendo con check-in desde results...');
+      
       // Redirigir al proceso de check-in
       sessionStorage.setItem('checkInFlights', JSON.stringify([flight]));
       router.push(`/check-in/online/process?flightId=${flight.id}`);
+    } catch (err) {
+      console.error('Error verificando check-in desde results:', err);
+      setCheckInError('Ha ocurrido un error al verificar el check-in. Por favor intente nuevamente.');
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
+      case 'completed':
+        return 'info'; // Azul para check-in realizado
       case 'available':
         return 'success';
       case 'pending':
@@ -115,6 +151,21 @@ export default function CheckInResultsPage() {
               </div>
             </div>
 
+            {/* Check-In Error Alert */}
+            {checkInError && (
+              <Alert 
+                severity="warning" 
+                className="mb-6 rounded-xl"
+                onClose={() => setCheckInError("")}
+                sx={{
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                  fontSize: '0.875rem',
+                }}
+              >
+                {checkInError}
+              </Alert>
+            )}
+
             {/* Results */}
             {flights.length === 0 ? (
               <Alert severity="info" sx={{ borderRadius: '12px', p: 2 }}>
@@ -136,14 +187,16 @@ export default function CheckInResultsPage() {
                       borderRadius: '16px',
                       backgroundColor: 'background.paper',
                       border: '2px solid',
-                      borderColor: flight.checkInStatus === 'available' ? 'primary.main' : 'divider',
-                      cursor: 'pointer',
+                      borderColor: flight.checkInStatus === 'available' ? 'primary.main' : 
+                                   flight.checkInStatus === 'completed' ? 'info.main' : 'divider',
+                      cursor: flight.checkInStatus === 'available' ? 'pointer' : 'default',
                       transition: 'all 0.3s ease',
-                      '&:hover': {
+                      opacity: flight.checkInStatus === 'completed' ? 0.7 : 1,
+                      '&:hover': flight.checkInStatus === 'available' ? {
                         transform: 'translateY(-4px)',
                         boxShadow: '0 12px 24px rgba(59, 130, 246, 0.2)',
-                        borderColor: flight.checkInStatus === 'available' ? 'primary.dark' : 'grey.400',
-                      }
+                        borderColor: 'primary.dark',
+                      } : {}
                     }}
                   >
                     <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
@@ -235,7 +288,7 @@ export default function CheckInResultsPage() {
                               px: { xs: 1, sm: 2 }
                             }}
                           />
-                          {flight.checkInStatus === 'available' && (
+                          {flight.checkInStatus === 'available' ? (
                             <button
                               onClick={() => handleFlightSelect(flight)}
                               className={cn(
@@ -252,7 +305,28 @@ export default function CheckInResultsPage() {
                               <Icon name="FlightTakeoff" sx={{ fontSize: 20 }} />
                               <span className="text-sm sm:text-base">Hacer Check-In</span>
                             </button>
-                          )}
+                          ) : flight.checkInStatus === 'completed' ? (
+                            <Box sx={{ 
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 1,
+                              px: 3,
+                              py: 2,
+                              bgcolor: 'info.light',
+                              borderRadius: '12px',
+                              border: '2px solid',
+                              borderColor: 'info.main'
+                            }}>
+                              <Icon name="CheckCircle" sx={{ fontSize: 20, color: 'info.main' }} />
+                              <Typography sx={{ 
+                                color: 'info.dark',
+                                fontWeight: 600,
+                                fontSize: { xs: '0.85rem', sm: '0.95rem' }
+                              }}>
+                                Check-in Completado
+                              </Typography>
+                            </Box>
+                          ) : null}
                         </Box>
                       </Box>
                       

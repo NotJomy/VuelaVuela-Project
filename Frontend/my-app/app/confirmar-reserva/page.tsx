@@ -105,6 +105,12 @@ function ConfirmarReservaContent() {
 
     try {
       setProcessing(true);
+      
+      console.log('🔄 Confirmando reserva con datos:', {
+        idreserva: reserva.idreserva,
+        idmetodopago: selectedCard
+      });
+      
       await BookingService.confirmarReserva(reserva.idreserva, selectedCard);
       
       showNotification("¡Reserva confirmada y pago procesado exitosamente!", "success");
@@ -115,7 +121,16 @@ function ConfirmarReservaContent() {
       }, 2000);
     } catch (error: any) {
       console.error('Error confirmando reserva:', error);
-      showNotification(error.message || "Error procesando el pago", "error");
+      
+      // Extraer mensaje de error más específico
+      let errorMessage = "Error procesando el pago";
+      if (error.message) {
+        errorMessage = error.message;
+      } else if (typeof error === 'string') {
+        errorMessage = error;
+      }
+      
+      showNotification(errorMessage, "error");
     } finally {
       setProcessing(false);
     }

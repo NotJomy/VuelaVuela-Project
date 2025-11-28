@@ -131,13 +131,13 @@ class BookingService {
         idvuelo,
         vigencia: 24, // 24 horas
         totalreserva: total,
-        estado: 'activa', // Usar estado válido según el constraint actual
+        estado: 'activa', // Estado activa
         codigoreserva,
         viajeros,
         clase,
       };
 
-      const response = await fetch(`${this.baseURL}/booking/reservas`, {
+      const response = await fetch(`${this.baseURL}/reservas`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(reservaData),
@@ -186,7 +186,7 @@ class BookingService {
     try {
       console.log('🚫 Cancelando reserva:', idreserva);
 
-      const response = await fetch(`${this.baseURL}/booking/reservas/${idreserva}/cancelar`, {
+      const response = await fetch(`${this.baseURL}/reservas/${idreserva}/cancelar`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
       });
@@ -210,7 +210,7 @@ class BookingService {
     try {
       console.log('🚫 Cancelando reserva:', idreserva);
 
-      const response = await fetch(`${this.baseURL}/booking/reservas/${idreserva}/cancelar`, {
+      const response = await fetch(`${this.baseURL}/reservas/${idreserva}/cancelar`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
       });
@@ -335,7 +335,7 @@ class BookingService {
     try {
       console.log('🕐 Verificando reservas vencidas para cliente:', idcliente);
 
-      const response = await fetch(`${this.baseURL}/booking/reservas/cliente/${idcliente}/verificar-vencidas`, {
+      const response = await fetch(`${this.baseURL}/reservas/cliente/${idcliente}/verificar-vencidas`, {
         method: 'PUT',
         headers: this.getAuthHeaders(),
       }).catch(fetchError => {
@@ -381,13 +381,21 @@ class BookingService {
     try {
       console.log('✅ Confirmando reserva:', { idreserva, idmetodopago });
 
-      const response = await fetch(`${this.baseURL}/booking/reservas/${idreserva}/confirmar`, {
+      const response = await fetch(`${this.baseURL}/reservas/${idreserva}/confirmar`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ idmetodopago }),
       });
 
-      const result = await response.json();
+      // Intentar parsear el resultado primero
+      let result;
+      try {
+        result = await response.json();
+      } catch (parseError) {
+        const errorText = await response.text();
+        console.error('❌ Error parseando respuesta del servidor:', errorText);
+        throw new Error(`Error del servidor: ${response.status}`);
+      }
 
       if (!response.ok) {
         throw new Error(result.error || 'Error al confirmar la reserva');

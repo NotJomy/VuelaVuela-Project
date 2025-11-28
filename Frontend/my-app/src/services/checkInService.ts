@@ -19,6 +19,7 @@ export interface Flight {
   checkInWindow?: string;
   timeUntilCheckIn?: string;
   idcompra?: number; // ID de la compra (solo compras, no reservas)
+  idreserva?: number; // ID de la reserva (solo reservas, no compras)
   codigoReserva?: string;
   codigoCompra?: string;
   viajeros?: any[];

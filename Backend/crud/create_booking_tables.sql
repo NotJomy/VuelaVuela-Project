@@ -93,6 +93,12 @@ BEGIN
                    WHERE table_name = 'reserva' AND column_name = 'estado') THEN
         ALTER TABLE reserva ADD COLUMN estado VARCHAR(20) DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'confirmada', 'cancelada', 'expirada'));
     END IF;
+
+    -- Agregar totalreserva si no existe
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                   WHERE table_name = 'reserva' AND column_name = 'totalreserva') THEN
+        ALTER TABLE reserva ADD COLUMN totalreserva NUMERIC(10, 2);
+    END IF;
 END $$;
 
 -- 6. Crear índices para mejorar el rendimiento

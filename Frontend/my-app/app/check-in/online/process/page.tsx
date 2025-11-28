@@ -85,6 +85,8 @@ interface FlightData {
   gate?: string;
   codigoReserva?: string;
   codigoCompra?: string;
+  idcompra?: number;
+  idreserva?: number;
   viajeros?: Array<{
     numerosilla: string;
     nombres: string;
@@ -177,6 +179,8 @@ function CheckInProcessContent() {
             gate: "",
             codigoReserva: foundFlight.codigoReserva,
             codigoCompra: foundFlight.codigoCompra,
+            idcompra: foundFlight.idcompra,
+            idreserva: foundFlight.idreserva,
             viajeros: foundFlight.viajeros || [], // Incluir información de viajeros
           };
           setFlightData(flightInfo);
@@ -234,13 +238,17 @@ function CheckInProcessContent() {
           setFlightData(mockFlightData);
         }
 
-        // Datos del pasajero
+        // Datos del pasajero - Obtener del primer viajero si está disponible
+        const firstTraveler = foundFlight?.viajeros?.[0];
         const mockPassengerData: PassengerData = {
-          name: user?.nombre || user?.usuario || "Pasajero",
-          email: user?.correo || "pasajero@email.com",
-          phone: "+57 300 123 4567",
-          documentNumber: "12345678",
+          name: firstTraveler?.nombres 
+            ? `${firstTraveler.nombres} ${firstTraveler.apellidos || ''}`.trim()
+            : user?.nombre || user?.usuario || "Pasajero",
+          email: firstTraveler?.correo || user?.correo || "pasajero@email.com",
+          phone: firstTraveler?.telefono || "+57 300 123 4567",
+          documentNumber: firstTraveler?.documento || user?.documento || "12345678",
         };
+        console.log('👤 Datos del pasajero cargados:', mockPassengerData);
         setPassengerData(mockPassengerData);
         
       } catch (err) {
@@ -325,27 +333,107 @@ function CheckInProcessContent() {
 
   const generatePDF = async () => {
     setProcessing(true);
+    setError(""); // Limpiar errores previos
+    
     try {
-      // Simular generación de PDF
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      console.log('📝 Iniciando proceso de check-in en backend...');
       
-      // En una implementación real, aquí se generaría el PDF
-      console.log('✅ Generando pasabordo PDF para:', {
-        flight: flightData,
-        passenger: passengerData,
-        seat: seatData,
-        baggage: baggageData
+      // Validaciones previas
+      if (!flightData?.id) {
+        throw new Error('No se encontró información del vuelo');
+      }
+      
+      if (!seatData.seatNumber) {
+        throw new Error('Debe seleccionar un asiento');
+      }
+      
+      if (!passengerData.documentNumber) {
+        throw new Error('No se encontró documento del pasajero');
+      }
+      
+      // Preparar datos para enviar al backend
+      const requestBody = {
+        idcompra: flightData?.idcompra,
+        idreserva: flightData?.idreserva,
+        idcliente: user?.idcliente || user?.id,
+        idvuelo: flightData?.id,
+        asiento: seatData.seatNumber,
+        documento: passengerData.documentNumber,
+        maleta: baggageData.quantity > 0,
+        datosVuelo: {
+          codigoVuelo: flightData?.flightNumber,
+          origen: flightData?.origin,
+          destino: flightData?.destination,
+          fecha: flightData?.date,
+          horaSalida: flightData?.departureTime,
+          nombrePasajero: passengerData.name,
+          clase: flightData?.class,
+          codigoCompra: flightData?.codigoCompra,
+          codigoReserva: flightData?.codigoReserva,
+        }
+      };
+
+      console.log('📤 Enviando datos al backend:', requestBody);
+
+      // Obtener token de autenticación
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No se encontró token de autenticación. Por favor, inicie sesión nuevamente.');
+      }
+
+      // Llamar al endpoint de registrar check-in
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      const fullUrl = `${apiUrl}/checkin/registrar`;
+      console.log('🌐 URL del endpoint:', fullUrl);
+      
+      const response = await fetch(fullUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(requestBody)
       });
+
+      console.log('📨 Respuesta del servidor - Status:', response.status);
+      console.log('📋 Content-Type:', response.headers.get('content-type'));
+      
+      // Verificar si la respuesta es JSON
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const text = await response.text();
+        console.error('❌ Respuesta no es JSON:', text.substring(0, 500));
+        throw new Error(`El servidor no respondió con JSON. Status: ${response.status}. Verifica que el backend esté ejecutándose en ${apiUrl}`);
+      }
+      
+      const data = await response.json();
+      console.log('📦 Datos de respuesta:', data);
+      
+      if (!response.ok || !data.success) {
+        console.error('❌ Error en respuesta del servidor:', data);
+        throw new Error(data.error || `Error al registrar el check-in (Status: ${response.status})`);
+      }
+
+      console.log('✅ Check-in registrado exitosamente:', data);
+      console.log('🎫 Tiquete creado - ID:', data.data?.idtiquete, 'Código:', data.data?.codigotiquete);
       
       // Limpiar datos guardados del check-in al completar
       sessionStorage.removeItem('checkInSeatData');
       sessionStorage.removeItem('checkInFlightData');
       sessionStorage.removeItem('checkInStep');
+      sessionStorage.removeItem('checkInReturnUrl');
+      sessionStorage.removeItem('checkInFlightId');
       
       setShowPDF(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error('❌ Error al generar el pasabordo:', err);
-      setError("Error al generar el pasabordo");
+      const errorMessage = err.message || "Error desconocido al generar el pasabordo";
+      setError(errorMessage);
+      
+      // Mostrar error más específico si es un problema de conexión
+      if (err.message && err.message.includes('fetch')) {
+        setError("No se pudo conectar con el servidor. Verifica que el backend esté ejecutándose.");
+      }
     } finally {
       setProcessing(false);
     }
@@ -1185,7 +1273,7 @@ function CheckInProcessContent() {
           <button
             onClick={() => {
               setShowPDF(false);
-              router.push("/flights");
+              router.push("/check-in/main");
             }}
             className={cn(
               "flex items-center gap-2 px-6 py-3",
@@ -1197,7 +1285,27 @@ function CheckInProcessContent() {
               "shadow-md hover:shadow-lg"
             )}
           >
-            Ver mis vuelos
+            <Icon name="Home" sx={{ fontSize: 20 }} />
+            Volver al Check-In
+          </button>
+          
+          <button
+            onClick={() => {
+              setShowPDF(false);
+              router.push("/");
+            }}
+            className={cn(
+              "flex items-center gap-2 px-6 py-3",
+              "bg-gray-100 hover:bg-gray-200 text-gray-700",
+              "border-2 border-gray-300 hover:border-gray-400",
+              "font-semibold rounded-xl",
+              "transition-all duration-200",
+              "hover:scale-105 active:scale-95",
+              "shadow-md hover:shadow-lg"
+            )}
+          >
+            <Icon name="ArrowBack" sx={{ fontSize: 20 }} />
+            Menú Principal
           </button>
         </Box>
       </DialogContent>
