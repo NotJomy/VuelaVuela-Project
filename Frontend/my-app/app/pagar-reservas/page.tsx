@@ -139,22 +139,42 @@ export default function PagarReservasPage() {
     router.push(`/confirmar-reserva?id=${idreserva}`);
   };
 
+  // Estado para el diálogo de confirmación
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [reservaToCancel, setReservaToCancel] = useState<{id: number, codigo: string, origen: string, destino: string} | null>(null);
+
+  // Abrir diálogo de confirmación de cancelación
+  const handleOpenCancelDialog = (reserva: any) => {
+    setReservaToCancel({
+      id: reserva.idreserva,
+      codigo: reserva.codigoreserva,
+      origen: reserva.vuelo?.origen || '',
+      destino: reserva.vuelo?.destino || ''
+    });
+    setCancelDialogOpen(true);
+  };
+
+  // Cerrar diálogo de confirmación
+  const handleCloseCancelDialog = () => {
+    setCancelDialogOpen(false);
+    setReservaToCancel(null);
+  };
+
   // Cancelar una reserva
-  const handleCancelar = async (idreserva: number, codigoreserva: string) => {
-    const confirmCancel = confirm(`¿Está seguro de que desea cancelar la reserva ${codigoreserva}?\\n\\nEsta acción no se puede deshacer.`);
-    
-    if (!confirmCancel) return;
+  const handleCancelar = async () => {
+    if (!reservaToCancel) return;
 
     try {
-      setCanceling(idreserva);
+      setCanceling(reservaToCancel.id);
       
-      console.log('🚫 Intentando cancelar reserva:', idreserva);
-      await BookingService.cancelarReserva(idreserva);
+      console.log('🚫 Intentando cancelar reserva:', reservaToCancel.id);
+      await BookingService.cancelarReserva(reservaToCancel.id);
       
       // Remover la reserva de la lista
-      setReservas(prev => prev.filter(r => r.idreserva !== idreserva));
+      setReservas(prev => prev.filter(r => r.idreserva !== reservaToCancel.id));
       
       showNotification("Reserva cancelada exitosamente", "success");
+      handleCloseCancelDialog();
     } catch (error: any) {
       console.error('❌ Error cancelando reserva:', error);
       
@@ -364,7 +384,7 @@ export default function PagarReservasPage() {
                             </button>
 
                             <button
-                              onClick={() => handleCancelar(reserva.idreserva, reserva.codigoreserva)}
+                              onClick={() => handleOpenCancelDialog(reserva)}
                               disabled={canceling === reserva.idreserva || tiempoRestante.vencida}
                               className={cn(
                                 "flex-1 px-6 py-4 rounded-xl font-bold transition-all duration-300",
@@ -443,6 +463,106 @@ export default function PagarReservasPage() {
           )}
         </div>
       </div>
+
+      {/* Diálogo de confirmación de cancelación */}
+      {cancelDialogOpen && reservaToCancel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-scale-in">
+            {/* Header del diálogo */}
+            <div className="bg-gradient-to-r from-red-500 to-red-600 p-6 text-white">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-white/20 rounded-full">
+                  <Icon name="Alert" className="w-6 h-6" />
+                </div>
+                <h3 className="text-xl font-bold">Confirmar Cancelación</h3>
+              </div>
+            </div>
+
+            {/* Contenido */}
+            <div className="p-6">
+              <p className="text-slate-700 mb-4">
+                ¿Estás seguro de que deseas cancelar esta <strong>reserva</strong>?
+              </p>
+              
+              {/* Información de la reserva */}
+              <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-4 mb-4 border border-slate-200">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Icon name="Flight" className="w-4 h-4 text-blue-600" />
+                    <span className="text-sm font-semibold text-slate-600">Código:</span>
+                    <span className="text-sm font-mono font-bold text-blue-600">{reservaToCancel.codigo}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Icon name="Place" className="w-4 h-4 text-slate-600" />
+                    <span className="text-sm font-semibold text-slate-600">Ruta:</span>
+                    <span className="text-sm font-medium text-slate-800">
+                      {reservaToCancel.origen} → {reservaToCancel.destino}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Advertencia */}
+              <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-6">
+                <div className="flex gap-3">
+                  <Icon name="Info" className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm text-yellow-800 font-medium mb-1">
+                      Esta acción no se puede deshacer
+                    </p>
+                    <p className="text-xs text-yellow-700">
+                      Los asientos serán liberados automáticamente.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Botones */}
+              <div className="flex gap-3">
+                <button
+                  onClick={handleCloseCancelDialog}
+                  disabled={canceling === reservaToCancel.id}
+                  className={cn(
+                    "flex-1 px-6 py-3 rounded-xl font-bold transition-all duration-300",
+                    "bg-gradient-to-r from-slate-100 to-slate-200",
+                    "hover:from-slate-200 hover:to-slate-300 text-slate-700",
+                    "border border-slate-300 hover:border-slate-400",
+                    "hover:scale-105 active:scale-95",
+                    "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  )}
+                >
+                  No, mantener
+                </button>
+                <button
+                  onClick={handleCancelar}
+                  disabled={canceling === reservaToCancel.id}
+                  className={cn(
+                    "flex-1 px-6 py-3 rounded-xl font-bold transition-all duration-300",
+                    "bg-gradient-to-r from-red-600 to-red-700",
+                    "hover:from-red-700 hover:to-red-800 text-white",
+                    "shadow-lg hover:shadow-xl",
+                    "hover:scale-105 active:scale-95",
+                    "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100",
+                    "flex items-center justify-center gap-2"
+                  )}
+                >
+                  {canceling === reservaToCancel.id ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                      Cancelando...
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="Close" className="w-5 h-5" />
+                      Sí, cancelar
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

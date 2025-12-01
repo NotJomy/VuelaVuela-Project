@@ -359,7 +359,9 @@ export const cancelarReserva = async (req, res) => {
     );
 
     // Obtener asientos a liberar
-    const asientosALiberar = viajeros.map(v => v.numerosilla);
+    const asientosALiberar = viajeros.map(v => v.numerosilla).filter(a => a); // Filtrar valores nulos
+    
+    console.log(`🔓 Liberando ${asientosALiberar.length} asientos de la reserva ${idreserva}`);
     
     // Obtener JSON actual de asientos
     const vueloAsientosResult = await client.query(
@@ -369,19 +371,30 @@ export const cancelarReserva = async (req, res) => {
     
     let asientosJson = vueloAsientosResult.rows[0].asientos;
     
-    // Marcar asientos como disponibles en el JSON
-    for (const asientoALiberar of asientosALiberar) {
-      const asientoIndex = asientosJson.findIndex(a => a.nombre === asientoALiberar);
-      if (asientoIndex !== -1) {
-        asientosJson[asientoIndex].estado = 'disponible';
+    if (!asientosJson || !Array.isArray(asientosJson)) {
+      console.warn('⚠️ No se encontró información de asientos para liberar');
+    } else {
+      // Marcar asientos como disponibles en el JSON
+      let asientosLiberados = 0;
+      for (const asientoALiberar of asientosALiberar) {
+        const asientoIndex = asientosJson.findIndex(a => a.nombre === asientoALiberar);
+        if (asientoIndex !== -1) {
+          asientosJson[asientoIndex].estado = 'disponible';
+          asientosLiberados++;
+          console.log(`✅ Asiento ${asientoALiberar} liberado`);
+        } else {
+          console.warn(`⚠️ Asiento ${asientoALiberar} no encontrado en el JSON`);
+        }
       }
-    }
+      
+      console.log(`✅ Total asientos liberados: ${asientosLiberados}/${asientosALiberar.length}`);
 
-    // Actualizar JSON de asientos
-    await client.query(
-      'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
-      [JSON.stringify(asientosJson), reserva.idvuelo]
-    );
+      // Actualizar JSON de asientos
+      await client.query(
+        'UPDATE vuelo SET asientos = $1 WHERE idvuelo = $2',
+        [JSON.stringify(asientosJson), reserva.idvuelo]
+      );
+    }
 
     await client.query('COMMIT');
 

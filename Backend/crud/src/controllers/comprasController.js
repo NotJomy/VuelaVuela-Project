@@ -656,6 +656,19 @@ export const cancelarCompra = async (req, res) => {
       throw new Error('Solo se pueden cancelar compras completadas');
     }
 
+    // Verificar que no se haya realizado check-in
+    const checkinResult = await client.query(`
+      SELECT t.idtiquete
+      FROM tiquete t
+      INNER JOIN viajeros_compra vc ON vc.idviajero = t.idcliente
+      WHERE vc.idcompra = $1
+      LIMIT 1
+    `, [idcompra]);
+
+    if (checkinResult.rows.length > 0) {
+      throw new Error('No se puede cancelar. Ya se ha realizado el check-in para este vuelo');
+    }
+
     // Verificar que falte más de 1 hora para el vuelo
     const fechaHoraVuelo = new Date(`${compra.fechasalida}T${compra.horasalida}`);
     const horasRestantes = (fechaHoraVuelo - new Date()) / (1000 * 60 * 60);
