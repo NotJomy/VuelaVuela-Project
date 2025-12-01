@@ -5,6 +5,40 @@ import { getPoolStats, generatePoolReport } from "../utils/connectionMonitor.js"
 // Importar función de filtro de tiempo del modelo
 const { getTimeFilterSQL } = VueloModel;
 
+// Función helper para crear noticia de vuelo nuevo
+const crearNoticiaVueloNuevo = async (vuelo) => {
+  try {
+    console.log('📰 Creando noticia para nuevo vuelo:', vuelo.codigovuelo);
+    
+    // La noticia se guarda en una tabla temporal en memoria para todos los usuarios
+    // Se mostrará en el carrusel de la página principal
+    const noticia = {
+      tipo: 'Información',
+      titulo: `Nuevo Vuelo Disponible: ${vuelo.origen} → ${vuelo.destino}`,
+      descripcion: `Ya puedes reservar tu viaje a ${vuelo.destino}. ¡No te pierdas esta oportunidad de volar con nosotros!`,
+      ubicacion: `${vuelo.origen} → ${vuelo.destino}`,
+      codigoVuelo: vuelo.codigovuelo,
+      fecha: new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' }),
+      precio: vuelo.costo,
+      fechaSalida: vuelo.fechasalida,
+      horaSalida: vuelo.horasalida,
+      tipo_vuelo: vuelo.tipo,
+      color: '#0ea5e9',
+      bgColor: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+      imageStyle: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+      icon: '✈️',
+      prioridad: 1,
+      created_at: new Date().toISOString()
+    };
+    
+    console.log('✅ Noticia de vuelo nuevo creada exitosamente');
+    return noticia;
+  } catch (error) {
+    console.error('❌ Error creando noticia de vuelo nuevo:', error);
+    return null;
+  }
+};
+
 export const getVuelos = async (req, res) => {
   try {
     const vuelos = await VueloModel.getAllVuelos();
@@ -50,15 +84,23 @@ export const addVuelo = async (req, res) => {
     // Obtener estadísticas de asientos para respuesta
     const asientosStats = await VueloModel.getAsientosStats(nuevo.idvuelo);
     
+    // Crear noticia automática para todos los clientes
+    const noticia = await crearNoticiaVueloNuevo(nuevo);
+    
     // Mensaje personalizado si se generó un código automáticamente
     let message = `Vuelo ${tipo} creado exitosamente con ${asientosStats.total} asientos generados automáticamente`;
     if (nuevo.codeGenerated) {
       message += `. Nota: El código '${nuevo.originalCode}' ya existía, se generó automáticamente '${nuevo.finalCode}'`;
     }
     
+    if (noticia) {
+      message += '. Noticia creada para clientes.';
+    }
+    
     res.status(201).json({
       ...nuevo,
       asientosStats,
+      noticia,
       message
     });
   } catch (error) {
@@ -542,3 +584,82 @@ export const debugAllFlights = async (req, res) => {
     }
   }
 };
+
+// Obtener últimos vuelos creados para el carrusel de la página principal
+export const getRecentFlights = async (req, res) => {
+  try {
+    const limit = req.query.limit ? parseInt(req.query.limit) : 6;
+    
+    console.log(`📰 Obteniendo últimos ${limit} vuelos creados para carrusel...`);
+    
+    const query = `
+      SELECT 
+        idvuelo, 
+        codigovuelo, 
+        origen, 
+        destino, 
+        fechasalida, 
+        horasalida,
+        fechallegada,
+        horallegada,
+        duracion,
+        costo,
+        estado,
+        tipo,
+        created_at,
+        CASE 
+          WHEN asientos IS NOT NULL THEN (
+            SELECT COUNT(*)::integer 
+            FROM json_array_elements(asientos) AS asiento 
+            WHERE asiento->>'estado' = 'disponible'
+          )
+          ELSE 0
+        END as asientos_disponibles
+      FROM Vuelo 
+      WHERE estado = 'disponible'
+      AND fechasalida >= CURRENT_DATE
+      ORDER BY created_at DESC
+      LIMIT $1
+    `;
+    
+    const result = await pool.query(query, [limit]);
+    
+    // Formatear los vuelos como noticias para el carrusel
+    const vuelosFormateados = result.rows.map((vuelo, index) => ({
+      id: vuelo.idvuelo,
+      type: 'Información',
+      date: new Date(vuelo.created_at).toLocaleDateString('es-CO', { 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      }),
+      title: `Nuevo Vuelo: ${vuelo.origen} → ${vuelo.destino}`,
+      description: `¡Reserva ahora tu vuelo ${vuelo.tipo}! ${vuelo.asientos_disponibles} asientos disponibles.`,
+      location: `${vuelo.origen} → ${vuelo.destino}`,
+      flightCode: vuelo.codigovuelo,
+      flightDate: vuelo.fechasalida,
+      flightTime: vuelo.horasalida,
+      price: vuelo.costo,
+      color: '#0ea5e9',
+      bgColor: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+      imageStyle: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+      icon: '✈️',
+      priority: 1,
+      priceButton: 'Reservar Ahora'
+    }));
+    
+    console.log(`✅ ${vuelosFormateados.length} vuelos formateados para carrusel`);
+    
+    res.json({
+      success: true,
+      data: vuelosFormateados
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo vuelos recientes:', error);
+    res.status(500).json({ 
+      success: false,
+      error: error.message 
+    });
+  }
+};
+

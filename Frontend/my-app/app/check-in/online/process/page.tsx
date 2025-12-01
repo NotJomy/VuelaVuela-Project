@@ -87,11 +87,13 @@ interface FlightData {
   codigoCompra?: string;
   idcompra?: number;
   idreserva?: number;
+  tipo?: string; // Tipo de vuelo: 'nacional' o 'internacional'
   viajeros?: Array<{
     numerosilla: string;
     nombres: string;
     apellidos: string;
     documento: string;
+    clase?: string;
   }>;
 }
 
@@ -139,6 +141,7 @@ function CheckInProcessContent() {
     cost: 0,
   });
   const [ticketCode, setTicketCode] = useState("");
+  const [generatedTicketCode, setGeneratedTicketCode] = useState(""); // Código generado por el backend
   const [error, setError] = useState("");
   const [processing, setProcessing] = useState(false);
   const [showPDF, setShowPDF] = useState(false);
@@ -163,6 +166,7 @@ function CheckInProcessContent() {
         if (foundFlight) {
           console.log('🔍 Vuelo encontrado para check-in:', foundFlight);
           console.log('👥 Viajeros del vuelo:', foundFlight.viajeros);
+          console.log('🛫 Tipo de vuelo desde foundFlight:', foundFlight.tipo);
           
           const flightInfo: FlightData = {
             id: foundFlight.id,
@@ -174,7 +178,8 @@ function CheckInProcessContent() {
             departureTime: foundFlight.horaSalida || foundFlight.departureTime,
             duration: foundFlight.duration || "2h 30m",
             aircraft: "Boeing 737",
-            class: foundFlight.clase || "Económica", 
+            class: foundFlight.clase || "Económica",
+            tipo: foundFlight.tipo || 'nacional', // IMPORTANTE: Incluir tipo de vuelo
             terminal: "",
             gate: "",
             codigoReserva: foundFlight.codigoReserva,
@@ -183,6 +188,8 @@ function CheckInProcessContent() {
             idreserva: foundFlight.idreserva,
             viajeros: foundFlight.viajeros || [], // Incluir información de viajeros
           };
+          
+          console.log('✈️ Tipo de vuelo configurado en flightInfo:', flightInfo.tipo);
           setFlightData(flightInfo);
           
           // Primero verificar si hay datos de asiento guardados del check-in
@@ -203,7 +210,18 @@ function CheckInProcessContent() {
             if (userSeat) {
               const row = parseInt(userSeat.slice(1));
               const column = userSeat.charAt(0);
-              const seatType = (row <= 5 && ['A', 'B', 'C', 'D', 'E', 'F'].includes(column)) ? 'premium' : 'economy';
+              
+              // IMPORTANTE: Determinar el tipo de asiento basándose en el tipo de vuelo
+              const tipoVuelo = flightInfo.tipo || 'nacional';
+              const isInternational = tipoVuelo.toLowerCase() === 'internacional';
+              
+              // Para vuelos internacionales: Premium hasta fila 13, columnas A, C, D, F
+              // Para vuelos nacionales: Premium hasta fila 7, columnas A, C, D, F
+              const premiumMaxRow = isInternational ? 13 : 7;
+              const premiumColumns = ['A', 'C', 'D', 'F'];
+              
+              const isPremium = row <= premiumMaxRow && premiumColumns.includes(column);
+              const seatType: 'premium' | 'economy' = isPremium ? 'premium' : 'economy';
               
               const originalSeatData = {
                 seatNumber: userSeat,
@@ -211,7 +229,14 @@ function CheckInProcessContent() {
                 hasChanged: false
               };
               
-              console.log('🪑 Estableciendo asiento original:', originalSeatData);
+              console.log('🪑 Estableciendo asiento original:', {
+                ...originalSeatData,
+                tipoVuelo,
+                isInternational,
+                row,
+                column,
+                premiumMaxRow
+              });
               setSeatData(originalSeatData as SeatData);
             } else {
               console.warn('⚠️ No se encontró asiento para el viajero. Datos del viajero:', foundFlight.viajeros[0]);
@@ -232,6 +257,7 @@ function CheckInProcessContent() {
             duration: "11h 45m",
             aircraft: "Boeing 787",
             class: "Económica",
+            tipo: "internacional", // Mock data es internacional
             terminal: "T2",
             gate: "A12",
           };
@@ -308,11 +334,23 @@ function CheckInProcessContent() {
   };
 
   const handleSeatSelection = () => {
+    // Guardar datos del vuelo para la selección de asientos
+    if (flightData) {
+      sessionStorage.setItem('checkInFlightData', JSON.stringify(flightData));
+      console.log('💾 Guardando datos del vuelo para selección de asientos:', {
+        id: flightData.id,
+        tipo: flightData.tipo,
+        viajeros: flightData.viajeros
+      });
+    }
+    
     // Redirigir a la página de selección de asientos
     const currentUrl = window.location.href;
     sessionStorage.setItem('checkInReturnUrl', currentUrl);
     sessionStorage.setItem('checkInFlightId', flightId || '');
-    router.push('/seleccion-asiento');
+    
+    // Construir URL con parámetros para check-in
+    router.push(`/seleccion-asiento?flightId=${flightId}&returnTo=checkin`);
   };
 
   const handleBaggageSelection = () => {
@@ -417,6 +455,12 @@ function CheckInProcessContent() {
       console.log('✅ Check-in registrado exitosamente:', data);
       console.log('🎫 Tiquete creado - ID:', data.data?.idtiquete, 'Código:', data.data?.codigotiquete);
       
+      // Guardar el código del tiquete generado
+      if (data.data?.codigotiquete) {
+        setGeneratedTicketCode(data.data.codigotiquete);
+        console.log('💾 Código del tiquete guardado:', data.data.codigotiquete);
+      }
+      
       // Limpiar datos guardados del check-in al completar
       sessionStorage.removeItem('checkInSeatData');
       sessionStorage.removeItem('checkInFlightData');
@@ -515,12 +559,30 @@ function CheckInProcessContent() {
             console.error('❌ Error parsing seat info:', error);
           }
         } else {
-          // Determinar tipo basado en la fila y columna
+          // Determinar tipo basado en la fila, columna Y TIPO DE VUELO
           const row = parseInt(selectedSeat.slice(1));
           const column = selectedSeat.charAt(0);
-          // Filas 1-5 y columnas A-F son premium
-          seatType = (row <= 5 && ['A', 'B', 'C', 'D', 'E', 'F'].includes(column)) ? 'premium' : 'economy';
-          console.log('🔄 Calculando tipo de asiento:', { row, column, seatType });
+          
+          // IMPORTANTE: Obtener el tipo de vuelo para determinar si es premium
+          const tipoVuelo = flightData?.tipo || 'nacional';
+          const isInternational = tipoVuelo.toLowerCase() === 'internacional';
+          
+          // Para vuelos internacionales: Premium hasta fila 13, columnas A, C, D, F
+          // Para vuelos nacionales: Premium hasta fila 7, columnas A, C, D, F
+          const premiumMaxRow = isInternational ? 13 : 7;
+          const premiumColumns = ['A', 'C', 'D', 'F'];
+          
+          const isPremium = row <= premiumMaxRow && premiumColumns.includes(column);
+          seatType = isPremium ? 'premium' : 'economy';
+          
+          console.log('🔄 Calculando tipo de asiento:', { 
+            row, 
+            column, 
+            seatType, 
+            tipoVuelo, 
+            isInternational, 
+            premiumMaxRow 
+          });
         }
         
         const newSeatData = {
@@ -912,10 +974,10 @@ function CheckInProcessContent() {
               <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
                 <Box>
                   <Typography variant="caption" sx={{ color: "#64748b" }}>
-                    Código de Tiquete
+                    Código de Reserva
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: "500" }}>
-                    {ticketCode}
+                    {flightData?.codigoReserva || flightData?.codigoCompra || 'N/A'}
                   </Typography>
                 </Box>
                 <Box>
@@ -1084,6 +1146,14 @@ function CheckInProcessContent() {
             </Box>
             <Box>
               <Typography variant="caption" sx={{ color: "#64748b" }}>
+                Código Tiquete
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: "500", color: "#2563eb" }}>
+                {generatedTicketCode || 'Generando...'}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography variant="caption" sx={{ color: "#64748b" }}>
                 Asiento
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: "500" }}>
@@ -1137,6 +1207,8 @@ function CheckInProcessContent() {
               doc.setFont('helvetica', 'normal');
               doc.text(`Vuelo: ${flightData?.flightNumber}`, 20, yPos);
               doc.text(`Fecha: ${flightData?.date}`, 120, yPos);
+              yPos += 7;
+              doc.text(`Código Tiquete: ${generatedTicketCode || 'N/A'}`, 20, yPos);
               yPos += 7;
               doc.text(`Ruta: ${flightData?.route}`, 20, yPos);
               yPos += 7;

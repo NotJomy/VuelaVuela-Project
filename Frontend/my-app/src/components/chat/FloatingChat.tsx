@@ -212,9 +212,14 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
 
     // Conversación creada o unida
     chatSocketService.on('conversation:created', (data: any) => {
-      setConversationId(data.conversationId);
-      setCurrentView('chat');
-      addSystemMessage('Conversación iniciada. Un agente se conectará pronto.');
+      // Este listener solo maneja conversaciones creadas manualmente con "Hablar con un agente"
+      // Las conversaciones de preguntas frecuentes tienen su propio handler específico
+      // Por eso verificamos que NO esté ya en vista de chat
+      if (currentView !== 'chat') {
+        setConversationId(data.conversationId);
+        setCurrentView('chat');
+        addSystemMessage('Conversación iniciada. Un agente se conectará pronto.');
+      }
     });
 
     chatSocketService.on('conversation:joined', (data: any) => {
@@ -231,10 +236,22 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
     });
 
     // Mensaje recibido
-    chatSocketService.on('message:received', (message: Message) => {
-      setMessages(prev => [...prev, message]);
-      
-      if (message.senderType !== 'client') {
+    chatSocketService.on('message:received', (message: any) => {
+      // Normalizar el formato del mensaje (el servidor puede enviar snake_case)
+      const normalizedMessage: Message = {
+        id: message.id || message.message_id,
+        conversationId: message.conversationId || message.conversation_id,
+        senderType: message.senderType || message.sender_type,
+        senderName: message.senderName || message.sender_name,
+        message: message.message,
+        messageType: message.messageType || message.message_type,
+        createdAt: message.createdAt || message.created_at,
+        isRead: message.isRead !== undefined ? message.isRead : message.is_read
+      };
+
+      // Solo agregar mensajes que NO sean del cliente actual (evitar duplicados)
+      if (normalizedMessage.senderType !== 'client') {
+        setMessages(prev => [...prev, normalizedMessage]);
         setUnreadCount(prev => prev + 1);
       }
     });
@@ -272,6 +289,20 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
     setMessages(prev => [...prev, systemMessage]);
   };
 
+  const addClientMessage = (message: string) => {
+    const clientMessage: Message = {
+      id: Date.now(),
+      conversationId: conversationId || 0,
+      senderType: 'client',
+      senderName: `${user?.nombre} ${user?.apellido}`,
+      message,
+      messageType: 'text',
+      createdAt: new Date().toISOString(),
+      isRead: true
+    };
+    setMessages(prev => [...prev, clientMessage]);
+  };
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -306,9 +337,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
   const handleSendMessage = () => {
     if (!newMessage.trim() || !conversationId || !isConnected) return;
 
-    chatSocketService.sendMessage(conversationId, newMessage.trim());
-    
-    // Agregar mensaje propio inmediatamente
+    // Agregar mensaje propio inmediatamente (optimistic update)
     const clientMessage: Message = {
       id: Date.now(),
       conversationId,
@@ -322,13 +351,68 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
     
     setMessages(prev => [...prev, clientMessage]);
     setNewMessage('');
+    
+    // Enviar al servidor
+    chatSocketService.sendMessage(conversationId, clientMessage.message);
   };
 
   const handleSendAutomatedResponse = (response: AutomatedResponse) => {
     if (!isConnected) return;
 
-    chatSocketService.sendAutomatedResponse(response.id);
+    // Cambiar a vista de chat inmediatamente
+    setCurrentView('chat');
     setShowAutoResponses(false);
+
+    // Si no hay conversación activa, iniciar una primero
+    if (!conversationId) {
+      // Crear la conversación
+      chatSocketService.startConversation({
+        category: response.category,
+        subject: response.question,
+        priority: 'normal'
+      });
+      
+      // Esperar a que se cree la conversación antes de enviar la respuesta automática
+      const conversationCreatedHandler = (data: any) => {
+        const newConversationId = data.conversationId;
+        setConversationId(newConversationId);
+        
+        // Ahora que tenemos conversationId, agregar la pregunta como mensaje del cliente (azul)
+        const clientMessage: Message = {
+          id: Date.now(),
+          conversationId: newConversationId,
+          senderType: 'client',
+          senderName: `${user?.nombre} ${user?.apellido}`,
+          message: response.question,
+          messageType: 'text',
+          createdAt: new Date().toISOString(),
+          isRead: true
+        };
+        setMessages(prev => [...prev, clientMessage]);
+        
+        // Enviar la respuesta automática al servidor
+        chatSocketService.sendAutomatedResponse(response.id);
+        
+        // Limpiar el listener
+        chatSocketService.off('conversation:created', conversationCreatedHandler);
+      };
+      
+      chatSocketService.on('conversation:created', conversationCreatedHandler);
+    } else {
+      // Si ya hay conversación, agregar la pregunta
+      const clientMessage: Message = {
+        id: Date.now(),
+        conversationId: conversationId,
+        senderType: 'client',
+        senderName: `${user?.nombre} ${user?.apellido}`,
+        message: response.question,
+        messageType: 'text',
+        createdAt: new Date().toISOString(),
+        isRead: true
+      };
+      setMessages(prev => [...prev, clientMessage]);
+      chatSocketService.sendAutomatedResponse(response.id);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {

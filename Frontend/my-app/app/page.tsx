@@ -319,6 +319,8 @@ const popularDestinations = [
 export default function Home() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
+  const [recentFlights, setRecentFlights] = useState<any[]>([]);
+  const [loadingFlights, setLoadingFlights] = useState(true);
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -330,6 +332,31 @@ export default function Home() {
     if (hasSeenSplash) {
       setIsLoading(false);
     }
+  }, []);
+
+  // Cargar vuelos recientes
+  useEffect(() => {
+    const fetchRecentFlights = async () => {
+      try {
+        setLoadingFlights(true);
+        console.log('✈️ Cargando vuelos recientes para carrusel...');
+        
+        const response = await fetch('http://localhost:4000/api/vuelos/recent?limit=6');
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data) {
+            setRecentFlights(data.data);
+            console.log(`✅ ${data.data.length} vuelos recientes cargados`);
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error cargando vuelos recientes:', error);
+      } finally {
+        setLoadingFlights(false);
+      }
+    };
+
+    fetchRecentFlights();
   }, []);
 
   const handleSplashComplete = () => {
@@ -474,6 +501,166 @@ export default function Home() {
             isAuthenticated={isAuthenticated} 
             onProfileClick={handleProfileClick}
           />
+
+          {/* Nuevos Vuelos Disponibles Section */}
+          {recentFlights.length > 0 && (
+            <Box sx={{
+              backgroundColor: 'white',
+              borderRadius: 4,
+              p: 6,
+              mb: 6,
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)',
+              border: '1px solid rgba(0, 0, 0, 0.05)',
+              background: 'linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%)'
+            }}>
+              <Typography 
+                variant="h4"
+                sx={{ 
+                  textAlign: "center", 
+                  mb: 2, 
+                  fontWeight: "bold", 
+                  color: "#1f2937",
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    bottom: -16,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 80,
+                    height: 4,
+                    background: 'linear-gradient(90deg, #0ea5e9, #3b82f6)',
+                    borderRadius: 2
+                  }
+                }}
+              >
+                <span style={{ fontSize: '2rem' }}>✈️</span>
+                Vuelos Recién Agregados
+              </Typography>
+              <Typography 
+                variant="subtitle1" 
+                sx={{ 
+                  textAlign: "center", 
+                  mb: 4, 
+                  color: "#6b7280",
+                  fontSize: '1.1rem'
+                }}
+              >
+                ¡Nuevos destinos disponibles! Reserva ahora y asegura tu lugar
+              </Typography>
+
+              {loadingFlights ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                  <CircularProgress />
+                </Box>
+              ) : (
+                <Grid container spacing={3}>
+                  {recentFlights.map((flight, index) => (
+                    <Grid size={{ xs: 12, sm: 6, md: 4 }} key={flight.id}>
+                      <Card sx={{
+                        borderRadius: 3,
+                        overflow: 'hidden',
+                        transition: 'all 0.3s ease',
+                        cursor: 'pointer',
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        '&:hover': {
+                          transform: 'translateY(-8px)',
+                          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
+                        }
+                      }}>
+                        <Box sx={{
+                          height: 180,
+                          background: flight.bgColor,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          position: 'relative',
+                          overflow: 'hidden',
+                          '&::before': {
+                            content: '""',
+                            position: 'absolute',
+                            top: -50,
+                            right: -50,
+                            width: 150,
+                            height: 150,
+                            background: 'rgba(255, 255, 255, 0.1)',
+                            borderRadius: '50%',
+                          }
+                        }}>
+                          <Typography variant="h2" sx={{ color: 'white', opacity: 0.9, mb: 1 }}>
+                            {flight.icon}
+                          </Typography>
+                          <Typography variant="subtitle2" sx={{ 
+                            color: 'white', 
+                            opacity: 0.8,
+                            backgroundColor: 'rgba(0,0,0,0.2)',
+                            px: 2,
+                            py: 0.5,
+                            borderRadius: 2,
+                            fontWeight: 'bold'
+                          }}>
+                            {flight.type}
+                          </Typography>
+                        </Box>
+                        <Box sx={{ p: 3, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+                          <Typography variant="caption" sx={{ color: '#9ca3af', mb: 1 }}>
+                            {flight.date}
+                          </Typography>
+                          <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1, color: '#1f2937' }}>
+                            {flight.location}
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: '#6b7280', mb: 2, flexGrow: 1 }}>
+                            {flight.description}
+                          </Typography>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                            <Typography variant="caption" sx={{ color: '#6b7280' }}>
+                              🎫 {flight.flightCode}
+                            </Typography>
+                            <Typography variant="caption" sx={{ 
+                              color: '#0ea5e9',
+                              backgroundColor: '#e0f2fe',
+                              px: 1.5,
+                              py: 0.5,
+                              borderRadius: 1,
+                              fontWeight: 'bold'
+                            }}>
+                              {flight.flightDate && flight.flightTime ? 
+                                `${new Date(flight.flightDate).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })} ${flight.flightTime}` 
+                                : 'Consultar horario'}
+                            </Typography>
+                          </Box>
+                          <Button
+                            variant="contained"
+                            fullWidth
+                            onClick={() => router.push('/search')}
+                            sx={{
+                              backgroundColor: '#0ea5e9',
+                              color: 'white',
+                              fontWeight: 'bold',
+                              borderRadius: 2,
+                              py: 1.5,
+                              '&:hover': {
+                                backgroundColor: '#0284c7',
+                              }
+                            }}
+                          >
+                            {flight.priceButton || 'Ver Detalles'}
+                          </Button>
+                        </Box>
+                      </Card>
+                    </Grid>
+                  ))}
+                </Grid>
+              )}
+            </Box>
+          )}
 
           {/* Destinos Populares Section with white background */}
           <Box sx={{

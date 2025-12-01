@@ -205,7 +205,38 @@ export default function NewsPage() {
       setError(null);
       console.log(`📰 NewsPage: Cargando noticias reales para cliente ${user.idcliente}...`);
       
-      // Intentar usar endpoint público primero
+      // Primero, obtener noticias de vuelos recientes (públicas para todos)
+      let vuelosRecientes: NewsItem[] = [];
+      try {
+        const vuelosResponse = await fetch('http://localhost:4000/api/vuelos/recent?limit=3');
+        if (vuelosResponse.ok) {
+          const vuelosData = await vuelosResponse.json();
+          if (vuelosData.success && vuelosData.data) {
+            vuelosRecientes = vuelosData.data.map((vuelo: any) => ({
+              id: vuelo.id,
+              type: vuelo.type,
+              date: vuelo.date,
+              title: vuelo.title,
+              description: vuelo.description,
+              location: vuelo.location,
+              flightCode: vuelo.flightCode,
+              color: vuelo.color,
+              bgColor: vuelo.bgColor,
+              imageStyle: vuelo.imageStyle,
+              icon: vuelo.icon,
+              priority: vuelo.priority,
+              flightDate: vuelo.flightDate,
+              flightTime: vuelo.flightTime,
+              priceButton: vuelo.priceButton
+            }));
+            console.log(`✈️ NewsPage: ${vuelosRecientes.length} vuelos recientes obtenidos`);
+          }
+        }
+      } catch (vuelosError) {
+        console.error('⚠️ Error obteniendo vuelos recientes:', vuelosError);
+      }
+      
+      // Intentar usar endpoint público para noticias personalizadas del usuario
       const response = await fetch(
         `http://localhost:4000/api/notifications/subscription-status/${user.idcliente}`,
         {
@@ -224,25 +255,34 @@ export default function NewsPage() {
       }
 
       if (data.success && data.subscribed) {
-        // Usuario está suscrito, mostrar noticias reales
+        // Usuario está suscrito, combinar noticias de vuelos con noticias personalizadas
         const realNews = data.data || [];
         console.log(`📰 NewsPage: Recibidas ${realNews.length} noticias reales del servidor`);
         
-        if (realNews.length > 0) {
-          setNews(realNews);
+        // Combinar vuelos recientes con noticias personales
+        const allNews = [...vuelosRecientes, ...realNews];
+        
+        if (allNews.length > 0) {
+          setNews(allNews);
           setIsSubscribed(true);
-          console.log('✅ NewsPage: Mostrando noticias reales basadas en datos del usuario');
+          console.log(`✅ NewsPage: Mostrando ${allNews.length} noticias (${vuelosRecientes.length} vuelos + ${realNews.length} personales)`);
         } else {
           // No hay noticias reales, mostrar mensaje personalizado
           console.log('📰 NewsPage: No hay noticias reales disponibles');
-          setNews([]);
+          setNews(vuelosRecientes.length > 0 ? vuelosRecientes : []);
           setIsSubscribed(true);
         }
       } else {
-        // Usuario no está suscrito
+        // Usuario no está suscrito, pero aún mostrar vuelos recientes
         console.log('📰 NewsPage: Usuario no está suscrito a notificaciones');
         setIsSubscribed(false);
-        setNews([]);
+        // Mostrar solo vuelos recientes si los hay
+        if (vuelosRecientes.length > 0) {
+          setNews(vuelosRecientes);
+          console.log(`ℹ️ NewsPage: Mostrando ${vuelosRecientes.length} vuelos recientes (sin suscripción)`);
+        } else {
+          setNews([]);
+        }
       }
     } catch (err: any) {
       console.error('❌ NewsPage: Error cargando noticias reales:', err);

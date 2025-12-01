@@ -62,8 +62,8 @@ const ChatProvider: React.FC<ChatProviderProps> = ({ children }) => {
   return (
     <>
       {children}
-      {/* Mostrar chat solo si el backend está disponible y el usuario está autenticado */}
-      {chatUser && backendAvailable && (
+      {/* Mostrar chat solo si el backend está disponible, el usuario está autenticado Y es un cliente */}
+      {chatUser && backendAvailable && user?.rol !== 'admin' && (
         <FloatingChat user={chatUser} />
       )}
     </>

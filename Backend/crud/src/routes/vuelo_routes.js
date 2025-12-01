@@ -10,7 +10,8 @@ import {
   updateAsiento,
   getAsientosStats,
   getConnectionStats,
-  debugAllFlights
+  debugAllFlights,
+  getRecentFlights
 } from "../controllers/vuelo_controller.js";
 import { verifyToken, requireAdmin } from "../middleware/auth.js";
 
@@ -19,6 +20,7 @@ const router = express.Router();
 // Rutas públicas (solo lectura)
 router.get("/", getVuelos);
 router.get("/search", searchVuelos);  // Debe estar antes de /:id para evitar conflictos
+router.get("/recent", getRecentFlights);  // Obtener vuelos recientes para carrusel
 router.get("/debug/connections", getConnectionStats);  // Endpoint de debugging para conexiones
 router.get("/debug/all", debugAllFlights);  // Endpoint de debugging para listar todos los vuelos
 router.get("/:id", getVuelo);

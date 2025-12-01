@@ -227,12 +227,27 @@ const AdminChatPanel: React.FC = () => {
     });
 
     // Mensaje recibido
-    chatSocketService.on('message:received', (message: Message) => {
+    chatSocketService.on('message:received', (message: any) => {
       console.log('📨 Mensaje recibido:', message);
       
-      // Si es de la conversación actual, agregar al chat
-      if (selectedConversation && message.conversation_id === selectedConversation.conversation_id) {
-        setMessages(prev => [...prev, message]);
+      // Normalizar el formato del mensaje (el servidor puede enviar snake_case o camelCase)
+      const normalizedMessage: Message = {
+        id: message.id || message.message_id,
+        conversation_id: message.conversation_id || message.conversationId,
+        sender_type: message.sender_type || message.senderType,
+        sender_name: message.sender_name || message.senderName,
+        message: message.message,
+        message_type: message.message_type || message.messageType,
+        created_at: message.created_at || message.createdAt,
+        is_read: message.is_read !== undefined ? message.is_read : message.isRead
+      };
+      
+      // Si es de la conversación actual y NO es del admin actual (evitar duplicados)
+      if (selectedConversation && normalizedMessage.conversation_id === selectedConversation.conversation_id) {
+        // Solo agregar si NO es un mensaje del admin (ya se agregó localmente)
+        if (normalizedMessage.sender_type !== 'admin') {
+          setMessages(prev => [...prev, normalizedMessage]);
+        }
       }
       
       // Actualizar lista de conversaciones
@@ -338,13 +353,7 @@ const AdminChatPanel: React.FC = () => {
     }
 
     try {
-      chatSocketService.sendMessage(
-        conversationId, 
-        newMessage.trim(), 
-        'text'
-      );
-
-      // Agregar mensaje propio inmediatamente
+      // Agregar mensaje propio inmediatamente (optimistic update)
       const adminMessage: Message = {
         id: Date.now(),
         conversation_id: conversationId,
@@ -358,6 +367,13 @@ const AdminChatPanel: React.FC = () => {
 
       setMessages(prev => [...prev, adminMessage]);
       setNewMessage('');
+      
+      // Enviar al servidor
+      chatSocketService.sendMessage(
+        conversationId, 
+        adminMessage.message, 
+        'text'
+      );
     } catch (error: any) {
       console.error('Error enviando mensaje:', error);
       setConnectionError(error.message);

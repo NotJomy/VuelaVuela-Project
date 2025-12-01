@@ -219,6 +219,22 @@ function SeleccionAsientoContent() {
           }
           
           // Configurar el vuelo seleccionado desde el check-in
+          // IMPORTANTE: Extraer correctamente el tipo de vuelo (puede venir como 'type' o 'tipo')
+          let tipoVuelo = flightData.tipo || flightData.type;
+          
+          // Si no está disponible, intentar inferirlo de otras propiedades
+          if (!tipoVuelo) {
+            // Intentar obtenerlo del vuelo si viene en los datos
+            if (flightData.vuelo) {
+              tipoVuelo = flightData.vuelo.tipo || flightData.vuelo.type;
+            }
+          }
+          
+          // Valor por defecto: nacional
+          tipoVuelo = tipoVuelo || 'nacional';
+          
+          console.log('✈️ Tipo de vuelo detectado:', tipoVuelo);
+          
           const checkInFlight: Flight = {
             idvuelo: vueloId,
             codigovuelo: flightData.flightNumber || flightData.codigo || flightData.codigoVuelo || 'N/A',
@@ -229,7 +245,7 @@ function SeleccionAsientoContent() {
             fechallegada: flightData.arrivalDate || flightData.fechaLlegada || flightData.fechallegada || 'N/A',
             horallegada: flightData.arrivalTime || flightData.horaLlegada || flightData.horallegada || 'N/A',
             costo: flightData.cost || flightData.costo || 0,
-            tipo: flightData.type || flightData.tipo || 'nacional',
+            tipo: tipoVuelo,
             estado: 'disponible'
           };
           
@@ -269,10 +285,14 @@ function SeleccionAsientoContent() {
             }
           }
           
-          console.log('✈️ Vuelo configurado para check-in:', { vueloId, userSeat: currentUserSeat });
+          console.log('✈️ Vuelo configurado para check-in:', { 
+            vueloId, 
+            userSeat: currentUserSeat,
+            tipoVuelo: checkInFlight.tipo 
+          });
           
-          // IMPORTANTE: Marcar como cargado después de configurar el vuelo
-          setLoading(false);
+          // NO marcar como cargado aquí - esperar a que se carguen los asientos
+          // El loading se marcará como false después de que fetchSeats termine
         } else {
           // Si no hay datos de check-in, mostrar error
           setError('No se encontraron datos del check-in. Por favor, vuelve a iniciar el proceso.');
@@ -287,7 +307,7 @@ function SeleccionAsientoContent() {
       // Si no viene del check-in, actualizar la clase normalmente
       setUserClass(getUserClass());
     }
-  }, [user, returnTo, flightIdParam]);
+  }, []); // Solo ejecutar una vez al montar
   
   // Manejar el retorno de las páginas de selección (solo en el cliente)
   useEffect(() => {
@@ -353,12 +373,12 @@ function SeleccionAsientoContent() {
 
   // Cargar asientos cuando se selecciona un vuelo
   useEffect(() => {
-    if (selectedFlight) {
+    if (selectedFlight && mounted) {
       // Si viene del check-in, usar el flightId de la URL, sino usar el id del vuelo
       const flightId = returnTo === 'checkin' && flightIdParam ? flightIdParam : selectedFlight.idvuelo.toString();
       fetchSeats(flightId);
     }
-  }, [selectedFlight, returnTo, flightIdParam]);
+  }, [selectedFlight?.idvuelo, mounted]); // Solo cuando cambie el ID del vuelo o se monte
 
   const fetchFlights = async () => {
     try {
@@ -405,6 +425,37 @@ function SeleccionAsientoContent() {
       setLoadingSeats(true);
       setError(null);
       
+      // PASO 1: Obtener información del vuelo desde el backend para asegurar el tipo correcto
+      let flightType = 'nacional'; // Valor por defecto
+      
+      try {
+        const flightResponse = await fetch(`${API_BASE_URL}/vuelos/${flightId}`);
+        if (flightResponse.ok) {
+          const flightInfo = await flightResponse.json();
+          flightType = flightInfo.tipo || 'nacional';
+          console.log('✈️ Tipo de vuelo obtenido del backend:', flightType);
+          
+          // Actualizar selectedFlight si viene del check-in para tener el tipo correcto
+          if (returnTo === 'checkin' && selectedFlight) {
+            setSelectedFlight({
+              ...selectedFlight,
+              tipo: flightType
+            });
+          }
+        } else {
+          console.warn('⚠️ No se pudo obtener info del vuelo desde backend, usando tipo desde selectedFlight');
+          // Fallback: usar el tipo de selectedFlight o flights
+          const flight = returnTo === 'checkin' ? selectedFlight : flights.find(f => f.idvuelo.toString() === flightId);
+          flightType = flight?.tipo || 'nacional';
+        }
+      } catch (fetchError) {
+        console.error('❌ Error al obtener tipo de vuelo:', fetchError);
+        // Fallback: usar el tipo de selectedFlight o flights
+        const flight = returnTo === 'checkin' ? selectedFlight : flights.find(f => f.idvuelo.toString() === flightId);
+        flightType = flight?.tipo || 'nacional';
+      }
+      
+      // PASO 2: Obtener los asientos
       const response = await fetch(`${API_BASE_URL}/vuelos/${flightId}/asientos`);
       
       if (!response.ok) {
@@ -417,11 +468,18 @@ function SeleccionAsientoContent() {
       // Convertir los asientos del backend al formato del frontend
       const formattedSeats: SeatData[] = [];
       
-      // Determinar configuración según el tipo de vuelo
-      // Si viene del check-in, usar selectedFlight directamente, sino buscar en flights
-      const flight = returnTo === 'checkin' ? selectedFlight : flights.find(f => f.idvuelo.toString() === flightId);
-      const isInternational = flight?.tipo?.toLowerCase() === 'internacional';
+      // PASO 3: Determinar configuración según el tipo de vuelo obtenido del backend
+      const isInternational = flightType.toLowerCase() === 'internacional';
       const config = isInternational ? FLIGHT_CONFIG.internacional : FLIGHT_CONFIG.nacional;
+      
+      console.log('🛫 Configuración de asientos:', {
+        flightId,
+        flightType,
+        isInternational,
+        config: config.label,
+        totalSeats: config.totalSeats,
+        premiumSeats: config.premiumSeatsTotal
+      });
       
       // Generar asientos premium (filas 1 a premiumRows, columnas A, C, D, F)
       let premiumCount = 0;
@@ -492,9 +550,19 @@ function SeleccionAsientoContent() {
       };
       
       setSeats(formattedSeats);
+      
+      // Si venimos del check-in, marcar como cargado después de configurar asientos
+      if (returnTo === 'checkin' && loading) {
+        console.log('✅ Asientos cargados exitosamente para check-in');
+        setLoading(false);
+      }
     } catch (error) {
       console.error('Error fetching seats:', error);
       setError('Error al cargar los asientos. Por favor, intenta de nuevo.');
+      // Marcar como no cargando incluso si hay error
+      if (returnTo === 'checkin' && loading) {
+        setLoading(false);
+      }
     } finally {
       setLoadingSeats(false);
     }
