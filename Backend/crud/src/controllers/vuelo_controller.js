@@ -634,7 +634,7 @@ export const getRecentFlights = async (req, res) => {
         day: 'numeric' 
       }),
       title: `Nuevo Vuelo: ${vuelo.origen} → ${vuelo.destino}`,
-      description: `¡Reserva ahora tu vuelo ${vuelo.tipo}! ${vuelo.asientos_disponibles} asientos disponibles.`,
+      description: `¡Busca ahora tu vuelo ${vuelo.tipo}! ${vuelo.asientos_disponibles} asientos disponibles.`,
       location: `${vuelo.origen} → ${vuelo.destino}`,
       flightCode: vuelo.codigovuelo,
       flightDate: vuelo.fechasalida,
@@ -645,7 +645,7 @@ export const getRecentFlights = async (req, res) => {
       imageStyle: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
       icon: '✈️',
       priority: 1,
-      priceButton: 'Reservar Ahora'
+      priceButton: 'Buscar Vuelo'
     }));
     
     console.log(`✅ ${vuelosFormateados.length} vuelos formateados para carrusel`);

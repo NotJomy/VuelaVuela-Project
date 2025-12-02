@@ -550,7 +550,7 @@ export default function Home() {
                   fontSize: '1.1rem'
                 }}
               >
-                ¡Nuevos destinos disponibles! Reserva ahora y asegura tu lugar
+                ¡Nuevos destinos disponibles! Busca vuelos y asegura tu lugar
               </Typography>
 
               {loadingFlights ? (
@@ -639,7 +639,17 @@ export default function Home() {
                           <Button
                             variant="contained"
                             fullWidth
-                            onClick={() => router.push('/search')}
+                            onClick={() => {
+                              // Construir URL con los parámetros del vuelo
+                              const params = new URLSearchParams({
+                                origin: flight.location.split(' → ')[0],
+                                destination: flight.location.split(' → ')[1],
+                                departureDate: flight.flightDate || '',
+                                passengers: '1',
+                                tripType: 'oneway'
+                              });
+                              router.push(`/busqueda?${params.toString()}`);
+                            }}
                             sx={{
                               backgroundColor: '#0ea5e9',
                               color: 'white',
@@ -651,7 +661,7 @@ export default function Home() {
                               }
                             }}
                           >
-                            {flight.priceButton || 'Ver Detalles'}
+                            Buscar Vuelo
                           </Button>
                         </Box>
                       </Card>

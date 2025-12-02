@@ -1209,22 +1209,45 @@ function BusquedaContent() {
       <Box sx={{ flexGrow: 1, py: 4, backgroundColor: "#f8fafc", minHeight: "60vh" }}>
         <Container maxWidth="xl">
           {loading && (
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
-              <CircularProgress size={60} />
-              <Typography variant="h6" sx={{ ml: 2, color: "#64748b" }}>
-                Buscando vuelos disponibles...
+            <Box sx={{ 
+              display: 'flex', 
+              flexDirection: 'column',
+              justifyContent: 'center', 
+              alignItems: 'center', 
+              py: 10,
+              px: 4,
+              background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
+              borderRadius: 4,
+              border: '2px solid #7dd3fc'
+            }}>
+              <CircularProgress size={70} thickness={4} sx={{ color: '#0ea5e9', mb: 3 }} />
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
+                <Icon name="Search" sx={{ fontSize: '1.8rem', color: "#0369a1" }} />
+                <Typography variant="h5" sx={{ fontWeight: 700, color: "#0369a1" }}>
+                  Buscando vuelos disponibles...
+                </Typography>
+              </Box>
+              <Typography variant="body1" sx={{ color: "#64748b" }}>
+                Estamos revisando las mejores opciones para ti
               </Typography>
             </Box>
           )}
 
           {error && (
             <Alert 
-              severity="info" 
+              severity="info"
+              icon={<Icon name="Info" sx={{ fontSize: '2rem' }} />}
               sx={{ 
                 mb: 4, 
-                borderRadius: 2,
+                borderRadius: 3,
+                border: '2px solid #60a5fa',
+                background: 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
+                p: 3,
+                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.2)',
                 "& .MuiAlert-message": {
-                  fontSize: "1.1rem"
+                  fontSize: "1.1rem",
+                  fontWeight: 600,
+                  color: '#1e40af'
                 }
               }}
             >
@@ -1234,174 +1257,330 @@ function BusquedaContent() {
 
           {hasSearched && !loading && !error && flights.length > 0 && (!searchData.isRoundTrip || returnFlights.length > 0) && (
             <Box id="results-section">
-              <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: "bold", color: "#1e40af", mb: 3 }}>
-                Resultados de Búsqueda
-              </Typography>
-              
-              <Typography variant="body1" sx={{ mb: 4, color: "#64748b" }}>
-                {!searchData.isRoundTrip 
-                  ? `Encontramos ${flights.length} vuelos de ida para tu búsqueda. Selecciona el que más te convenga.`
-                  : `Encontramos ${flights.length} vuelos de ida y ${returnFlights.length} vuelos de regreso para tu búsqueda. Selecciona una combinación para continuar con la reserva.`
-                }
-              </Typography>
+              {/* Header de resultados modernizado */}
+              <Box sx={{ 
+                mb: 5,
+                p: 4,
+                background: 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%)',
+                borderRadius: 4,
+                boxShadow: '0 8px 32px rgba(14, 165, 233, 0.3)'
+              }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                  <Icon name="Flight" sx={{ fontSize: '2.5rem', color: 'white' }} />
+                  <Typography 
+                    variant="h4" 
+                    component="h2" 
+                    sx={{ 
+                      fontWeight: "800", 
+                      color: "white",
+                      textShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                    }}
+                  >
+                    Resultados de Búsqueda
+                  </Typography>
+                </Box>
+                
+                <Typography variant="h6" sx={{ color: "rgba(255,255,255,0.95)", fontWeight: 500 }}>
+                  {!searchData.isRoundTrip 
+                    ? `Encontramos ${flights.length} vuelo${flights.length !== 1 ? 's' : ''} de ida disponible${flights.length !== 1 ? 's' : ''}. Selecciona el que más te convenga.`
+                    : `Encontramos ${flights.length} vuelo${flights.length !== 1 ? 's' : ''} de ida y ${returnFlights.length} de regreso. Selecciona tu combinación ideal.`
+                  }
+                </Typography>
+              </Box>
 
-              {/* Lista de vuelos */}
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {/* Lista de vuelos modernizada */}
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {flights.map((outboundFlight) => (
-                  <FlightCard key={outboundFlight.id}>
-                    <CardContent sx={{ p: 3 }}>
-                      {/* Ruta principal claramente visible */}
+                  <FlightCard key={outboundFlight.id} sx={{
+                    background: 'white',
+                    border: '2px solid transparent',
+                    transition: 'all 0.3s ease',
+                    '&:hover': {
+                      border: '2px solid #0ea5e9',
+                      boxShadow: '0 20px 60px rgba(14, 165, 233, 0.25)'
+                    }
+                  }}>
+                    <CardContent sx={{ p: 4 }}>
+                      {/* Ruta principal con diseño premium */}
                       <Box sx={{ 
                         display: "flex", 
                         alignItems: "center", 
                         justifyContent: "center",
-                        mb: 3,
-                        p: 2,
-                        backgroundColor: "#f0f9ff",
-                        borderRadius: 2,
-                        border: "1px solid #0ea5e9"
+                        mb: 4,
+                        p: 3,
+                        background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
+                        borderRadius: 3,
+                        border: "2px solid #0ea5e9",
+                        boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)'
                       }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                          <Box sx={{ textAlign: "center" }}>
-                            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#0ea5e9" }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
+                          <Box sx={{ textAlign: "center", minWidth: '140px' }}>
+                            <Typography variant="h4" sx={{ fontWeight: "800", color: "#0ea5e9", letterSpacing: '0.5px' }}>
                               {outboundFlight.origen || outboundFlight.origin}
                             </Typography>
-                            <Typography variant="caption" sx={{ color: "#64748b", textTransform: "uppercase" }}>
-                              Origen
-                            </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, mt: 0.5 }}>
+                              <Icon name="FlightTakeoff" sx={{ fontSize: '1rem', color: "#64748b" }} />
+                              <Typography variant="body2" sx={{ color: "#64748b", textTransform: "uppercase", fontWeight: 600 }}>
+                                Origen
+                              </Typography>
+                            </Box>
                           </Box>
                           
-                          <Icon 
-                            name="East" 
-                            sx={{ 
-                              color: "#10b981", 
-                              fontSize: "2rem",
-                              mx: 2
-                            }} 
-                          />
+                          <Box sx={{ 
+                            p: 2, 
+                            borderRadius: 2, 
+                            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                            boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
+                          }}>
+                            <Icon 
+                              name="East" 
+                              sx={{ 
+                                color: "white", 
+                                fontSize: "2.5rem"
+                              }} 
+                            />
+                          </Box>
                           
-                          <Box sx={{ textAlign: "center" }}>
-                            <Typography variant="h5" sx={{ fontWeight: "bold", color: "#0ea5e9" }}>
+                          <Box sx={{ textAlign: "center", minWidth: '140px' }}>
+                            <Typography variant="h4" sx={{ fontWeight: "800", color: "#0ea5e9", letterSpacing: '0.5px' }}>
                               {outboundFlight.destino || outboundFlight.destination}
                             </Typography>
-                            <Typography variant="caption" sx={{ color: "#64748b", textTransform: "uppercase" }}>
-                              Destino
-                            </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, mt: 0.5 }}>
+                              <Icon name="FlightLand" sx={{ fontSize: '1rem', color: "#64748b" }} />
+                              <Typography variant="body2" sx={{ color: "#64748b", textTransform: "uppercase", fontWeight: 600 }}>
+                                Destino
+                              </Typography>
+                            </Box>
                           </Box>
                         </Box>
                       </Box>
 
-                      <Typography variant="h6" component="h3" sx={{ fontWeight: "bold", color: "#1e40af", mb: 2 }}>
-                        Vuelo de Ida: {outboundFlight.flightNumber || outboundFlight.codigovuelo}
-                      </Typography>
+                      <Box sx={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: 2, 
+                        mb: 3,
+                        pb: 2,
+                        borderBottom: '2px solid #e2e8f0'
+                      }}>
+                        <Box sx={{ 
+                          p: 1.5, 
+                          borderRadius: 2, 
+                          background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}>
+                          <Icon name="FlightTakeoff" sx={{ color: 'white', fontSize: '1.5rem' }} />
+                        </Box>
+                        <Typography variant="h5" component="h3" sx={{ fontWeight: "800", color: "#1e40af" }}>
+                          Vuelo de Ida: {outboundFlight.flightNumber || outboundFlight.codigovuelo}
+                        </Typography>
+                      </Box>
                       
-                      {/* Barra compacta del vuelo de ida */}
+                      {/* Barra compacta del vuelo con diseño premium */}
                       <Box 
                         sx={{ 
                           display: "flex", 
                           alignItems: "center", 
                           justifyContent: "space-between", 
                           flexWrap: "wrap", 
-                          gap: 2, 
-                          mb: 2,
-                          p: 2,
-                          backgroundColor: "#f8fafc",
-                          borderRadius: 2,
+                          gap: 3, 
+                          mb: 3,
+                          p: 3,
+                          background: "linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)",
+                          borderRadius: 3,
                           cursor: "pointer",
-                          transition: "all 0.2s ease",
+                          transition: "all 0.3s ease",
+                          border: '2px solid #e2e8f0',
                           "&:hover": {
-                            backgroundColor: "#f1f5f9",
-                            transform: "translateY(-1px)"
+                            background: "linear-gradient(135deg, #e0f2fe 0%, #dbeafe 100%)",
+                            transform: "translateY(-2px)",
+                            boxShadow: '0 8px 24px rgba(14, 165, 233, 0.15)',
+                            border: '2px solid #0ea5e9'
                           }
                         }}
                         onClick={() => setExpandedFlight(expandedFlight === `outbound-${outboundFlight.id}` ? null : `outbound-${outboundFlight.id}`)}
                       >
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
                           <Chip 
                             icon={<Icon name="FlightTakeoff" />}
                             label={`${outboundFlight.flightNumber || outboundFlight.codigovuelo}`}
-                            variant="outlined"
-                            size="small"
+                            sx={{
+                              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                              color: 'white',
+                              fontWeight: 700,
+                              fontSize: '0.9rem',
+                              px: 1,
+                              py: 2.5,
+                              '& .MuiChip-icon': {
+                                color: 'white'
+                              }
+                            }}
                           />
                           <Box>
-                            <Typography variant="body2" sx={{ fontWeight: "600", color: "#334155" }}>
+                            <Typography variant="h6" sx={{ fontWeight: "700", color: "#1e293b" }}>
                               {getDepartureTimeLocal(outboundFlight)} - {getArrivalTimeLocal(outboundFlight)}
                             </Typography>
-                            <Typography variant="caption" color="textSecondary">
-                              {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
-                            </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 0.5, flexWrap: 'wrap' }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Icon name="Clock" sx={{ fontSize: '1rem', color: '#64748b' }} />
+                                <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
+                                  Duración: {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
+                                </Typography>
+                              </Box>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Icon name="CalendarToday" sx={{ fontSize: '1rem', color: '#3b82f6' }} />
+                                <Typography variant="body2" sx={{ color: '#3b82f6', fontWeight: 600 }}>
+                                  {formatDate(getDepartureDateLocal(outboundFlight))}
+                                </Typography>
+                              </Box>
+                            </Box>
                           </Box>
                         </Box>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <PriceTag sx={{ fontSize: "1.1rem", padding: "8px 16px" }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                          <Box sx={{
+                            background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+                            color: '#1e3a8a',
+                            padding: '12px 24px',
+                            borderRadius: 3,
+                            fontWeight: 800,
+                            fontSize: '1.4rem',
+                            boxShadow: '0 6px 20px rgba(251, 191, 36, 0.4)',
+                            border: '2px solid #fcd34d',
+                            transition: 'all 0.3s ease',
+                            '&:hover': {
+                              transform: 'scale(1.05)',
+                              boxShadow: '0 8px 28px rgba(251, 191, 36, 0.5)'
+                            }
+                          }}>
                             {formatPrice(outboundFlight.price || outboundFlight.costo)}
-                          </PriceTag>
-                          <IconButton size="small">
+                          </Box>
+                          <IconButton 
+                            size="medium"
+                            sx={{
+                              background: '#e2e8f0',
+                              '&:hover': { background: '#cbd5e1' }
+                            }}
+                          >
                             <Icon name={expandedFlight === `outbound-${outboundFlight.id}` ? "ExpandLess" : "ExpandMore"} />
                           </IconButton>
                         </Box>
                       </Box>
 
-                      {/* Información detallada expandible */}
+                      {/* Información detallada expandible con diseño mejorado */}
                       <Collapse in={expandedFlight === `outbound-${outboundFlight.id}`}>
-                        <Box sx={{ mb: 3, p: 2, backgroundColor: "#f8fafc", borderRadius: 2, border: "1px solid #e2e8f0" }}>
-                          <Typography variant="h6" sx={{ fontWeight: "bold", color: "#1e40af", mb: 2 }}>
-                            Detalles del Vuelo
-                          </Typography>
-                          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 2 }}>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Código de Vuelo</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.flightNumber || outboundFlight.codigovuelo}
-                              </Typography>
+                        <Box sx={{ 
+                          mb: 3, 
+                          p: 3, 
+                          background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)", 
+                          borderRadius: 3, 
+                          border: "2px solid #7dd3fc",
+                          boxShadow: '0 4px 12px rgba(14, 165, 233, 0.1)'
+                        }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+                            <Box sx={{ 
+                              p: 1, 
+                              borderRadius: 2, 
+                              background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
+                            }}>
+                              <Icon name="Info" sx={{ color: 'white', fontSize: '1.2rem' }} />
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Tipo</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.tipo === 'nacional' ? 'Nacional' : 'Internacional'}
-                              </Typography>
+                            <Typography variant="h6" sx={{ fontWeight: "800", color: "#0369a1" }}>
+                              📋 Detalles del Vuelo
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 2.5 }}>
+                            <Box sx={{ 
+                              p: 2, 
+                              background: 'white', 
+                              borderRadius: 2,
+                              border: '1px solid #bae6fd',
+                              transition: 'all 0.2s ease',
+                              '&:hover': {
+                                boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)',
+                                transform: 'translateY(-2px)'
+                              }
+                            }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Código de Vuelo</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="Flight" sx={{ color: '#0369a1', fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: '#0369a1' }}>
+                                  {outboundFlight.flightNumber || outboundFlight.codigovuelo}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Fecha de Salida (Local)</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {getDepartureDateLocal(outboundFlight)}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Tipo</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name={outboundFlight.tipo === 'nacional' ? 'Home' : 'Public'} sx={{ color: '#0369a1', fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: '#0369a1' }}>
+                                  {outboundFlight.tipo === 'nacional' ? 'Nacional' : 'Internacional'}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Fecha de Llegada (Local)</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {getArrivalDateLocal(outboundFlight)}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Fecha de Salida</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="CalendarToday" sx={{ color: '#0369a1', fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: '#0369a1' }}>
+                                  {getDepartureDateLocal(outboundFlight)}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Hora de Salida (Local)</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600", color: "#10b981" }}>
-                                {getDepartureTimeLocal(outboundFlight)}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Fecha de Llegada</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="CalendarToday" sx={{ color: '#0369a1', fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: '#0369a1' }}>
+                                  {getArrivalDateLocal(outboundFlight)}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Hora de Llegada (Local {outboundFlight.destino || outboundFlight.destination})</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600", color: "#10b981" }}>
-                                {getArrivalTimeLocal(outboundFlight)}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Hora de Salida</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="Clock" sx={{ color: "#10b981", fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: "#10b981" }}>
+                                  {getDepartureTimeLocal(outboundFlight)}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Duración</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Hora de Llegada</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="Clock" sx={{ color: "#10b981", fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: "#10b981" }}>
+                                  {getArrivalTimeLocal(outboundFlight)}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Asientos Disponibles</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600" }}>
-                                {outboundFlight.availableSeats || outboundFlight.asientosdisponibles}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Duración</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="Clock" sx={{ color: '#0369a1', fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: '#0369a1' }}>
+                                  {formatDuration(outboundFlight.duration || outboundFlight.duracion)}
+                                </Typography>
+                              </Box>
                             </Box>
-                            <Box>
-                              <Typography variant="caption" color="textSecondary">Precio</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: "600", color: "#10b981" }}>
-                                {formatPrice(outboundFlight.price || outboundFlight.costo)}
-                              </Typography>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Asientos Disponibles</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="People" sx={{ color: '#10b981', fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: '#10b981' }}>
+                                  {outboundFlight.availableSeats || outboundFlight.asientosdisponibles}
+                                </Typography>
+                              </Box>
+                            </Box>
+                            <Box sx={{ p: 2, background: 'white', borderRadius: 2, border: '1px solid #bae6fd', transition: 'all 0.2s ease', '&:hover': { boxShadow: '0 4px 12px rgba(14, 165, 233, 0.15)', transform: 'translateY(-2px)' } }}>
+                              <Typography variant="caption" sx={{ color: "#64748b", fontWeight: 600, textTransform: 'uppercase', fontSize: '0.7rem' }}>Precio</Typography>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Icon name="AttachMoney" sx={{ color: "#f59e0b", fontSize: '1.2rem' }} />
+                                <Typography variant="body1" sx={{ fontWeight: "700", color: "#f59e0b" }}>
+                                  {formatPrice(outboundFlight.price || outboundFlight.costo)}
+                                </Typography>
+                              </Box>
                             </Box>
                           </Box>
                         </Box>
@@ -1409,30 +1588,72 @@ function BusquedaContent() {
 
                       {searchData.isRoundTrip && (
                         <>
-                          <Divider sx={{ my: 2 }} />
+                          <Divider sx={{ my: 4, borderColor: '#cbd5e1', borderWidth: 2 }} />
 
-                          <Typography variant="h6" component="h4" sx={{ fontWeight: "bold", color: "#1e40af", mb: 2 }}>
-                            Selecciona tu vuelo de regreso: {outboundFlight.destino} → {outboundFlight.origen}
-                          </Typography>
+                          <Box sx={{ 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            gap: 2, 
+                            mb: 3,
+                            p: 2,
+                            background: 'linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)',
+                            borderRadius: 2,
+                            border: '2px solid #86efac'
+                          }}>
+                            <Box sx={{ 
+                              p: 1.5, 
+                              borderRadius: 2, 
+                              background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}>
+                              <Icon name="FlightLand" sx={{ color: 'white', fontSize: '1.5rem' }} />
+                            </Box>
+                            <Typography variant="h5" component="h4" sx={{ fontWeight: "800", color: "#15803d", display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                              <Icon name="CompareArrows" sx={{ fontSize: '1.8rem' }} />
+                              Selecciona tu vuelo de regreso: {outboundFlight.destino} → {outboundFlight.origen}
+                            </Typography>
+                          </Box>
                         </>
                       )}
 
-                      {/* Para vuelos únicos, mostrar botón de seleccionar directamente */}
+                      {/* Para vuelos únicos, mostrar botón mejorado */}
                       {!searchData.isRoundTrip && (
-                        <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
-                          <ActionButton 
+                        <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 3 }}>
+                          <Button
                             variant="contained" 
                             size="large"
                             onClick={() => handleSelectFlight(outboundFlight, null)}
                             disabled={!!addingToCart}
                             startIcon={
                               addingToCart === outboundFlight.id ? 
-                                <CircularProgress size={16} sx={{ color: "white" }} /> : 
+                                <CircularProgress size={20} sx={{ color: "white" }} /> : 
                                 <Icon name="ShoppingCart" />
                             }
+                            sx={{
+                              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                              color: 'white',
+                              fontWeight: 700,
+                              fontSize: '1.1rem',
+                              px: 4,
+                              py: 2,
+                              borderRadius: 3,
+                              boxShadow: '0 6px 20px rgba(16, 185, 129, 0.4)',
+                              transition: 'all 0.3s ease',
+                              '&:hover': {
+                                background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                transform: 'translateY(-2px)',
+                                boxShadow: '0 8px 28px rgba(16, 185, 129, 0.5)'
+                              },
+                              '&:disabled': {
+                                background: '#cbd5e1',
+                                color: '#64748b'
+                              }
+                            }}
                           >
                             {addingToCart === outboundFlight.id ? "Agregando..." : "Agregar al Carrito"}
-                          </ActionButton>
+                          </Button>
                         </Box>
                       )}
 
@@ -1595,26 +1816,84 @@ function BusquedaContent() {
           )}
 
           {hasSearched && !loading && !error && (flights.length === 0 || (searchData.isRoundTrip && returnFlights.length === 0)) && (
-            <Box sx={{ textAlign: "center", py: 8 }}>
-              <Icon name="Search" sx={{ fontSize: 80, color: "#94a3b8", mb: 2 }} />
-              <Typography variant="h5" component="h2" gutterBottom sx={{ color: "#64748b" }}>
-                No se encontraron vuelos
+            <Box sx={{ 
+              textAlign: "center", 
+              py: 8,
+              px: 4,
+              background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+              borderRadius: 4,
+              border: '2px solid #e2e8f0'
+            }}>
+              <Box sx={{
+                p: 3,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)',
+                display: 'inline-flex',
+                mb: 3
+              }}>
+                <Icon name="Search" sx={{ fontSize: 80, color: "#0ea5e9" }} />
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
+                <Icon name="Search" sx={{ fontSize: '2.5rem', color: "#1e293b" }} />
+                <Typography variant="h4" component="h2" sx={{ color: "#1e293b", fontWeight: 700 }}>
+                  No se encontraron vuelos
+                </Typography>
+              </Box>
+              <Typography variant="h6" sx={{ color: "#64748b", mb: 4, maxWidth: 600, mx: 'auto' }}>
+                Intenta modificar tus criterios de búsqueda para encontrar más opciones disponibles.
               </Typography>
-              <Typography variant="body1" sx={{ color: "#94a3b8", mb: 4 }}>
-                Intenta modificar tus criterios de búsqueda para encontrar más opciones.
-              </Typography>
+              <Button
+                variant="contained"
+                size="large"
+                onClick={handleEditSearchClick}
+                startIcon={<Icon name="Settings" />}
+                sx={{
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                  color: 'white',
+                  fontWeight: 700,
+                  px: 4,
+                  py: 1.5,
+                  borderRadius: 3,
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)'
+                  }
+                }}
+              >
+                Modificar Búsqueda
+              </Button>
             </Box>
           )}
 
           {!hasSearched && (
-            <Box sx={{ textAlign: "center", py: 8 }}>
-              <Icon name="Search" sx={{ fontSize: 80, color: "#94a3b8", mb: 2 }} />
-              <Typography variant="h5" component="h2" gutterBottom sx={{ color: "#64748b" }}>
-                Encuentra tu vuelo perfecto
+            <Box sx={{ 
+              textAlign: "center", 
+              py: 10,
+              px: 4
+            }}>
+              <Box sx={{
+                p: 4,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%)',
+                display: 'inline-flex',
+                mb: 4,
+                boxShadow: '0 8px 32px rgba(59, 130, 246, 0.2)'
+              }}>
+                <Icon name="Flight" sx={{ fontSize: 100, color: "#2563eb" }} />
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, mb: 2 }}>
+                <Icon name="Flight" sx={{ fontSize: '3rem', color: "#2563eb" }} />
+                <Typography variant="h3" component="h2" sx={{ color: "#1e293b", fontWeight: 800 }}>
+                  Encuentra tu vuelo perfecto
+                </Typography>
+              </Box>
+              <Typography variant="h6" sx={{ color: "#64748b", maxWidth: 700, mx: 'auto', mb: 4 }}>
+                Completa el formulario de búsqueda arriba para descubrir los mejores vuelos disponibles y comenzar tu próxima aventura.
               </Typography>
-              <Typography variant="body1" sx={{ color: "#94a3b8" }}>
-                Completa el formulario de búsqueda para encontrar los mejores vuelos disponibles.
-              </Typography>
+              <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <Chip icon={<Icon name="CheckCircle" />} label="Precios competitivos" sx={{ fontWeight: 600, py: 2.5, px: 1 }} />
+                <Chip icon={<Icon name="CheckCircle" />} label="Múltiples destinos" sx={{ fontWeight: 600, py: 2.5, px: 1 }} />
+                <Chip icon={<Icon name="CheckCircle" />} label="Reserva fácil" sx={{ fontWeight: 600, py: 2.5, px: 1 }} />
+              </Box>
             </Box>
           )}
         </Container>
