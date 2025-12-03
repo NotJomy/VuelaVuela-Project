@@ -272,7 +272,7 @@ function CheckInProcessContent() {
             : user?.nombre || user?.usuario || "Pasajero",
           email: firstTraveler?.correo || user?.correo || "pasajero@email.com",
           phone: firstTraveler?.telefono || "+57 300 123 4567",
-          documentNumber: firstTraveler?.documento || user?.documento || "12345678",
+          documentNumber: firstTraveler?.documento || user?.cedula || "12345678",
         };
         console.log('👤 Datos del pasajero cargados:', mockPassengerData);
         setPassengerData(mockPassengerData);

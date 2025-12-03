@@ -162,10 +162,10 @@ export default function OnlineCheckIn() {
     return {
       id: historyItem.idvuelo.toString(), // Usar ID del vuelo, no de la compra
       uniqueKey: `${historyItem.tipo}-${historyItem.id}`, // Key única para React
-      flightNumber: historyItem.codigoVuelo || historyItem.numeroVuelo || historyItem.codigovuelo || 'ERROR: Código no disponible',
+      flightNumber: historyItem.codigoVuelo || historyItem.codigoVuelo || historyItem.codigoVuelo || 'ERROR: Código no disponible',
       route: `${historyItem.origen} → ${historyItem.destino}`,
       origin: historyItem.origen,
-      destination: historyItem.destino,
+      destination: historyItem.destino, 
       date: historyItem.fecha,
       departureTime: historyItem.horaSalida,
       arrivalTime: historyItem.horaLlegada,
