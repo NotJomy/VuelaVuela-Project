@@ -69,8 +69,8 @@ const testBackendConnection = async (): Promise<boolean> => {
     // Intentar varios endpoints para verificar que el backend esté funcionando
     const endpoints = [
       `${API_BASE_URL}/health`,
-      `http://localhost:4000/api/health`, 
-      `http://localhost:4000/`
+      `${API_BASE_URL.replace('/api', '')}/health`, 
+      `${API_BASE_URL.replace('/api', '')}/`
     ];
     
     for (const endpoint of endpoints) {

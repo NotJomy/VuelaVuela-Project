@@ -183,7 +183,7 @@ export const NewsSection = () => {
       
       // Usar endpoint público para verificar suscripción
       const response = await fetch(
-        `http://localhost:4000/api/notifications/subscription-status/${user.idcliente}`,
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/notifications/subscription-status/${user.idcliente}`,
         {
           method: 'GET',
           headers: {
@@ -260,7 +260,7 @@ export const NewsSection = () => {
       
       // Usar endpoint público para suscripción
       const response = await fetch(
-        `http://localhost:4000/api/notifications/subscribe-public/${user.idcliente}`,
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'}/notifications/subscribe-public/${user.idcliente}`,
         {
           method: 'PUT',
           headers: {
