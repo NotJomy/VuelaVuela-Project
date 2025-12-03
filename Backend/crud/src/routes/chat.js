@@ -45,6 +45,9 @@ router.post('/conversation/:conversationId/assign', verifyToken, requireAdmin, a
 // Cerrar conversación desde panel de admin
 router.post('/conversation/:conversationId/close', verifyToken, requireAdmin, adminChatController.closeConversation);
 
+// Marcar mensajes como leídos
+router.post('/conversations/:conversationId/mark-read', verifyToken, requireAdmin, adminChatController.markMessagesAsRead);
+
 // Métricas avanzadas
 router.get('/admin/metrics', verifyToken, requireAdmin, adminChatController.getAdvancedMetrics);
 

@@ -35,6 +35,25 @@ import {
 import { styled } from '@mui/material/styles';
 import chatSocketService from '../../services/chatSocketService';
 
+// Generador de IDs únicos para mensajes
+let messageIdCounter = 0;
+const generateUniqueMessageId = () => {
+  return Date.now() * 1000 + (messageIdCounter++ % 1000);
+};
+
+// Función para asegurar que todos los mensajes tengan IDs únicos
+const ensureUniqueMessageIds = (messages: Message[]): Message[] => {
+  const seenIds = new Set<number>();
+  return messages.map((message) => {
+    if (seenIds.has(message.id)) {
+      // Si el ID ya existe, generar uno nuevo
+      return { ...message, id: generateUniqueMessageId() };
+    }
+    seenIds.add(message.id);
+    return message;
+  });
+};
+
 // Styled components
 const FloatingChatContainer = styled(Box)(({ theme }) => ({
   position: 'fixed',
@@ -226,7 +245,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
       setConversationId(data.conversationId);
       setCurrentView('chat');
       if (data.messages && data.messages.length > 0) {
-        setMessages(data.messages);
+        setMessages(ensureUniqueMessageIds(data.messages));
       }
     });
 
@@ -251,7 +270,15 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
 
       // Solo agregar mensajes que NO sean del cliente actual (evitar duplicados)
       if (normalizedMessage.senderType !== 'client') {
-        setMessages(prev => [...prev, normalizedMessage]);
+        setMessages(prev => {
+          // Verificar si ya existe un mensaje con este ID
+          const existingMessage = prev.find(m => m.id === normalizedMessage.id);
+          if (existingMessage) {
+            // Si existe, generar un nuevo ID
+            return [...prev, { ...normalizedMessage, id: generateUniqueMessageId() }];
+          }
+          return [...prev, normalizedMessage];
+        });
         setUnreadCount(prev => prev + 1);
       }
     });
@@ -277,7 +304,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
 
   const addSystemMessage = (message: string) => {
     const systemMessage: Message = {
-      id: Date.now(),
+      id: generateUniqueMessageId(),
       conversationId: conversationId || 0,
       senderType: 'system',
       senderName: 'Sistema',
@@ -291,7 +318,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
 
   const addClientMessage = (message: string) => {
     const clientMessage: Message = {
-      id: Date.now(),
+      id: generateUniqueMessageId(),
       conversationId: conversationId || 0,
       senderType: 'client',
       senderName: `${user?.nombre} ${user?.apellido}`,
@@ -339,7 +366,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
 
     // Agregar mensaje propio inmediatamente (optimistic update)
     const clientMessage: Message = {
-      id: Date.now(),
+      id: generateUniqueMessageId(),
       conversationId,
       senderType: 'client',
       senderName: `${user?.nombre} ${user?.apellido}`,
@@ -379,7 +406,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
         
         // Ahora que tenemos conversationId, agregar la pregunta como mensaje del cliente (azul)
         const clientMessage: Message = {
-          id: Date.now(),
+          id: generateUniqueMessageId(),
           conversationId: newConversationId,
           senderType: 'client',
           senderName: `${user?.nombre} ${user?.apellido}`,
@@ -401,7 +428,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({ user }) => {
     } else {
       // Si ya hay conversación, agregar la pregunta
       const clientMessage: Message = {
-        id: Date.now(),
+        id: generateUniqueMessageId(),
         conversationId: conversationId,
         senderType: 'client',
         senderName: `${user?.nombre} ${user?.apellido}`,

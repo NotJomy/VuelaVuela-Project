@@ -62,6 +62,7 @@ import EastIcon from '@mui/icons-material/East';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import ListIcon from '@mui/icons-material/List';
+import ChatBubbleIcon from '@mui/icons-material/ChatBubble';
 
 export type IconName = 
   | 'AdminPanelSettings'
@@ -129,7 +130,8 @@ export type IconName =
   | 'AttachMoney'
   | 'CreditCard'
   | 'List'
-  | 'Close';
+  | 'Close'
+  | 'Chat';
 
 const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   AdminPanelSettings: AdminPanelSettingsIcon,
@@ -197,6 +199,7 @@ const iconMap: Record<IconName, React.ComponentType<SvgIconProps>> = {
   CreditCard: CreditCardIcon,
   List: ListIcon,
   Close: CloseIcon,
+  Chat: ChatBubbleIcon,
 };
 
 // Props del componente Icon

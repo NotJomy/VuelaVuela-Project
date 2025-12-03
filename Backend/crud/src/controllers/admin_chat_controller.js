@@ -23,6 +23,7 @@ const getActiveConversations = async (req, res) => {
         c.nombre as client_name,
         c.apellido as client_lastname,
         c.correo as client_email,
+        c.imagen as client_image,
         a.nombre as admin_name,
         a.apellido as admin_lastname,
         COALESCE(cmv.total_messages, 0) as total_messages,
@@ -132,6 +133,7 @@ const getConversationHistory = async (req, res) => {
             c.nombre as client_name,
             c.apellido as client_lastname,
             c.correo as client_email,
+            c.imagen as client_image,
             a.nombre as admin_name,
             a.apellido as admin_lastname
           FROM chat_conversations cc
@@ -425,11 +427,49 @@ const getAdvancedMetrics = async (req, res) => {
   }
 };
 
+// Marcar mensajes como leídos por el admin
+const markMessagesAsRead = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const adminId = req.user.idadmin;
+
+    if (!conversationId) {
+      return res.status(400).json({ error: 'ID de conversación requerido' });
+    }
+
+    // Marcar como leídos todos los mensajes de clientes en esta conversación
+    const updateQuery = `
+      UPDATE chat_messages
+      SET is_read = true
+      WHERE conversation_id = $1 
+        AND sender_type = 'client'
+        AND is_read = false
+    `;
+
+    const result = await executeQuery(updateQuery, [conversationId]);
+
+    console.log(`✅ Mensajes marcados como leídos en conversación ${conversationId} por admin ${adminId}`);
+
+    res.json({ 
+      success: true,
+      messagesMarked: result.rowCount 
+    });
+
+  } catch (error) {
+    console.error('❌ Error marcando mensajes como leídos:', error);
+    res.status(500).json({ 
+      error: 'Error interno del servidor',
+      details: error.message 
+    });
+  }
+};
+
 export {
   getActiveConversations,
   getChatStatistics,
   getConversationHistory,
   assignConversation,
   closeConversation,
-  getAdvancedMetrics
+  getAdvancedMetrics,
+  markMessagesAsRead
 };
