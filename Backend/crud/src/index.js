@@ -16,7 +16,14 @@ const server = createServer(app);
 // Configurar Socket.io con CORS
 const io = new Server(server, {
   cors: {
-    origin: ['http://localhost:3000', 'http://localhost:4000', 'http://192.168.56.1:3000'],
+    origin: [
+      'http://localhost:3000', 
+      'http://localhost:4000', 
+      'http://192.168.56.1:3000',
+      'https://vuela-vuela-project.vercel.app',
+      /\.vercel\.app$/, // Permite cualquier dominio de Vercel
+      'https://vuelavuela-project.onrender.com'
+    ],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
@@ -26,7 +33,25 @@ const io = new Server(server, {
 
 // CORS configuration - debe ir antes de otras configuraciones
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://localhost:4000', 'http://192.168.56.1:3000'], // Ajusta según tus necesidades
+  origin: function (origin, callback) {
+    // Permitir requests sin origin (como apps móviles o Postman)
+    if (!origin) return callback(null, true);
+    
+    const allowedOrigins = [
+      'http://localhost:3000',
+      'http://localhost:4000',
+      'http://192.168.56.1:3000',
+      'https://vuela-vuela-project.vercel.app',
+      'https://vuelavuela-project.onrender.com'
+    ];
+    
+    // Permitir cualquier subdominio de vercel.app
+    if (origin.includes('.vercel.app') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    
+    callback(new Error('Not allowed by CORS'));
+  },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
