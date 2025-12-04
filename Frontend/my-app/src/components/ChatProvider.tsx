@@ -16,7 +16,10 @@ const ChatProvider: React.FC<ChatProviderProps> = ({ children }) => {
   React.useEffect(() => {
     const checkBackendConnectivity = async () => {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 
+          (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
+            ? 'https://vuelavuela-project.onrender.com/api' 
+            : 'http://localhost:4000/api');
         const response = await fetch(`${apiUrl}/health`, { 
           method: 'GET',
           signal: AbortSignal.timeout(3000) // Timeout de 3 segundos

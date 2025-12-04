@@ -222,7 +222,10 @@ export default function OnlineCheckIn() {
           setRealFlights(result.data);
           
           // Verificar estado de check-in para cada vuelo
-          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 
+            (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
+              ? 'https://vuelavuela-project.onrender.com/api' 
+              : 'http://localhost:4000/api');
           const token = localStorage.getItem('token');
           
           const flightsWithCheckInStatus = await Promise.all(
