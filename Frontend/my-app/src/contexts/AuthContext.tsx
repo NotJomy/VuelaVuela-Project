@@ -272,10 +272,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (decodedData.rol === 'admin') {
           try {
             // Hacer petición para obtener datos completos del admin
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 
-              (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-                ? 'https://vuelavuela-project.onrender.com/api' 
-                : 'http://localhost:4000/api');
+            const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+            console.log('🌐 AuthContext admin fetch URL:', apiUrl);
             const response = await fetch(`${apiUrl}/admins`, {
               headers: {
                 'Authorization': `Bearer ${loginData}`
@@ -516,10 +514,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user || !token) return;
     
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 
-        (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-          ? 'https://vuelavuela-project.onrender.com/api' 
-          : 'http://localhost:4000/api');
+      const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+      console.log('🌐 AuthContext refreshUserData URL:', apiUrl);
       let endpoint = '';
       
       // Determinar el endpoint según el rol del usuario

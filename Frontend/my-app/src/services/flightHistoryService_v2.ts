@@ -1,8 +1,6 @@
 // Versión simplificada del servicio para testing con fallback
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-    ? 'https://vuelavuela-project.onrender.com/api' 
-    : 'http://localhost:4000/api');
+const API_BASE_URL = 'https://vuelavuela-project.onrender.com/api';
+console.log('🌐 FlightHistory API_BASE_URL:', API_BASE_URL);
 
 export interface FlightHistoryItem {
   id: number; // ID de la compra o reserva

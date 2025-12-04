@@ -181,9 +181,12 @@ export const NewsSection = () => {
       
       console.log('🔔 NewsSection: Verificando suscripción para usuario:', user.idcliente);
       
+      const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+      console.log('🌐 NewsSection subscription check URL:', apiUrl);
+      
       // Usar endpoint público para verificar suscripción
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://vuelavuela-project.onrender.com/api' : 'http://localhost:4000/api')}/notifications/subscription-status/${user.idcliente}`,
+        `${apiUrl}/notifications/subscription-status/${user.idcliente}`,
         {
           method: 'GET',
           headers: {
@@ -258,9 +261,12 @@ export const NewsSection = () => {
     try {
       console.log('🔔 NewsSection: Suscribiendo usuario:', user.idcliente);
       
+      const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+      console.log('🌐 NewsSection subscribe URL:', apiUrl);
+      
       // Usar endpoint público para suscripción
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://vuelavuela-project.onrender.com/api' : 'http://localhost:4000/api')}/notifications/subscribe-public/${user.idcliente}`,
+        `${apiUrl}/notifications/subscribe-public/${user.idcliente}`,
         {
           method: 'PUT',
           headers: {

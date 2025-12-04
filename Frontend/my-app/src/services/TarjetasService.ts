@@ -1,9 +1,9 @@
 // Servicio para manejar las operaciones de tarjetas
 class TarjetasService {
-  private static baseURL = process.env.NEXT_PUBLIC_API_URL || 
-    (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-      ? 'https://vuelavuela-project.onrender.com/api' 
-      : 'http://localhost:4000/api');
+  private static baseURL = 'https://vuelavuela-project.onrender.com/api';
+  static {
+    console.log('🌐 Tarjetas baseURL:', TarjetasService.baseURL);
+  }
 
   // Crear nueva tarjeta
   static async crearTarjeta(tarjetaData: {

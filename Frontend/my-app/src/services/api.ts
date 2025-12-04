@@ -1,8 +1,6 @@
 // API service for VuelaVuela backend
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-    ? 'https://vuelavuela-project.onrender.com/api' 
-    : 'http://localhost:4000/api');
+const API_BASE_URL = 'https://vuelavuela-project.onrender.com/api';
+console.log('🌐 API_BASE_URL configurada:', API_BASE_URL);
 
 // Datos de login
 export interface LoginData {

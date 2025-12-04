@@ -25,11 +25,7 @@ class ChatSocketService {
       console.log('🔑 Token a enviar:', token ? `${token.substring(0, 20)}...` : 'NO TOKEN');
 
       // Socket.IO connects to server root, not /api endpoint
-      const socketUrl = process.env.NEXT_PUBLIC_API_URL 
-        ? process.env.NEXT_PUBLIC_API_URL.replace('/api', '') 
-        : (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-            ? 'https://vuelavuela-project.onrender.com' 
-            : 'http://localhost:4000');
+      const socketUrl = 'https://vuelavuela-project.onrender.com';
       
       console.log('🔌 Conectando Socket.IO a:', socketUrl);
       

@@ -12,10 +12,10 @@ import {
 } from '../types/booking';
 
 class BookingService {
-  private static baseURL = process.env.NEXT_PUBLIC_API_URL || 
-    (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-      ? 'https://vuelavuela-project.onrender.com/api' 
-      : 'http://localhost:4000/api');
+  private static baseURL = 'https://vuelavuela-project.onrender.com/api';
+  static {
+    console.log('🌐 Booking baseURL:', BookingService.baseURL);
+  }
 
   // Obtener headers con autorización
   private static getAuthHeaders(): HeadersInit {

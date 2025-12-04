@@ -190,10 +190,8 @@ export default function QuickCheckIn() {
           } else {
             // Verificar estado de check-in para cada vuelo
             try {
-              const apiUrl = process.env.NEXT_PUBLIC_API_URL || 
-                (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-                  ? 'https://vuelavuela-project.onrender.com/api' 
-                  : 'http://localhost:4000/api');
+              const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+              console.log('🌐 QuickCheckIn API URL:', apiUrl);
               const token = localStorage.getItem('token');
               
               console.log('🔍 Verificando check-in para cada vuelo...');
