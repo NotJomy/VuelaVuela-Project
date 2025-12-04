@@ -208,7 +208,9 @@ export default function NewsPage() {
       // Primero, obtener noticias de vuelos recientes (públicas para todos)
       let vuelosRecientes: NewsItem[] = [];
       try {
-        const vuelosResponse = await fetch('http://localhost:4000/api/vuelos/recent?limit=3');
+        const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+        console.log('🌐 News page vuelos recientes API URL:', apiUrl);
+        const vuelosResponse = await fetch(`${apiUrl}/vuelos/recent?limit=3`);
         if (vuelosResponse.ok) {
           const vuelosData = await vuelosResponse.json();
           if (vuelosData.success && vuelosData.data) {
@@ -237,8 +239,9 @@ export default function NewsPage() {
       }
       
       // Intentar usar endpoint público para noticias personalizadas del usuario
+      const apiUrl = 'https://vuelavuela-project.onrender.com/api';
       const response = await fetch(
-        `http://localhost:4000/api/notifications/subscription-status/${user.idcliente}`,
+        `${apiUrl}/notifications/subscription-status/${user.idcliente}`,
         {
           method: 'GET',
           headers: {
@@ -322,8 +325,9 @@ export default function NewsPage() {
       setIsLoading(true);
       console.log(`📰 NewsPage: Suscribiendo usuario ${user.idcliente} a notificaciones...`);
       
+      const apiUrl = 'https://vuelavuela-project.onrender.com/api';
       const response = await fetch(
-        `http://localhost:4000/api/notifications/subscribe-public/${user.idcliente}`,
+        `${apiUrl}/notifications/subscribe-public/${user.idcliente}`,
         {
           method: 'PUT',
           headers: {

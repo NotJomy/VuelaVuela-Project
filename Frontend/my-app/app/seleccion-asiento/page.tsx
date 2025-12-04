@@ -66,7 +66,8 @@ const FLIGHT_CONFIG = {
   }
 };
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+const API_BASE_URL = 'https://vuelavuela-project.onrender.com/api';
+console.log('🌐 Selección asiento API_BASE_URL:', API_BASE_URL);
 
 // Funciones de mapeo de estados entre español (backend) e inglés (componente)
 const mapBackendToFrontend = (backendStatus: string): SeatStatus => {

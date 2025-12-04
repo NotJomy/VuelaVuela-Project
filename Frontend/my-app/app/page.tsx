@@ -341,7 +341,9 @@ export default function Home() {
         setLoadingFlights(true);
         console.log('✈️ Cargando vuelos recientes para carrusel...');
         
-        const response = await fetch('http://localhost:4000/api/vuelos/recent?limit=6');
+        const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+        console.log('🌐 Main page carousel API URL:', apiUrl);
+        const response = await fetch(`${apiUrl}/vuelos/recent?limit=6`);
         if (response.ok) {
           const data = await response.json();
           if (data.success && data.data) {

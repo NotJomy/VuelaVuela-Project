@@ -34,7 +34,8 @@ import { getUserFlightHistory, FlightHistoryItem } from "../../src/services/flig
 // Interfaces importadas del servicio
 
 // Los datos ahora se obtienen de la API backend
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+const API_BASE_URL = 'https://vuelavuela-project.onrender.com/api';
+console.log('🌐 Historial vuelos API_BASE_URL:', API_BASE_URL);
 
 function HistorialVuelosContent() {
   const router = useRouter();

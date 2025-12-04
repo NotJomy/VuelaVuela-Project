@@ -178,7 +178,8 @@ function CheckoutContent() {
   // Función para recargar tarjetas manualmentesientos por clase
   const checkSeatAvailability = async (flightId: number, flightType: string) => {
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      const API_BASE_URL = 'https://vuelavuela-project.onrender.com/api';
+      console.log('🌐 Checkout API_BASE_URL:', API_BASE_URL);
       const response = await fetch(`${API_BASE_URL}/vuelos/${flightId}/asientos`);
       
       if (!response.ok) {

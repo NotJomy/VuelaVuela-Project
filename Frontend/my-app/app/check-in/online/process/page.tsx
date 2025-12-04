@@ -420,7 +420,8 @@ function CheckInProcessContent() {
       }
 
       // Llamar al endpoint de registrar check-in
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+      const apiUrl = 'https://vuelavuela-project.onrender.com/api';
+      console.log('🌐 CheckIn process API URL:', apiUrl);
       const fullUrl = `${apiUrl}/checkin/registrar`;
       console.log('🌐 URL del endpoint:', fullUrl);
       
