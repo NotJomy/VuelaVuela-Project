@@ -518,7 +518,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 
         (typeof window !== 'undefined' && window.location.hostname !== 'localhost' 
-          ? 'https://vuelavuela-project.onrender.com/api' \n          : 'http://localhost:4000/api');
+          ? 'https://vuelavuela-project.onrender.com/api' 
+          : 'http://localhost:4000/api');
       let endpoint = '';
       
       // Determinar el endpoint según el rol del usuario
