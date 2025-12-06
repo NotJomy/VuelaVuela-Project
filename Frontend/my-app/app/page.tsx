@@ -284,39 +284,7 @@ const SplashScreen = ({ onComplete }: { onComplete: () => void }) => {
   );
 };
 
-// Datos de destinos populares
-const popularDestinations = [
-  {
-    city: "Medellín",
-    price: "$200",
-    image: "/api/placeholder/300/200",
-    description: "Ciudad de la eterna primavera",
-    gradient: "linear-gradient(45deg, #ff6b6b, #4ecdc4)"
-  },
-  {
-    city: "París",
-    price: "$800",
-    image: "/api/placeholder/300/200", 
-    description: "La ciudad del amor",
-    gradient: "linear-gradient(45deg, #a8e6cf, #dcedc1)"
-  },
-  {
-    city: "Londres",
-    price: "$650",
-    image: "/api/placeholder/300/200",
-    description: "Historia y modernidad",
-    gradient: "linear-gradient(45deg, #ffd93d, #6bcf7f)"
-  },
-  {
-    city: "Colombia",
-    price: "$400",
-    image: "/api/placeholder/300/200",
-    description: "Tierra de diversidad",
-    gradient: "linear-gradient(45deg, #74b9ff, #0984e3)"
-  }
-];
-
-// Gradientes predefinidos para las tarjetas
+// Gradientes predefinidos para las tarjetas de recomendaciones
 const gradients = [
   "linear-gradient(45deg, #ff6b6b, #4ecdc4)",
   "linear-gradient(45deg, #a8e6cf, #dcedc1)",
@@ -725,118 +693,113 @@ export default function Home() {
             </Box>
           )}
 
-          {/* Destinos Populares Section with white background */}
-          <Box sx={{
-            backgroundColor: 'white',
-            borderRadius: 4,
-            p: 6,
-            mb: 6,
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)',
-            border: '1px solid rgba(0, 0, 0, 0.05)'
-          }}>
-            <Typography 
-              variant="h4"
-              sx={{ 
-                textAlign: "center", 
-                mb: 6, 
-                fontWeight: "bold", 
-                color: "#1f2937",
-                position: 'relative',
-                '&::after': {
-                  content: '""',
-                  position: 'absolute',
-                  bottom: -16,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: 80,
-                  height: 4,
-                  background: 'linear-gradient(90deg, #0ea5e9, #3b82f6)',
-                  borderRadius: 2
-                }
-              }}
-            >
-              {isAuthenticated && user?.rol === 'cliente' && recomendaciones.length > 0
-                ? 'Recomendaciones para Ti'
-                : 'Destinos Populares'}
-            </Typography>
-            <Typography 
-              variant="subtitle1" 
-              sx={{ 
-                textAlign: "center", 
-                mb: 4, 
-                color: "#6b7280",
-                fontSize: '1.1rem'
-              }}
-            >
-              {isAuthenticated && user?.rol === 'cliente' && recomendaciones.length > 0
-                ? 'Basado en tu historial de vuelos'
-                : 'Descubre los lugares más visitados y encuentra tu próxima aventura'}
-            </Typography>
+          {/* Recomendaciones Personalizadas Section - Solo para usuarios autenticados */}
+          {isAuthenticated && user?.rol === 'cliente' && (
+            <Box sx={{
+              backgroundColor: 'white',
+              borderRadius: 4,
+              p: 6,
+              mb: 6,
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)',
+              border: '1px solid rgba(0, 0, 0, 0.05)'
+            }}>
+              <Typography 
+                variant="h4"
+                sx={{ 
+                  textAlign: "center", 
+                  mb: 6, 
+                  fontWeight: "bold", 
+                  color: "#1f2937",
+                  position: 'relative',
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    bottom: -16,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 80,
+                    height: 4,
+                    background: 'linear-gradient(90deg, #0ea5e9, #3b82f6)',
+                    borderRadius: 2
+                  }
+                }}
+              >
+                Recomendaciones para Ti
+              </Typography>
+              <Typography 
+                variant="subtitle1" 
+                sx={{ 
+                  textAlign: "center", 
+                  mb: 4, 
+                  color: "#6b7280",
+                  fontSize: '1.1rem'
+                }}
+              >
+                Basado en tu historial de vuelos
+              </Typography>
 
-            {loadingRecomendaciones ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <CircularProgress />
-              </Box>
-            ) : (
-              <Grid container spacing={3}>
-                {(isAuthenticated && user?.rol === 'cliente' && recomendaciones.length > 0
-                  ? recomendaciones.map((rec, index) => ({
-                      city: rec.destino,
-                      price: `$${rec.precio.toFixed(0)}`,
-                      gradient: gradients[index % gradients.length],
-                      tipo: rec.tipo,
-                      razon: rec.razon
-                    }))
-                  : popularDestinations
-                ).map((destination, index) => (
-                  <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-                    <Card sx={{
-                      borderRadius: 3,
-                      overflow: 'hidden',
-                      transition: 'all 0.3s ease',
-                      cursor: 'pointer',
-                      '&:hover': {
-                        transform: 'translateY(-8px)',
-                        boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-                      }
-                    }}>
-                      <Box sx={{
-                        height: 200,
-                        background: destination.gradient,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        position: 'relative',
+              {loadingRecomendaciones ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                  <CircularProgress />
+                </Box>
+              ) : recomendaciones.length > 0 ? (
+                <Grid container spacing={3}>
+                  {recomendaciones.map((rec, index) => (
+                    <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
+                      <Card sx={{
+                        borderRadius: 3,
                         overflow: 'hidden',
-                        '&::before': {
-                          content: '""',
-                          position: 'absolute',
-                          top: -50,
-                          right: -50,
-                          width: 100,
-                          height: 100,
-                          background: 'rgba(255, 255, 255, 0.1)',
-                          borderRadius: '50%',
+                        transition: 'all 0.3s ease',
+                        cursor: 'pointer',
+                        '&:hover': {
+                          transform: 'translateY(-8px)',
+                          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
                         }
                       }}>
-                        <Typography variant="h3" sx={{ color: 'white', opacity: 0.8 }}>
-                          ✈️
-                        </Typography>
-                      </Box>
-                      <Box sx={{ p: 3 }}>
-                        <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
-                          {destination.city}
-                        </Typography>
-                        <Typography variant="h6" sx={{ color: '#0ea5e9', fontWeight: 'bold' }}>
-                          Desde {destination.price}
-                        </Typography>
-                      </Box>
-                    </Card>
-                  </Grid>
-                ))}
-              </Grid>
-            )}
-          </Box>
+                        <Box sx={{
+                          height: 200,
+                          background: gradients[index % gradients.length],
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          position: 'relative',
+                          overflow: 'hidden',
+                          '&::before': {
+                            content: '""',
+                            position: 'absolute',
+                            top: -50,
+                            right: -50,
+                            width: 100,
+                            height: 100,
+                            background: 'rgba(255, 255, 255, 0.1)',
+                            borderRadius: '50%',
+                          }
+                        }}>
+                          <Typography variant="h3" sx={{ color: 'white', opacity: 0.8 }}>
+                            ✈️
+                          </Typography>
+                        </Box>
+                        <Box sx={{ p: 3 }}>
+                          <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
+                            {rec.destino}
+                          </Typography>
+                          <Typography variant="h6" sx={{ color: '#0ea5e9', fontWeight: 'bold' }}>
+                            Desde ${rec.precio.toFixed(0)}
+                          </Typography>
+                        </Box>
+                      </Card>
+                    </Grid>
+                  ))}
+                </Grid>
+              ) : (
+                <Box sx={{ textAlign: 'center', py: 4 }}>
+                  <Typography variant="body1" sx={{ color: '#6b7280' }}>
+                    No hay recomendaciones disponibles. ¡Realiza tu primera compra para recibir recomendaciones personalizadas!
+                  </Typography>
+                </Box>
+              )}
+            </Box>
+          )}
         </Container>
       </Box>
 
