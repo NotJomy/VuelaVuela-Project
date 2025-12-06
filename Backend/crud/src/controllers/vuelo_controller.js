@@ -663,3 +663,161 @@ export const getRecentFlights = async (req, res) => {
   }
 };
 
+// Obtener recomendaciones personalizadas basadas en historial de vuelos
+export const getRecomendaciones = async (req, res) => {
+  try {
+    const { idcliente } = req.params;
+    
+    console.log(`🎯 Generando recomendaciones para cliente: ${idcliente}`);
+
+    // 1. Obtener historial de vuelos del cliente (destinos visitados)
+    const historialQuery = `
+      SELECT DISTINCT v.destino, v.origen
+      FROM compra c
+      INNER JOIN vuelo v ON c.idvuelo = v.idvuelo
+      WHERE c.idcliente = $1 AND c.estado = 'completada'
+    `;
+    
+    const historialResult = await pool.query(historialQuery, [idcliente]);
+    
+    // Si no tiene historial, retornar destinos populares por defecto
+    if (historialResult.rows.length === 0) {
+      console.log('📊 Cliente sin historial - retornando destinos populares');
+      
+      const popularesQuery = `
+        SELECT 
+          v.destino,
+          MIN(v.costo) as precio_minimo,
+          COUNT(*) as popularidad
+        FROM vuelo v
+        WHERE v.estado = 'disponible'
+        AND v.fechasalida >= CURRENT_DATE
+        GROUP BY v.destino
+        ORDER BY popularidad DESC, precio_minimo ASC
+        LIMIT 4
+      `;
+      
+      const popularesResult = await pool.query(popularesQuery);
+      
+      const recomendaciones = popularesResult.rows.map(row => ({
+        destino: row.destino,
+        precio: parseFloat(row.precio_minimo),
+        tipo: 'popular',
+        razon: 'Destino popular'
+      }));
+      
+      return res.json({
+        success: true,
+        data: recomendaciones
+      });
+    }
+
+    // 2. Extraer destinos únicos del historial
+    const destinosVisitados = [...new Set(historialResult.rows.map(row => row.destino))];
+    console.log(`✈️ Destinos visitados: ${destinosVisitados.join(', ')}`);
+
+    // 3. Buscar vuelos más baratos a ciudades ya visitadas
+    const vuelosBaratosQuery = `
+      SELECT 
+        v.destino,
+        MIN(v.costo) as precio_minimo
+      FROM vuelo v
+      WHERE v.destino = ANY($1)
+      AND v.estado = 'disponible'
+      AND v.fechasalida >= CURRENT_DATE
+      GROUP BY v.destino
+      ORDER BY precio_minimo ASC
+      LIMIT 2
+    `;
+    
+    const vuelosBaratosResult = await pool.query(vuelosBaratosQuery, [destinosVisitados]);
+
+    // 4. Buscar destinos similares o populares que aún no ha visitado
+    const destinosInteresQuery = `
+      SELECT 
+        v.destino,
+        MIN(v.costo) as precio_minimo,
+        COUNT(c.idcompra) as popularidad
+      FROM vuelo v
+      LEFT JOIN compra c ON v.idvuelo = c.idvuelo
+      WHERE v.destino != ALL($1)
+      AND v.estado = 'disponible'
+      AND v.fechasalida >= CURRENT_DATE
+      GROUP BY v.destino
+      ORDER BY popularidad DESC, precio_minimo ASC
+      LIMIT 4
+    `;
+    
+    const destinosInteresResult = await pool.query(destinosInteresQuery, [destinosVisitados]);
+
+    // 5. Combinar recomendaciones
+    const recomendaciones = [];
+
+    // Agregar vuelos baratos a destinos visitados
+    vuelosBaratosResult.rows.forEach(row => {
+      recomendaciones.push({
+        destino: row.destino,
+        precio: parseFloat(row.precio_minimo),
+        tipo: 'repetir',
+        razon: 'Mejor precio a destino visitado'
+      });
+    });
+
+    // Agregar destinos de interés
+    destinosInteresResult.rows.forEach(row => {
+      if (recomendaciones.length < 4) {
+        recomendaciones.push({
+          destino: row.destino,
+          precio: parseFloat(row.precio_minimo),
+          tipo: 'nuevo',
+          razon: 'Destino recomendado'
+        });
+      }
+    });
+
+    // Si no hay suficientes recomendaciones, completar con populares
+    if (recomendaciones.length < 4) {
+      const faltantes = 4 - recomendaciones.length;
+      const destinosYaRecomendados = recomendaciones.map(r => r.destino);
+      
+      const complementoQuery = `
+        SELECT 
+          v.destino,
+          MIN(v.costo) as precio_minimo
+        FROM vuelo v
+        WHERE v.destino != ALL($1)
+        AND v.estado = 'disponible'
+        AND v.fechasalida >= CURRENT_DATE
+        GROUP BY v.destino
+        ORDER BY precio_minimo ASC
+        LIMIT $2
+      `;
+      
+      const complementoResult = await pool.query(complementoQuery, [destinosYaRecomendados, faltantes]);
+      
+      complementoResult.rows.forEach(row => {
+        recomendaciones.push({
+          destino: row.destino,
+          precio: parseFloat(row.precio_minimo),
+          tipo: 'sugerencia',
+          razon: 'Sugerencia'
+        });
+      });
+    }
+
+    console.log(`✅ ${recomendaciones.length} recomendaciones generadas`);
+    
+    res.json({
+      success: true,
+      data: recomendaciones
+    });
+
+  } catch (error) {
+    console.error('❌ Error generando recomendaciones:', error);
+    res.status(500).json({ 
+      success: false,
+      error: error.message 
+    });
+  }
+};
+

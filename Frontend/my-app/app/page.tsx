@@ -316,11 +316,23 @@ const popularDestinations = [
   }
 ];
 
+// Gradientes predefinidos para las tarjetas
+const gradients = [
+  "linear-gradient(45deg, #ff6b6b, #4ecdc4)",
+  "linear-gradient(45deg, #a8e6cf, #dcedc1)",
+  "linear-gradient(45deg, #ffd93d, #6bcf7f)",
+  "linear-gradient(45deg, #74b9ff, #0984e3)",
+  "linear-gradient(45deg, #a29bfe, #6c5ce7)",
+  "linear-gradient(45deg, #fd79a8, #e84393)"
+];
+
 export default function Home() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [recentFlights, setRecentFlights] = useState<any[]>([]);
   const [loadingFlights, setLoadingFlights] = useState(true);
+  const [recomendaciones, setRecomendaciones] = useState<any[]>([]);
+  const [loadingRecomendaciones, setLoadingRecomendaciones] = useState(false);
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -360,6 +372,45 @@ export default function Home() {
 
     fetchRecentFlights();
   }, []);
+
+  // Cargar recomendaciones personalizadas si el usuario está autenticado
+  useEffect(() => {
+    const fetchRecomendaciones = async () => {
+      if (!isAuthenticated || !user || user.rol !== 'cliente' || !user.idcliente) {
+        console.log('⚠️ No se cargarán recomendaciones:', { isAuthenticated, rol: user?.rol, idcliente: user?.idcliente });
+        return;
+      }
+
+      try {
+        setLoadingRecomendaciones(true);
+        console.log('🎯 Cargando recomendaciones personalizadas para cliente:', user.idcliente);
+        
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+        const response = await fetch(`${apiUrl}/vuelos/recomendaciones/${user.idcliente}`);
+        
+        console.log('📡 Response status:', response.status);
+        
+        if (response.ok) {
+          const data = await response.json();
+          console.log('📦 Datos recibidos:', data);
+          if (data.success && data.data) {
+            setRecomendaciones(data.data);
+            console.log(`✅ ${data.data.length} recomendaciones cargadas:`, data.data);
+          }
+        } else {
+          console.error('❌ Error en respuesta:', response.status);
+        }
+      } catch (error) {
+        console.error('❌ Error cargando recomendaciones:', error);
+      } finally {
+        setLoadingRecomendaciones(false);
+      }
+    };
+
+    if (!loading) {
+      fetchRecomendaciones();
+    }
+  }, [isAuthenticated, user, loading]);
 
   const handleSplashComplete = () => {
     sessionStorage.setItem('hasSeenSplash', 'true');
@@ -704,7 +755,9 @@ export default function Home() {
                 }
               }}
             >
-              Destinos Populares
+              {isAuthenticated && user?.rol === 'cliente' && recomendaciones.length > 0
+                ? 'Recomendaciones para Ti'
+                : 'Destinos Populares'}
             </Typography>
             <Typography 
               variant="subtitle1" 
@@ -715,60 +768,74 @@ export default function Home() {
                 fontSize: '1.1rem'
               }}
             >
-              Descubre los lugares más visitados y encuentra tu próxima aventura
+              {isAuthenticated && user?.rol === 'cliente' && recomendaciones.length > 0
+                ? 'Basado en tu historial de vuelos'
+                : 'Descubre los lugares más visitados y encuentra tu próxima aventura'}
             </Typography>
 
-            <Grid container spacing={3}>
-              {popularDestinations.map((destination, index) => (
-                <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-                  <Card sx={{
-                    borderRadius: 3,
-                    overflow: 'hidden',
-                    transition: 'all 0.3s ease',
-                    cursor: 'pointer',
-                    '&:hover': {
-                      transform: 'translateY(-8px)',
-                      boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-                    }
-                  }}>
-                    <Box sx={{
-                      height: 200,
-                      background: destination.gradient,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      position: 'relative',
+            {loadingRecomendaciones ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <Grid container spacing={3}>
+                {(isAuthenticated && user?.rol === 'cliente' && recomendaciones.length > 0
+                  ? recomendaciones.map((rec, index) => ({
+                      city: rec.destino,
+                      price: `$${rec.precio.toFixed(0)}`,
+                      gradient: gradients[index % gradients.length],
+                      tipo: rec.tipo,
+                      razon: rec.razon
+                    }))
+                  : popularDestinations
+                ).map((destination, index) => (
+                  <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
+                    <Card sx={{
+                      borderRadius: 3,
                       overflow: 'hidden',
-                      '&::before': {
-                        content: '""',
-                        position: 'absolute',
-                        top: -50,
-                        right: -50,
-                        width: 100,
-                        height: 100,
-                        background: 'rgba(255, 255, 255, 0.1)',
-                        borderRadius: '50%',
+                      transition: 'all 0.3s ease',
+                      cursor: 'pointer',
+                      '&:hover': {
+                        transform: 'translateY(-8px)',
+                        boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
                       }
                     }}>
-                      <Typography variant="h3" sx={{ color: 'white', opacity: 0.8 }}>
-                        ✈️
-                      </Typography>
-                    </Box>
-                    <Box sx={{ p: 3 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
-                        {destination.city}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: '#6b7280', mb: 2 }}>
-                        {destination.description}
-                      </Typography>
-                      <Typography variant="h6" sx={{ color: '#0ea5e9', fontWeight: 'bold' }}>
-                        Desde {destination.price}
-                      </Typography>
-                    </Box>
-                  </Card>
-                </Grid>
-              ))}
-            </Grid>
+                      <Box sx={{
+                        height: 200,
+                        background: destination.gradient,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        position: 'relative',
+                        overflow: 'hidden',
+                        '&::before': {
+                          content: '""',
+                          position: 'absolute',
+                          top: -50,
+                          right: -50,
+                          width: 100,
+                          height: 100,
+                          background: 'rgba(255, 255, 255, 0.1)',
+                          borderRadius: '50%',
+                        }
+                      }}>
+                        <Typography variant="h3" sx={{ color: 'white', opacity: 0.8 }}>
+                          ✈️
+                        </Typography>
+                      </Box>
+                      <Box sx={{ p: 3 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
+                          {destination.city}
+                        </Typography>
+                        <Typography variant="h6" sx={{ color: '#0ea5e9', fontWeight: 'bold' }}>
+                          Desde {destination.price}
+                        </Typography>
+                      </Box>
+                    </Card>
+                  </Grid>
+                ))}
+              </Grid>
+            )}
           </Box>
         </Container>
       </Box>
